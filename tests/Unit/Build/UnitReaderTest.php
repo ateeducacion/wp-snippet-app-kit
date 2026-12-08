@@ -1,0 +1,176 @@
+<?php
+/**
+ * Tests for reading units (R-2.5.3, R-4.1.2, R-4.1.3, R-4.1.4, R-5.8).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Unit\Build;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\UnitReader;
+use SnippetAppKit\Manifest\Diagnostic;
+
+/**
+ * One case per construction of R-4.1.3, and what a good unit becomes.
+ */
+final class UnitReaderTest extends TestCase {
+
+	/**
+	 * Reads a unit of the app `Evt`.
+	 *
+	 * @param string $code Contents of the unit.
+	 * @return array{string, list<string>} Its code and its formatted diagnostics.
+	 */
+	private static function read( string $code ): array {
+		[ $body, $diagnostics ] = UnitReader::read( 'src/Evt/Unit.php', $code, 'Evt' );
+		return array( $body, array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
+	}
+
+	/**
+	 * Units that R-4.1.3 rejects, and the diagnostic each gives.
+	 *
+	 * @return array<string, array{string, string}> Row => unit and diagnostic.
+	 */
+	public static function rejected(): array {
+		$p = 'src/Evt/Unit.php:';
+		return array(
+			'BOM (G-04)'                     => array( "\u{FEFF}<?php\nnamespace Evt;\n", $p . '1: empieza por una marca de orden de bytes (BOM), que dejaría un `<?php` en medio del bundle' ),
+			'something before <?php'         => array( "\n<?php\nnamespace Evt;\n", $p . '1: no empieza por `<?php`: lo que vaya delante, también `<?=`, saldría como HTML al cargar el snippet' ),
+			'<?= at the start'               => array( "<?= 1 ?>\n<?php\nnamespace Evt;\n", $p . '1: no empieza por `<?php`: lo que vaya delante, también `<?=`, saldría como HTML al cargar el snippet' ),
+			'?> and HTML at the end (G-03)'  => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n<p>x</p>\n", $p . '4: acaba en `?>` seguido de HTML, y la unidad siguiente quedaría en modo HTML' ),
+			'declare (G-12)'                 => array( "<?php\nnamespace Evt;\ndeclare(ticks=1);\n", $p . '3: usa `declare(...)`, que no puede ir en medio de un fichero concatenado' ),
+			'__halt_compiler (G-12)'         => array( "<?php\nnamespace Evt;\n__halt_compiler();\ndata", $p . '3: usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
+			'no namespace (G-11)'            => array( "<?php\n// Comment.\n\$a = 1;\n", $p . '3: no declara `namespace` y heredaría el de la unidad anterior' ),
+			'namespace with braces (G-11)'   => array( "<?php\nnamespace Evt {\n}\n", $p . '2: declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ),
+			'global namespace with braces'   => array( "<?php\nnamespace {\n}\n", $p . '2: declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ),
+			'{$x} (D-02)'                    => array( "<?php\nnamespace Evt;\n\$a = \"x{\$b}\";\n", $p . '3: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
+			'${x} in a heredoc (D-02)'       => array( "<?php\nnamespace Evt;\n\$a = <<<EOT\n\${b}\nEOT;\n", $p . '4: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
+			'interface with methods (G-08)'  => array( "<?php\nnamespace Evt;\ninterface Shape {\n\tconst A = 1;\n\tpublic function area(): int;\n}\n", $p . '3: la interfaz `Shape` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
+			'trait with methods (G-08)'      => array( "<?php\nnamespace Evt;\ntrait Named {\n\tpublic function &name(): string {}\n}\n", $p . '3: el trait `Named` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
+			'enum with methods (G-08)'       => array( "<?php\nnamespace Evt;\nenum Suit: string {\n\tcase A = 'a';\n\tpublic function label(): string { return 'x'; }\n}\n", $p . '3: el enum `Suit` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
+			'use function (G-09)'            => array( "<?php\nnamespace Evt;\nuse function strlen;\n", $p . '3: usa `use function`, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			'anonymous class extends (G-09)' => array( "<?php\nnamespace Evt;\n\$a = new class( foo() ) extends Base {};\n", $p . '3: la clase anónima extiende o implementa `Base` sin cualificar, y el validador de Code Snippets lo tomaría por una clase nueva; escriba su nombre completo' ),
+			'anonymous class implements'     => array( "<?php\nnamespace Evt;\n\$a = new class implements \\Countable, Shape {\n\tpublic function count(): int { return 0; }\n};\n", $p . '3: la clase anónima extiende o implementa `Shape` sin cualificar, y el validador de Code Snippets lo tomaría por una clase nueva; escriba su nombre completo' ),
+			'R-5.8 the kit namespace'        => array( "<?php\nnamespace Evt\\Kit;\n", $p . '2: declara `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
+			'R-5.8 below it, any case'       => array( "<?php\nnamespace evt\\KIT\\Util;\n", $p . '2: declara `evt\\KIT\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
+			'R-4.1.2 not PHP'                => array( "<?php\nnamespace Evt;\n\$a = ;\n", $p . '3: no es PHP válido: syntax error, unexpected token ";"' ),
+		);
+	}
+
+	/**
+	 * R-4.1.3, R-5.8: each construction is one diagnostic, with its line.
+	 *
+	 * @param string $code       Unit.
+	 * @param string $diagnostic Expected diagnostic.
+	 */
+	#[DataProvider( 'rejected' )]
+	public function test_rejected( string $code, string $diagnostic ): void {
+		$this->assertSame( array( $diagnostic ), self::read( $code )[1] );
+	}
+
+	/**
+	 * Units that R-4.1.3 accepts, and the code each gives.
+	 *
+	 * @return array<string, array{string, string}> Name => unit and code.
+	 */
+	public static function accepted(): array {
+		return array(
+			'plain unit'                      => array( "<?php\n\nnamespace Evt;\n\nfinal class A {}\n\n", "namespace Evt;\n\nfinal class A {}" ),
+			'R-4.1.4 final ?> and whitespace' => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n\n", "namespace Evt;\n\$a = 1;" ),
+			'R-4.1.4 final ?> alone'          => array( "<?php\nnamespace Evt;\n\$a = 1; ?>", "namespace Evt;\n\$a = 1;" ),
+			'HTML in the middle'              => array( "<?php\nnamespace Evt;\n?>\n<p>x</p>\n<?php\n\$a = 1;\n", "namespace Evt;\n?>\n<p>x</p>\n<?php\n\$a = 1;" ),
+			'empty unit'                      => array( "<?php\n// Nothing yet.\n", '// Nothing yet.' ),
+			'empty file'                      => array( '', '' ),
+			'interpolation without braces'    => array( "<?php\nnamespace Evt;\n\$a = \"x \$b \$c->d\";\n", "namespace Evt;\n\$a = \"x \$b \$c->d\";" ),
+			'interface without methods'       => array( "<?php\nnamespace Evt;\ninterface Marker {\n\tconst A = 1;\n}\n", "namespace Evt;\ninterface Marker {\n\tconst A = 1;\n}" ),
+			'enum without methods, closure'   => array( "<?php\nnamespace Evt;\nenum Flag {\n\tcase On;\n}\n\$f = function () {};\n", "namespace Evt;\nenum Flag {\n\tcase On;\n}\n\$f = function () {};" ),
+			'use for classes and closures'    => array( "<?php\nnamespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {};\n", "namespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {};" ),
+			'qualified anonymous class'       => array( "<?php\nnamespace Evt;\n\$a = new class extends \\Evt\\Base implements Sub\\Shape {};\n", "namespace Evt;\n\$a = new class extends \\Evt\\Base implements Sub\\Shape {};" ),
+			'anonymous class without parents' => array( "<?php\nnamespace Evt;\n\$a = new class( \$b ) {};\n", "namespace Evt;\n\$a = new class( \$b ) {};" ),
+			'::class is not a class'          => array( "<?php\nnamespace Evt;\n\$a = Foo::class;\n", "namespace Evt;\n\$a = Foo::class;" ),
+			'G-10 a constant named NAMESPACE' => array( "<?php\nnamespace Evt;\nfinal class A {\n\tconst NAMESPACE = 'x';\n}\n\$b = A::NAMESPACE;\n", "namespace Evt;\nfinal class A {\n\tconst NAMESPACE = 'x';\n}\n\$b = A::NAMESPACE;" ),
+			'a namespace like the kit one'    => array( "<?php\nnamespace Evt\\Kitchen;\n", 'namespace Evt\\Kitchen;' ),
+		);
+	}
+
+	/**
+	 * R-4.1.4: a good unit loses its `<?php`, a final `?>` and the space around them.
+	 *
+	 * @param string $code Unit.
+	 * @param string $body Expected code.
+	 */
+	#[DataProvider( 'accepted' )]
+	public function test_accepted( string $code, string $body ): void {
+		$this->assertSame( array( $body, array() ), self::read( $code ) );
+	}
+
+	/**
+	 * Rejected units whose code still goes into the bundle, and units that lose it.
+	 *
+	 * @return array<string, array{string, string}> Name => unit and code.
+	 */
+	public static function kept(): array {
+		return array(
+			'after a BOM'               => array( "\u{FEFF}<?php\nnamespace Evt;\n", 'namespace Evt;' ),
+			'after <?='                 => array( "<?= 1 ?>\n<?php\nnamespace Evt;\n", 'namespace Evt;' ),
+			'before ?> and HTML'        => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n<p>x</p>\n", "namespace Evt;\n\$a = 1;" ),
+			'with {$x}'                 => array( "<?php\nnamespace Evt;\n\$a = \"{\$b}\";\n", "namespace Evt;\n\$a = \"{\$b}\";" ),
+			'only HTML'                 => array( 'hola', '' ),
+			'not PHP'                   => array( "<?php\nnamespace Evt;\n\$a = ;\n", '' ),
+			'?> that was the semicolon' => array( "<?php\nnamespace Evt;\n\$a = 1 ?>\n", '' ),
+		);
+	}
+
+	/**
+	 * R-4.5.3: a rejected unit keeps its code when it is still PHP, so the
+	 * golden tests can compare the bundle and the diagnostics together.
+	 *
+	 * @param string $code Unit.
+	 * @param string $body Expected code.
+	 */
+	#[DataProvider( 'kept' )]
+	public function test_code_of_rejected_units( string $code, string $body ): void {
+		[ $read, $diagnostics ] = self::read( $code );
+		$this->assertSame( $body, $read );
+		$this->assertNotSame( array(), $diagnostics );
+	}
+
+	/**
+	 * Removing a final `?>` that ended a statement is a diagnostic on its line.
+	 */
+	public function test_final_close_tag_without_semicolon(): void {
+		$this->assertSame(
+			array( 'src/Evt/Unit.php:3: el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ),
+			self::read( "<?php\nnamespace Evt;\n\$a = 1 ?>\n" )[1]
+		);
+	}
+
+	/**
+	 * A braced declaration of the kit's namespace breaks both rules.
+	 */
+	public function test_braced_kit_namespace(): void {
+		$this->assertSame(
+			array(
+				'src/Evt/Unit.php:2: declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último',
+				'src/Evt/Unit.php:2: declara `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit',
+			),
+			self::read( "<?php\nnamespace Evt\\Kit {\n}\n" )[1]
+		);
+	}
+
+	/**
+	 * R-2.5.3: every problem at once, sorted by line.
+	 */
+	public function test_every_problem_sorted(): void {
+		$this->assertSame(
+			array(
+				'src/Evt/Unit.php:2: usa `declare(...)`, que no puede ir en medio de un fichero concatenado',
+				'src/Evt/Unit.php:2: no declara `namespace` y heredaría el de la unidad anterior',
+				'src/Evt/Unit.php:3: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando',
+			),
+			self::read( "<?php\ndeclare(ticks=1);\n\$a = \"{\$b}\";\n" )[1]
+		);
+	}
+}

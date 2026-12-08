@@ -122,6 +122,42 @@ final class SourcePolicyTest extends TestCase {
 	}
 
 	/**
+	 * Calls to the tokenizer in some code that do not pass TOKEN_PARSE.
+	 *
+	 * @param string $code PHP code.
+	 * @return list<int> Line of each.
+	 */
+	private static function tokenizer_without_parse( string $code ): array {
+		preg_match_all( '/\b(?:token_get_all|tokenize)\s*\(([^;]*)\)\s*;/', $code, $calls, PREG_OFFSET_CAPTURE | PREG_SET_ORDER );
+		return array_values(
+			array_map(
+				static fn ( array $call ): int => substr_count( substr( $code, 0, $call[0][1] ), "\n" ) + 1,
+				array_filter( $calls, static fn ( array $call ): bool => ! str_contains( $call[1][0], 'TOKEN_PARSE' ) )
+			)
+		);
+	}
+
+	/**
+	 * R-4.1.2: every unit is tokenized with TOKEN_PARSE, by `token_get_all()`
+	 * or by `PhpToken::tokenize()`.
+	 */
+	public function test_tokenizer_uses_token_parse(): void {
+		$this->assertSame(
+			array( 2, 3 ),
+			self::tokenizer_without_parse(
+				"<?php\n\$a = token_get_all( \$c );\n\$b = \\PhpToken::tokenize( \$c );\n\$d = \\PhpToken::tokenize( \$c, TOKEN_PARSE );\n"
+			)
+		);
+		$problems = array();
+		foreach ( self::files( 'src' ) as $path => $code ) {
+			foreach ( self::tokenizer_without_parse( $code ) as $line ) {
+				$problems[] = "{$path}:{$line}: tokeniza sin TOKEN_PARSE";
+			}
+		}
+		$this->assertSame( array(), $problems );
+	}
+
+	/**
 	 * The name finder sees date and random classes and superglobals.
 	 */
 	public function test_name_finder(): void {

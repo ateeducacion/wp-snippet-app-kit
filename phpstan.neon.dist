@@ -6,3 +6,10 @@ parameters:
 		- scripts
 		- tests
 	tmpDir: build/phpstan
+	# PhpToken::tokenize() returns a list; PHPStan's own stub says array.
+	stubFiles:
+		- tests/Support/PhpToken.stub
+	excludePaths:
+		- tests/Support/PhpToken.stub
+		# Fixtures are data: apps' code and third-party files.
+		- tests/fixtures

@@ -6,6 +6,9 @@
 	<file>scripts</file>
 	<file>tests</file>
 
+	<!-- Fixtures are data: apps' code and third-party files, compared byte by byte. -->
+	<exclude-pattern>/tests/fixtures/*</exclude-pattern>
+
 	<arg name="extensions" value="php"/>
 	<arg name="colors"/>
 	<arg value="sp"/>

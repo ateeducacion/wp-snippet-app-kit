@@ -19,7 +19,7 @@ final class Tokens {
 	 * @return list<array{name: string, line: int, args: string}> Calls.
 	 */
 	public static function calls( string $code ): array {
-		$tokens = array_values( \PhpToken::tokenize( $code, TOKEN_PARSE ) );
+		$tokens = \PhpToken::tokenize( $code, TOKEN_PARSE );
 		$calls  = array();
 		foreach ( $tokens as $i => $token ) {
 			$next = self::meaningful( $tokens, $i, 1 );
@@ -71,7 +71,7 @@ final class Tokens {
 	 * @return list<array{text: string, line: int}> Each use.
 	 */
 	public static function names( string $code, string $pattern ): array {
-		$tokens = array_values( \PhpToken::tokenize( $code, TOKEN_PARSE ) );
+		$tokens = \PhpToken::tokenize( $code, TOKEN_PARSE );
 		$names  = array();
 		foreach ( $tokens as $i => $token ) {
 			$next = self::meaningful( $tokens, $i, 1 );

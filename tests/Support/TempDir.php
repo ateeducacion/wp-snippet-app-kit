@@ -26,6 +26,20 @@ final class TempDir {
 	}
 
 	/**
+	 * Creates a directory with some files.
+	 *
+	 * @param array<string, string> $files Content of each file by its relative path.
+	 * @return string Absolute path of the directory.
+	 */
+	public static function project( array $files ): string {
+		$root = self::create();
+		foreach ( $files as $path => $content ) {
+			self::write( $root . '/' . $path, $content );
+		}
+		return $root;
+	}
+
+	/**
 	 * Writes a file, creating its parent directories.
 	 *
 	 * @param string $path    Absolute path.

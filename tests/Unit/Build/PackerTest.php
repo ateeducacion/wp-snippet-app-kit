@@ -1,0 +1,214 @@
+<?php
+/**
+ * Tests for the packer (R-4.2.7, R-4.5.3).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Unit\Build;
+
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\Packer;
+use SnippetAppKit\Manifest\Diagnostic;
+use SnippetAppKit\Manifest\ManifestValidator;
+use SnippetAppKit\Tests\Support\TempDir;
+
+/**
+ * The packer builds every bundle of a manifest, in the order of ADR-0004.
+ */
+final class PackerTest extends TestCase {
+
+	private const EJE = __DIR__ . '/../../fixtures/apps/eje';
+
+	/**
+	 * A manifest with one `src` bundle.
+	 *
+	 * @param array<string, mixed> $bundle Keys to add to or replace in the bundle.
+	 * @return array<string, mixed> The manifest, decoded to arrays.
+	 */
+	public static function manifest( array $bundle = array() ): array {
+		return array(
+			'namespace' => 'Evt',
+			'prefix'    => 'evt',
+			'source'    => 'src/Evt',
+			'changelog' => 'CHANGELOG.md',
+			'bundles'   => array(
+				array_merge(
+					array(
+						'type'   => 'src',
+						'output' => 'snippets/evt.php',
+						'header' => array(
+							'name'        => 'EVT',
+							'description' => 'Eventos.',
+							'scope'       => 'global',
+							'priority'    => 15,
+						),
+						'boot'   => 'Evt\\App::boot',
+					),
+					$bundle
+				),
+			),
+		);
+	}
+
+	/**
+	 * R-4.2.7: the example app gives the bundles it versions, which show
+	 * every step in its place: guards inside, comments gone, the bundle's
+	 * guard after the first `namespace`, assets before the footer.
+	 */
+	public function test_example_app(): void {
+		$json = (string) file_get_contents( self::EJE . '/snippet-app.json' );
+		$this->assertSame( array(), ( new ManifestValidator( (string) file_get_contents( __DIR__ . '/../../../schema/snippet-app.schema.json' ) ) )->validate( 'snippet-app.json', $json ) );
+		$manifest = json_decode( $json, true, flags: JSON_THROW_ON_ERROR );
+		$this->assertIsArray( $manifest );
+		$this->assertSame(
+			array(
+				array(
+					'snippets/eje-app.php'   => file_get_contents( self::EJE . '/snippets/eje-app.php' ),
+					'snippets/eje-ayuda.php' => file_get_contents( self::EJE . '/snippets/eje-ayuda.php' ),
+				),
+				array(),
+			),
+			Packer::pack( (string) realpath( self::EJE ), $manifest )
+		);
+	}
+
+	/**
+	 * R-4.5.3: with diagnostics the bundle still comes back whole, and the
+	 * diagnostics of every step come together, sorted.
+	 */
+	public function test_bundle_and_diagnostics(): void {
+		$root                      = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [Unreleased]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php', 'Missing.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n\$a = \"{\$b}\";\n",
+				'src/Evt/B.php'          => '<?php',
+			)
+		);
+		[ $bundles, $diagnostics ] = Packer::pack( $root, self::manifest() );
+		$this->assertStringContainsString( "\$a = \"{\$b}\";\n", $bundles['snippets/evt.php'] );
+		$this->assertSame(
+			array(
+				'CHANGELOG.md:1: no tiene ningún encabezado `## [X.Y.Z]` del que sacar la versión del bundle; `## [Unreleased]` no cuenta',
+				'src/Evt/A.php:3: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando',
+				'src/Evt/B.php:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle',
+				'src/Evt/load-order.php:2: `Missing.php` no existe o no se puede leer',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics )
+		);
+	}
+
+	/**
+	 * R-4.2.6: only `<dir>/*.<dir>` of the directories of `assets.dirs`,
+	 * sorted by path whatever their order, and without `assets` no call at all.
+	 */
+	public function test_assets(): void {
+		$root   = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
+				'assets/css/b.css'       => 'b',
+				'assets/css/a.css'       => 'a',
+				'assets/css/print-css'   => 'p',
+				'assets/js/a.js'         => 'j',
+				'assets/svg/a.svg'       => 's',
+			)
+		);
+		$setter = array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) );
+		$this->assertStringContainsString( "\\Evt\\Front::set( array (\n  'css/a.css' => 'a',\n  'css/b.css' => 'b',\n  'js/a.js' => 'j',\n) );", Packer::pack( $root, self::manifest( $setter ) )[0]['snippets/evt.php'] );
+		$this->assertStringContainsString(
+			"\\Evt\\Front::set( array (\n  'svg/a.svg' => 's',\n) );",
+			Packer::pack(
+				$root,
+				self::manifest(
+					array(
+						'assets' => array(
+							'setter' => 'Evt\\Front::set',
+							'dirs'   => array( 'svg', 'fonts' ),
+						),
+					)
+				)
+			)[0]['snippets/evt.php']
+		);
+		$this->assertStringContainsString(
+			"\\Evt\\Front::set( array (\n  'css/a.css' => 'a',\n  'css/b.css' => 'b',\n  'js/a.js' => 'j',\n) );",
+			Packer::pack(
+				$root,
+				self::manifest(
+					array(
+						'assets' => array(
+							'setter' => 'Evt\\Front::set',
+							'dirs'   => array( 'js', 'css' ),
+						),
+					)
+				)
+			)[0]['snippets/evt.php']
+		);
+		$this->assertStringNotContainsString( 'Front::set', Packer::pack( $root, self::manifest() )[0]['snippets/evt.php'] );
+	}
+
+	/**
+	 * R-4.1.1: `ignore` replaces the default list.
+	 */
+	public function test_ignore(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
+				'src/Evt/bootstrap.php'  => '<?php',
+				'src/Evt/Seed.php'       => '<?php',
+			)
+		);
+		$this->assertSame( array(), Packer::pack( $root, self::manifest( array( 'ignore' => array( 'load-order.php', 'bootstrap.php', 'Seed.php' ) ) ) )[1] );
+		$this->assertSame( array( 'src/Evt/Seed.php:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] ) );
+	}
+
+	/**
+	 * An `html` bundle with problems comes back with them, unchecked.
+	 */
+	public function test_html_with_problems(): void {
+		$root     = TempDir::project( array( 'CHANGELOG.md' => "## [1.0.0]\n" ) );
+		$manifest = array(
+			'bundles' => array(
+				array(
+					'type'     => 'html',
+					'output'   => 'snippets/help.php',
+					'html'     => 'help/index.html',
+					'images'   => 'help/img',
+					'function' => 'evt_help',
+					'header'   => array(
+						'name'        => 'Ayuda',
+						'description' => 'Ayuda.',
+						'scope'       => 'global',
+						'priority'    => 10,
+					),
+				),
+			),
+		) + self::manifest();
+		$this->assertSame(
+			array( 'help/index.html:1: no existe o está vacío' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, $manifest )[1] )
+		);
+	}
+
+	/**
+	 * A bundle whose units declare no `namespace` has nowhere to put its
+	 * guard: a diagnostic, not a broken postcondition.
+	 */
+	public function test_without_namespace(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\n// Nothing yet.\n",
+			)
+		);
+		$this->assertSame(
+			array( 'src/Evt/load-order.php:1: ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
+		);
+	}
+}

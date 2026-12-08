@@ -1,0 +1,48 @@
+<?php
+/**
+ * Reading the files of a project.
+ *
+ * @package SnippetAppKit
+ */
+
+declare(strict_types=1);
+
+namespace SnippetAppKit\Build;
+
+/**
+ * Reads a file without a warning when it is missing.
+ */
+final class Files {
+
+	/**
+	 * Contents of a file.
+	 *
+	 * @param string $path Absolute path.
+	 * @return string Its contents, or nothing if it is not a file: whoever
+	 *                needs it reports that as a diagnostic.
+	 */
+	public static function read( string $path ): string {
+		return is_file( $path ) ? (string) file_get_contents( $path ) : '';
+	}
+
+	/**
+	 * The names of the entries of a directory that are not hidden, as
+	 * `glob( '<dir>/*' )` gives them to the apps' packers.
+	 *
+	 * @param string $dir Its path.
+	 * @return array<int, string> Their names, in no order, or none if it does not exist.
+	 */
+	public static function names( string $dir ): array {
+		return array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) );
+	}
+
+	/**
+	 * The names of every entry of a directory.
+	 *
+	 * @param string $dir Its path.
+	 * @return list<string> Their names, or none if it does not exist.
+	 */
+	private static function entries( string $dir ): array {
+		return is_dir( $dir ) ? array_keys( iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::KEY_AS_FILENAME | \FilesystemIterator::SKIP_DOTS ) ) ) : array();
+	}
+}

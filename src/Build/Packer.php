@@ -1,0 +1,173 @@
+<?php
+/**
+ * The packer.
+ *
+ * @package SnippetAppKit
+ */
+
+declare(strict_types=1);
+
+namespace SnippetAppKit\Build;
+
+use SnippetAppKit\Manifest\Diagnostic;
+use SnippetAppKit\Manifest\Field;
+
+/**
+ * Builds every bundle of a manifest in memory (§4).
+ *
+ * The steps follow ADR-0004: read and check each unit, rewrite the kit's
+ * namespace (milestone 5; today there is nothing to rewrite), guard each
+ * declaration, join the units, guard the bundle, add the assets, strip the
+ * comments, add header and footer, and check the postconditions (R-4.2.7).
+ * Linting and writing are the CLI's (R-4.5.1, R-2.5.4).
+ */
+final class Packer {
+
+	/**
+	 * Builds the bundles.
+	 *
+	 * The bundles come back whole even when there are diagnostics, so the
+	 * golden tests can compare both at once (R-4.5.3).
+	 *
+	 * @param string       $root     Absolute path of the project.
+	 * @param array<mixed> $manifest `snippet-app.json`, decoded to arrays and already valid.
+	 * @return array{array<string, string>, list<Diagnostic>} Each bundle by its
+	 *                                                        `output`, and the
+	 *                                                        problems, sorted.
+	 * @throws \RuntimeException If a bundle breaks a postcondition (R-4.5.4).
+	 */
+	public static function pack( string $root, array $manifest ): array {
+		$changelog              = Field::text( $manifest, 'changelog' );
+		[ $version, $problems ] = ChangelogVersion::read( $changelog, Files::read( $root . '/' . $changelog ) );
+		$bundles                = array_map( static fn ( array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version ), Field::objects( $manifest, 'bundles' ) );
+		return array(
+			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
+			Diagnostic::sort( array_merge( $problems, ...array_column( $bundles, 2 ) ) ),
+		);
+	}
+
+	/**
+	 * Builds one bundle and checks it.
+	 *
+	 * @param string       $root     Absolute path of the project.
+	 * @param array<mixed> $manifest The manifest.
+	 * @param array<mixed> $bundle   One of its `bundles`.
+	 * @param string       $version  Version from the CHANGELOG.
+	 * @return array{string, string, list<Diagnostic>} Its `output`, the bundle and its problems.
+	 * @throws \RuntimeException If it has no problems and still breaks a
+	 *                           postcondition: only a bundle without problems
+	 *                           gets written.
+	 */
+	private static function bundle( string $root, array $manifest, array $bundle, string $version ): array {
+		$header                       = Field::object( $bundle, 'header' );
+		$text                         = Assembler::header(
+			Field::text( $header, 'name' ),
+			Field::text( $header, 'description' ),
+			Field::text( $header, 'scope' ),
+			Field::number( $header, 'priority' ),
+			Field::text( $manifest, 'namespace' ),
+			$version
+		);
+		$output                       = Field::text( $bundle, 'output' );
+		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
+			? self::src( $root, $manifest, $bundle, $text )
+			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ) ), null );
+		return array( $output, array() === $problems ? self::checked( $output, $code, $text, $prefix ) : $code, $problems );
+	}
+
+	/**
+	 * A bundle without problems, once its postconditions hold.
+	 *
+	 * @param string      $output `output` of the bundle.
+	 * @param string      $code   The bundle.
+	 * @param string      $header Its header.
+	 * @param string|null $prefix `prefix` for a `src` bundle, null for `html`.
+	 * @return string The bundle.
+	 * @throws \RuntimeException If a postcondition fails (R-4.5.4).
+	 */
+	private static function checked( string $output, string $code, string $header, ?string $prefix ): string {
+		$failures = Postconditions::check( $code, $header, $prefix );
+		return array() === $failures ? $code : throw new \RuntimeException( $output . ': ' . implode( '; ', $failures ) );
+	}
+
+	/**
+	 * Builds a `src` bundle.
+	 *
+	 * @param string       $root     Absolute path of the project.
+	 * @param array<mixed> $manifest The manifest.
+	 * @param array<mixed> $bundle   The bundle.
+	 * @param string       $header   Its header.
+	 * @return array{string, list<Diagnostic>, string} The bundle, its problems and the prefix of its guard.
+	 */
+	private static function src( string $root, array $manifest, array $bundle, string $header ): array {
+		$source               = Field::text( $manifest, 'source' );
+		$namespace            = Field::text( $manifest, 'namespace' );
+		$prefix               = Field::text( $manifest, 'prefix' );
+		[ $order, $problems ] = LoadOrder::read( $root, $source, Field::texts( $bundle, 'ignore', array( 'bootstrap.php', 'load-order.php' ) ) );
+		$paths                = array_map( static fn ( string $unit ): string => $source . '/' . $unit, $order );
+		$units                = array_map( static fn ( string $path ): array => UnitReader::read( $path, Files::read( $root . '/' . $path ), $namespace ), $paths );
+		$codes                = array_column( $units, 0 );
+		[ $setter, $assets ]  = self::setter( $root, Field::optional( $bundle, 'assets' ) );
+		return array(
+			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
+			array_merge( $problems, self::namespaced( $source, $codes ), ...array_column( $units, 1 ) ),
+			$prefix,
+		);
+	}
+
+	/**
+	 * The problem of a bundle whose units declare no namespace.
+	 *
+	 * @param string       $source `source` of the manifest.
+	 * @param list<string> $codes  Code of each unit.
+	 * @return list<Diagnostic> The problem, if they declare none: the guard
+	 *                          of the bundle goes after the first one.
+	 */
+	private static function namespaced( string $source, array $codes ): array {
+		return array() === Tokens::indices( Tokens::parse( '<?php ' . implode( "\n", $codes ) ), T_NAMESPACE )
+			? array( new Diagnostic( $source . '/load-order.php', 1, 'ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ) )
+			: array();
+	}
+
+	/**
+	 * The setter and the assets of a bundle.
+	 *
+	 * @param string            $root   Absolute path of the project.
+	 * @param array<mixed>|null $assets `assets` of the bundle.
+	 * @return array{string, array<string, string>} The setter and the assets,
+	 *                                              or nothing without `assets`.
+	 */
+	private static function setter( string $root, ?array $assets ): array {
+		return null === $assets ? array( '', array() ) : array( Field::text( $assets, 'setter' ), self::assets( $root, Field::texts( $assets, 'dirs', array( 'css', 'js' ) ) ) );
+	}
+
+	/**
+	 * The assets of a bundle: `assets/<dir>/*.<dir>` for each directory (R-4.2.6).
+	 *
+	 * A directory that does not exist counts as empty (D-05). Hidden files
+	 * are left out, as `glob()` leaves them out in the apps' packers.
+	 *
+	 * @param string       $root Absolute path of the project.
+	 * @param list<string> $dirs `assets.dirs`.
+	 * @return array<string, string> Contents of each asset by its path under `assets/`, sorted by bytes.
+	 */
+	private static function assets( string $root, array $dirs ): array {
+		$paths = array_merge( ...array_map( static fn ( string $dir ): array => self::listing( $root . '/assets', $dir ), $dirs ) );
+		usort( $paths, strcmp( ... ) );
+		return array_combine( $paths, array_map( static fn ( string $path ): string => Files::read( $root . '/assets/' . $path ), $paths ) );
+	}
+
+	/**
+	 * The files `<dir>/*.<dir>` under a directory.
+	 *
+	 * @param string $assets Absolute path of `assets/`.
+	 * @param string $dir    One of `assets.dirs`.
+	 * @return array<int, string> Their paths under `assets/`.
+	 */
+	private static function listing( string $assets, string $dir ): array {
+		return array_map(
+			static fn ( string $name ): string => $dir . '/' . $name,
+			array_filter( Files::names( $assets . '/' . $dir ), static fn ( string $name ): bool => str_ends_with( $name, '.' . $dir ) )
+		);
+	}
+}

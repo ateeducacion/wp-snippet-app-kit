@@ -33,60 +33,169 @@ const TIMEOUT = 120;
  *
  * Each one is an exact replacement that occurs once in its file, is named
  * after the property it breaks, and lists the tests that must fail.
+ */
+const MUTANTS = array(
+	array(
+		'name'   => 'líneas de los diagnósticos ordenadas como texto',
+		'breaks' => 'R-2.5.3',
+		'file'   => 'src/Manifest/Diagnostic.php',
+		'from'   => "sprintf( '%020d', \$location )",
+		'to'     => '(string) $location',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\DiagnosticTest::test_sort_by_path_then_line' ),
+	),
+	array(
+		'name'   => 'el manifiesto admite claves que el esquema no declara',
+		'breaks' => 'R-3.6',
+		'file'   => 'src/Manifest/ManifestValidator.php',
+		'from'   => "'additionalProperties' => self::additional( \$node['properties'], \$value, \$pointer ),",
+		'to'     => "'additionalProperties' => array(),",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
+	),
+	array(
+		'name'   => 'solo se informa de la primera clave obligatoria que falta',
+		'breaks' => 'R-3.3',
+		'file'   => 'src/Manifest/ManifestValidator.php',
+		'from'   => 'array_keys( $missing )',
+		'to'     => 'array_slice( array_keys( $missing ), 0, 1 )',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
+	),
+	array(
+		'name'   => 'un patrón del esquema acepta un salto de línea al final',
+		'breaks' => 'R-3.5',
+		'file'   => 'src/Manifest/ManifestValidator.php',
+		'from'   => "'~uD', \$value )",
+		'to'     => "'~u', \$value )",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_trailing_newline_breaks_a_pattern' ),
+	),
+	array(
+		'name'   => 'un puerto escrito como texto en .wp-env.json pasa por bueno',
+		'breaks' => 'R-3.7',
+		'file'   => 'src/Manifest/WpEnvCoherence.php',
+		'from'   => 'default => false,',
+		'to'     => 'default => $value == $expected,',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
+	),
+	array(
+		'name'   => 'se compara la raíz de .wp-env.json aunque env.development o env.tests la sobrescriban',
+		'breaks' => 'R-3.7',
+		'file'   => 'src/Manifest/WpEnvCoherence.php',
+		'from'   => 'null === self::at( $wp_env, $keys ) ? $root : $keys',
+		'to'     => '$root',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
+	),
+	array(
+		'name'   => 'guarda de doble evaluación eliminada',
+		'breaks' => 'R-4.2.4',
+		'file'   => 'src/Build/Assembler.php',
+		'from'   => '\\n\\treturn;\\n}',
+		'to'     => '\\n}',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\AssemblerTest::test_src_bundle', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_example_app' ),
+	),
+	array(
+		'name'   => '`ABSPATH` antes del `namespace`',
+		'breaks' => 'R-4.2.4',
+		'file'   => 'src/Build/Assembler.php',
+		'from'   => 'return Tokens::text( array_slice( $tokens, 1, $end ) ) . sprintf( self::GUARD, $prefix ) . Tokens::text( array_slice( $tokens, $end + 1 ) );',
+		'to'     => 'return sprintf( self::GUARD, $prefix ) . Tokens::text( array_slice( $tokens, 1 ) );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\AssemblerTest::test_src_bundle', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_example_app' ),
+	),
+	array(
+		'name'   => 'comentarios no eliminados',
+		'breaks' => 'R-4.3.1',
+		'file'   => 'src/Build/CommentStripper.php',
+		'from'   => '$token->is( self::COMMENTS ) => self::replacement( $tokens, $i, $last ),',
+		'to'     => '$token->is( self::COMMENTS ) => $token->text,',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\CommentStripperTest::test_strip' ),
+	),
+	array(
+		'name'   => 'interpolación con llaves aceptada',
+		'breaks' => 'R-4.1.3',
+		'file'   => 'src/Build/UnitReader.php',
+		'from'   => '$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) =>',
+		'to'     => 'false =>',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\UnitReaderTest::test_rejected' ),
+	),
+	array(
+		'name'   => 'código de desarrollo dentro del bundle',
+		'breaks' => 'R-2.3.2',
+		'file'   => 'src/Build/Postconditions.php',
+		'from'   => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 1 === preg_match(',
+		'to'     => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 2 === preg_match(',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_rejected', 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_packer_stops' ),
+	),
+	array(
+		'name'   => 'la versión del bundle sale de `## [Unreleased]`',
+		'breaks' => 'R-4.2.2',
+		'file'   => 'src/Build/ChangelogVersion.php',
+		'from'   => '\'/^## \\[(\\d+\\.\\d+\\.\\d+)\\]/m\'',
+		'to'     => '\'/^## \\[([^\\]]+)\\]/m\'',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\ChangelogVersionTest::test_version', 'SnippetAppKit\\Tests\\Unit\\Build\\ChangelogVersionTest::test_without_version' ),
+	),
+	array(
+		'name'   => 'clase con nombre sin su guarda',
+		'breaks' => 'R-4.2.5',
+		'file'   => 'src/Build/DeclarationGuard.php',
+		'from'   => 'self::is_named_class( $tokens, $keyword ) =>',
+		'to'     => 'false =>',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\DeclarationGuardTest::test_guards' ),
+	),
+	array(
+		'name'   => 'un directorio de assets que falta tumba el empaquetador',
+		'breaks' => 'R-4.2.6',
+		'file'   => 'src/Build/Files.php',
+		'from'   => 'return is_dir( $dir ) ? array_keys( iterator_to_array( new \\FilesystemIterator( $dir, \\FilesystemIterator::KEY_AS_FILENAME | \\FilesystemIterator::SKIP_DOTS ) ) ) : array();',
+		'to'     => 'return array_keys( iterator_to_array( new \\FilesystemIterator( $dir, \\FilesystemIterator::KEY_AS_FILENAME | \\FilesystemIterator::SKIP_DOTS ) ) );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_assets', 'SnippetAppKit\\Tests\\Unit\\Build\\FilesTest::test_names' ),
+	),
+	array(
+		'name'   => 'una llave en la página de ayuda pasa por buena',
+		'breaks' => 'R-4.6.2',
+		'file'   => 'src/Build/HtmlBundle.php',
+		'from'   => 'preg_match_all( \'/[{}]/\', $page,',
+		'to'     => 'preg_match_all( \'/[^\\s\\S]/\', $page,',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\HtmlBundleTest::test_problems' ),
+	),
+	array(
+		'name'   => 'una ruta absoluta en load-order.php pasa por relativa',
+		'breaks' => 'R-4.1.1',
+		'file'   => 'src/Build/LoadOrder.php',
+		'from'   => 'str_starts_with( $path, \'/\' ), 1 === preg_match( \'/^[A-Za-z]:/\', $path ) =>',
+		'to'     => 'str_starts_with( $path, \'//\' ) =>',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\LoadOrderTest::test_bad_entries' ),
+	),
+	array(
+		'name'   => 'los assets salen en el orden de assets.dirs y no por bytes',
+		'breaks' => 'R-4.2.6',
+		'file'   => 'src/Build/Packer.php',
+		'from'   => 'usort( $paths, strcmp( ... ) );',
+		'to'     => '// No sort.',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_assets' ),
+	),
+	array(
+		'name'   => 'HTML en línea que dice `;` pasa por el `;` del código',
+		'breaks' => 'R-4.2.4',
+		'file'   => 'src/Build/Tokens.php',
+		'from'   => '$ids = array_map( \'ord\', (array) $text );',
+		'to'     => '$ids = (array) $text;',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\TokensTest::test_find_skips_html' ),
+	),
+	array(
+		'name'   => 'un objeto del manifiesto pasa por lista',
+		'breaks' => 'R-3.2',
+		'file'   => 'src/Manifest/Field.php',
+		'from'   => '! is_array( $value ), ! array_is_list( $value ) => false,',
+		'to'     => '! is_array( $value ) => false,',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\FieldTest::test_wrong_type' ),
+	),
+);
+
+/**
+ * The named mutants.
  *
  * @return list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> Mutants.
  */
 function mutants(): array {
-	return array(
-		array(
-			'name'   => 'líneas de los diagnósticos ordenadas como texto',
-			'breaks' => 'R-2.5.3',
-			'file'   => 'src/Manifest/Diagnostic.php',
-			'from'   => "sprintf( '%020d', \$location )",
-			'to'     => '(string) $location',
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\DiagnosticTest::test_sort_by_path_then_line' ),
-		),
-		array(
-			'name'   => 'el manifiesto admite claves que el esquema no declara',
-			'breaks' => 'R-3.6',
-			'file'   => 'src/Manifest/ManifestValidator.php',
-			'from'   => "'additionalProperties' => self::additional( \$node['properties'], \$value, \$pointer ),",
-			'to'     => "'additionalProperties' => array(),",
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
-		),
-		array(
-			'name'   => 'solo se informa de la primera clave obligatoria que falta',
-			'breaks' => 'R-3.3',
-			'file'   => 'src/Manifest/ManifestValidator.php',
-			'from'   => 'array_keys( $missing )',
-			'to'     => 'array_slice( array_keys( $missing ), 0, 1 )',
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
-		),
-		array(
-			'name'   => 'un patrón del esquema acepta un salto de línea al final',
-			'breaks' => 'R-3.5',
-			'file'   => 'src/Manifest/ManifestValidator.php',
-			'from'   => "'~uD', \$value )",
-			'to'     => "'~u', \$value )",
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_trailing_newline_breaks_a_pattern' ),
-		),
-		array(
-			'name'   => 'un puerto escrito como texto en .wp-env.json pasa por bueno',
-			'breaks' => 'R-3.7',
-			'file'   => 'src/Manifest/WpEnvCoherence.php',
-			'from'   => 'default => false,',
-			'to'     => 'default => $value == $expected,',
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
-		),
-		array(
-			'name'   => 'se compara la raíz de .wp-env.json aunque env.development o env.tests la sobrescriban',
-			'breaks' => 'R-3.7',
-			'file'   => 'src/Manifest/WpEnvCoherence.php',
-			'from'   => 'null === self::at( $wp_env, $keys ) ? $root : $keys',
-			'to'     => '$root',
-			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
-		),
-	);
+	return MUTANTS;
 }
 
 /**

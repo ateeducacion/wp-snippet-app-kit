@@ -1,0 +1,85 @@
+<?php
+/**
+ * Tests for the bundle of a web page (R-4.6.2).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Unit\Build;
+
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\HtmlBundle;
+use SnippetAppKit\Manifest\Diagnostic;
+use SnippetAppKit\Tests\Support\TempDir;
+
+/**
+ * The page goes into a function, with its images as data: URIs.
+ */
+final class HtmlBundleTest extends TestCase {
+
+	/**
+	 * Builds the bundle of a page under `help/`.
+	 *
+	 * @param array<string, string> $files Files of the project.
+	 * @return array{string, list<string>} Bundle and formatted diagnostics.
+	 */
+	private static function build( array $files ): array {
+		[ $bundle, $diagnostics ] = HtmlBundle::build( TempDir::project( $files ), "HEADER\n", 'help/index.html', 'help/img', 'eje_help' );
+		return array( $bundle, array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
+	}
+
+	/**
+	 * R-4.6.2: each image of the directory, inlined by its type; a `data:`
+	 * already there stays. As in formación, the space before `src` becomes
+	 * one blank.
+	 */
+	public function test_page(): void {
+		$this->assertSame(
+			array(
+				"HEADER\n\ndefined( 'ABSPATH' ) || exit;\n\nif ( ! function_exists( 'eje_help' ) ) {\n\tfunction eje_help(): string {\n\t\treturn '<p>It\\'s</p>\n<img src=\"data:image/png;base64,cA==\">\n<img src=\"data:image/jpeg;base64,ag==\"><img src=\"data:image/webp;base64,dw==\">\n<img src=\"data:x\">';\n\t}\n}\n\n// phpcs:enable\n",
+				array(),
+			),
+			self::build(
+				array(
+					'help/index.html' => "\n<p>It's</p>\n<img src=\"img/a.png\">\n<img\tsrc=\"img/b.jpg\"><img src=\"img/c.webp\">\n<img src=\"data:x\">\n\n",
+					'help/img/a.png'  => 'p',
+					'help/img/b.jpg'  => 'j',
+					'help/img/c.webp' => 'w',
+				)
+			)
+		);
+	}
+
+	/**
+	 * R-4.6.2: every problem at once, on its line: that of the brace, or of
+	 * the path even when `src` starts a line of its own.
+	 */
+	public function test_problems(): void {
+		$this->assertSame(
+			array(
+				'help/img/unused.png:1: ninguna imagen de help/index.html la usa',
+				'help/index.html:2: lleva una llave, `{` o `}`, y Code Snippets no dejaría guardar el snippet',
+				'help/index.html:3: usa `../a.png`, que no está en help/img',
+				'help/index.html:4: usa `img/a.gif`, que no es webp, png ni jpg',
+				'help/index.html:6: usa `img/missing.png`, que no existe',
+				'help/index.html:7: lleva una llave, `{` o `}`, y Code Snippets no dejaría guardar el snippet',
+			),
+			self::build(
+				array(
+					'help/index.html'     => "\n<p>{x}</p>\n<img src=\"../a.png\">\n<img src=\"img/a.gif\">\n<img\nsrc=\"img/missing.png\">\n}",
+					'help/img/a.gif'      => 'g',
+					'help/img/unused.png' => 'u',
+					'help/img/.DS_Store'  => 'd',
+				)
+			)[1]
+		);
+	}
+
+	/**
+	 * A missing or empty page.
+	 */
+	public function test_missing_page(): void {
+		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array() )[1] );
+		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array( 'help/index.html' => " \n" ) )[1] );
+	}
+}
