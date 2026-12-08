@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: []
   prs: []
-  adrs: [ADR-0001, ADR-0004]
+  adrs: [ADR-0001, ADR-0004, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -148,3 +148,23 @@ PHPMD, como en los aplicativos.
 
 - Los aplicativos no heredan este listón: el kit les da presets de calidad,
   pero sus umbrales los deciden ellos.
+
+## Adenda — 2026-12-08: PHP 8.3 como mínimo
+
+La [ADR-0006](ADR-0006-php-8-3-como-minimo.md) sube el mínimo del kit a PHP 8.3,
+y eso cambia tres piezas de esta decisión sin tocar el listón:
+
+- **Herramientas.** PHPUnit 12 e Infection 0.35 van juntos en `require-dev`.
+  Desaparecen `tools/infection/` y la pregunta abierta 5.
+- **Versiones.** Las suites `unit`, `golden` y `cli` corren de 8.3 a 8.6.
+  `property`, `infra`, la cobertura y la mutación corren con 8.3, el mínimo.
+  La consecuencia negativa cambia de lado: un mutante o una rama que solo se
+  comporte distinto en 8.4 o posterior no se detectaría. Lo cubren la matriz y
+  las pruebas golden.
+- **La suite `wordpress`.** Corre dentro de wp-env con el PHPUnit 12 del kit y
+  arranca WordPress con `wp-load.php`, sin `WP_UnitTestCase`. Los cinco
+  aplicativos usan la biblioteca de tests de WordPress con PHPUnit `^9`
+  (`require-dev` de su `composer.json`), y `phpcov merge` solo une informes de
+  la misma versión de php-code-coverage (R-13.1.3).
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: []
   prs: []
-  adrs: [ADR-0001, ADR-0005]
+  adrs: [ADR-0001, ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -128,3 +128,11 @@ Haremos la opción 1.
 
 - Pasar a Packagist más adelante no rompe a nadie: basta con quitar el bloque
   `repositories`.
+
+## Adenda — 2026-12-08: sin `tools/`
+
+Con PHP 8.3 como mínimo ([ADR-0006](ADR-0006-php-8-3-como-minimo.md)),
+Infection va en `require-dev` y el directorio `tools/` no existe. El zip excluye
+`tests/`, `docs/` y `.github/` (R-15.5).
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

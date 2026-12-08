@@ -53,15 +53,17 @@ traiga se cierra sin revisar:
 
 ### 2.1 Plataforma
 
-**R-2.1.1** El kit **DEBE** funcionar con PHP 8.1 o posterior. `composer.json`
-**DEBE** declarar `"php": ">=8.1"` en `require` y fijar `config.platform.php`
-en `8.1.0`.
-*Prueba:* `tests/Infra/ComposerPolicyTest.php` y la matriz 8.1–8.4 de `ci.yml`.
+**R-2.1.1** El kit **DEBE** funcionar con PHP 8.3 o posterior (ADR-0006).
+`composer.json` **DEBE** declarar `"php": ">=8.3"` en `require` y fijar
+`config.platform.php` en `8.3.0`.
+*Prueba:* `tests/Infra/ComposerPolicyTest.php` y la matriz 8.3–8.6 de `ci.yml`.
 
-**R-2.1.2** `src/` y `bin/` **NO DEBEN** usar sintaxis posterior a PHP 8.1, y
-todo bundle que genere el kit **DEBE** pasar `php -l` con PHP 8.1.
-*Prueba:* PHPCompatibility con `testVersion` `8.1-` en el preset de PHPCS, y el
-job `golden` de `ci.yml`, que corre en la matriz de PHP 8.1 a 8.4.
+**R-2.1.2** `src/` y `bin/` **NO DEBEN** usar sintaxis ni funciones posteriores
+a PHP 8.3, y todo bundle que genere el kit **DEBE** pasar `php -l` con PHP 8.3,
+el mínimo que confirma quien mantiene el kit para producción (pregunta 15).
+*Prueba:* el job `matrix` de `ci.yml` con PHP 8.3, que pasa `php -l` y la suite
+`unit`, que cubre `src/` al 100 %, y el job `golden` de `ci.yml`, que corre en
+la matriz de PHP 8.3 a 8.6.
 
 ### 2.2 Dependencias
 
@@ -70,10 +72,9 @@ job `golden` de `ci.yml`, que corre en la matriz de PHP 8.1 a 8.4.
 ejecución.
 *Prueba:* `tests/Infra/ComposerPolicyTest.php`.
 
-**R-2.2.2** Cada paquete de `require-dev`, y cada `composer.json` de `tools/`,
-**DEBE** tener una entrada en `docs/dependencias.md` que dice por qué lo
-existente no basta. Un paquete sin entrada, o una entrada sin paquete, hace
-fallar el test.
+**R-2.2.2** Cada paquete de `require-dev` **DEBE** tener una entrada en
+`docs/dependencias.md` que dice por qué lo existente no basta. Un paquete sin
+entrada, o una entrada sin paquete, hace fallar el test.
 *Prueba:* `tests/Infra/ComposerPolicyTest.php`.
 
 ### 2.3 Separación entre construcción, desarrollo y ejecución
@@ -109,7 +110,7 @@ WordPress quedaría sin cubrir y la puerta fallaría.
 **R-2.4.1** Las mismas entradas **DEBEN** producir los mismos bytes con
 independencia de la fecha, la zona horaria, el locale, el directorio de
 trabajo, la ruta absoluta del proyecto, el orden en que el sistema de ficheros
-enumera los ficheros y la versión de PHP entre 8.1 y 8.4.
+enumera los ficheros y la versión de PHP entre 8.3 y 8.6.
 *Prueba:* `tests/Unit/Build/DeterminismTest.php` (dos copias en rutas
 distintas, ficheros creados en orden inverso, `TZ` y `LC_ALL` distintos en
 subprocesos) y el job `golden` en la matriz de PHP.
@@ -201,7 +202,7 @@ dan el mismo veredicto sobre el corpus `tests/fixtures/manifests/`.
 | `slug` | `^[a-z][a-z0-9-]*$` |
 | `prefix` | `^[a-z]{2,5}$`. De él salen la constante `<PREFIJO>_BUNDLE_LOADED` y la etiqueta por defecto de los snippets. |
 | `namespace` | `^[A-Z][A-Za-z0-9]*$`, y distinto de `SnippetAppKit` sin distinguir mayúsculas (R-5.1). Namespace raíz del aplicativo y `@package` del bundle. |
-| `php` | Versión mínima de PHP del aplicativo, `"8.1"` o posterior. |
+| `php` | Versión mínima de PHP del aplicativo, `"8.3"` o posterior. |
 | `source` | Directorio de las fuentes, p. ej. `src/Evt`. |
 | `changelog` | Ruta del `CHANGELOG.md`. |
 | `snippets.dir`, `snippets.tag` | Directorio de los snippets y etiqueta con la que se sincronizan. |
@@ -683,7 +684,8 @@ pasarse con `APP_URL=`, que se convierte en `--url=` para WP-CLI.
 ## 9. Presets de configuración
 
 **R-9.1** `config/phpcs.xml` **DEBE** contener las reglas comunes de los
-aplicativos (WPCS 3, PHPCompatibilityWP con `testVersion` `8.1-`, exclusiones
+aplicativos (WPCS 3, PHPCompatibilityWP con `testVersion` `8.3-`, que solo
+comprueba algo de PHP 8 desde PHPCompatibility 10 (pregunta 16), exclusiones
 de `build/`). Un aplicativo **PUEDE** usarlo con `<rule
 ref="vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml"/>` y añadir solo
 lo suyo, como sus capacidades.
@@ -711,7 +713,7 @@ defecto en el README.
 
 **R-10.2** **DEBE** ejecutar `composer validate`, PHPCS, PHPMD, `php -l` sobre
 el código, PHPUnit con cobertura en wp-env, `snippet-app bundle --check` y `php
--l` sobre cada bundle con PHP 8.1.
+-l` sobre cada bundle con la versión `php` del manifiesto.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y su uso en el job `consumers`.
 
 **R-10.3** Los nombres de sus jobs son parte del contrato, porque el aplicativo
@@ -775,7 +777,10 @@ esperando la revisión y las comprobaciones que exija la regla de la rama.
 
 **R-12.3** `docs/MIGRATION.md` **DEBE** describir la migración paso a paso, con
 `wp-psicologia-educativa` como piloto, y haberse probado en seco en una rama
-local del piloto sin empujarla.
+local del piloto sin empujarla. Uno de los pasos **DEBE** ser alinear en 8.3
+cinco valores del aplicativo: `require.php`, `config.platform.php` (con
+`8.1.0`, Composer no instala el kit), `testVersion`, el `php` del manifiesto y
+el `preferredVersions.php` de sus blueprints (ADR-0006).
 *Prueba:* revisión del PR del hito 11, con la salida de la prueba en seco.
 
 ---
@@ -802,7 +807,9 @@ leyendo el informe `.cov` de PHPUnit, no una opción de configuración ni la
 costumbre. La cobertura **DEBE** ser la unión de las suites que ejecutan
 `src/`, también la de WordPress, que se mide dentro de wp-env con Xdebug, como
 hace hoy `make coverage` en los aplicativos, y se une a las demás con
-`phpcov merge`.
+`phpcov merge`. La suite de WordPress **DEBE** usar el mismo PHPUnit del kit,
+porque `phpcov merge` solo une informes de la misma versión de
+php-code-coverage.
 *Prueba:* `tests/Infra/CoverageGateTest.php` (falla con un informe al 99,9 %).
 
 **R-13.1.4** **NO DEBE** haber `@codeCoverageIgnore` de ningún tipo, ni tests
@@ -818,9 +825,10 @@ WordPress: `sync-snippets` delega en `src/Dev/`.
 
 **R-13.2.1** Infection **DEBE** correr sobre `src/`, salvo el adaptador de
 R-6.11, con `minMsi: 100` y `minCoveredMsi: 100`. Los mutantes del adaptador van
-en `scripts/mutation.php` y se ejecutan contra la suite `wordpress`. Cada `ignore` de `infection.json5` **DEBE** llevar al
-lado un comentario que explica por qué el mutante es equivalente.
-`@infection-ignore-all` **NO DEBE** aparecer en `src/`.
+en `scripts/mutation.php` y se ejecutan contra la suite `wordpress`. Cada
+`ignore` de `infection.json5` **DEBE** llevar al lado un comentario que explica
+por qué el mutante es equivalente. `@infection-ignore-all` **NO DEBE** aparecer
+en `src/`.
 *Prueba:* job `verify` de `ci.yml`; `tests/Infra/SourcePolicyTest.php` para los
 comentarios y la anotación.
 
@@ -884,29 +892,32 @@ alterado.
 
 ## 14. CI del kit
 
-**R-14.1** Cada workflow de `.github/workflows/` **DEBE** fijar sus acciones
-por SHA completo con la versión en un comentario en la misma línea, declarar
+**R-14.1** Cada workflow de `.github/workflows/` **DEBE** fijar sus acciones por
+SHA completo con la versión en un comentario en la misma línea, declarar
 `permissions` mínimos por job, usar `concurrency` con cancelación y poner
 `timeout-minutes` en cada job. Hay dos excepciones a la concurrencia:
 `release.yml`, que no se cancela, y `app-ci.yml`, cuya concurrencia la pone el
 workflow que lo llama. Dentro de un workflow reutilizable, el contexto `github`
-es el del que llama, y el mismo grupo en los dos bloquearía la ejecución. `actionlint` y `zizmor`
-**NO DEBEN** dar avisos.
+es el del que llama, y el mismo grupo en los dos bloquearía la ejecución.
+`actionlint` y `zizmor` **NO DEBEN** dar avisos.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y el job `workflows` de
 `ci.yml`.
 
 **R-14.2** `ci.yml` (empuje a `main` y PR) **DEBE** tener estos jobs: `matrix`
-(PHP 8.1–8.4, `php -l` y suite `unit`), `verify` (PHPCS, PHPMD, PHPStan,
-cobertura con PCOV y con Xdebug, Infection y mutantes con nombre), `golden`,
-`wordpress` (wp-env con Code Snippets 3.9.6 y 4.2.0), `consumers`, `workflows`
-y un resumen en `$GITHUB_STEP_SUMMARY`. `dependency-review.yml` **DEBE** correr
-en cada PR.
+(PHP 8.3, 8.4, 8.5 y 8.6, `php -l` y suite `unit`), `verify` (PHPCS, PHPMD,
+PHPStan, cobertura con PCOV y con Xdebug, Infection y mutantes con nombre),
+`golden`, `wordpress` (wp-env con Code Snippets 3.9.6 y 4.2.0), `consumers`,
+`workflows` y un resumen en `$GITHUB_STEP_SUMMARY`. `dependency-review.yml`
+**DEBE** correr en cada PR.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
 **R-14.3** El job `consumers` **DEBE** clonar el `main` de cada aplicativo,
 instalar el kit desde el checkout del PR como repositorio Composer `path`,
 generar su bundle con la CLI y compararlo con el bundle versionado de ese
-aplicativo. Hasta que un aplicativo migra, todo su resultado es informativo.
+aplicativo. Antes de instalar el kit, el job **DEBE** fijar
+`config.platform.php` a `8.3.0` en su clon, porque los aplicativos sin migrar
+lo tienen en `8.1.0` y Composer rechazaría el kit (ADR-0006). Hasta que un
+aplicativo migra, todo su resultado es informativo.
 Después, el job **DEBE** fallar si su bundle no se genera, tiene diagnósticos o
 no pasa `php -l`. La diferencia de bytes con el bundle versionado solo se
 informa en el resumen, porque un cambio intencionado del kit todavía no puede
@@ -916,8 +927,8 @@ Los aplicativos privados **DEBEN** clonarse con un token de solo lectura que no
 reciben los PR desde forks, y su salida cumple R-4.7.3.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
-**R-14.4** `.github/dependabot.yml` **DEBE** revisar cada semana `composer`
-(también `tools/`) y `github-actions`, con grupos.
+**R-14.4** `.github/dependabot.yml` **DEBE** revisar cada semana `composer` y
+`github-actions`, con grupos.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
 ---
@@ -952,8 +963,8 @@ comportamiento **DEBE** tener su entrada, escrita para quien decide si
 actualizar.
 *Prueba:* `tests/Infra/ChangelogTest.php`.
 
-**R-15.5** El zip de cada versión **NO DEBE** llevar `tests/`, `docs/`,
-`tools/` ni `.github/` (`export-ignore` en `.gitattributes`), y **DEBE** llevar
+**R-15.5** El zip de cada versión **NO DEBE** llevar `tests/`, `docs/`
+ni `.github/` (`export-ignore` en `.gitattributes`), y **DEBE** llevar
 todo lo que usa un aplicativo: `src/`, `bin/`, `schema/`, `make/`, `config/`,
 `skills/`, `templates/`, `LICENSE` y `composer.json`.
 *Prueba:* `tests/Infra/PackageContentsTest.php` (lista de `git archive HEAD`).
@@ -1022,7 +1033,7 @@ Para proponer `v1.0.0`: `tests/pending-requirements.txt` vacío; cobertura de
 líneas, métodos, ramas y caminos al 100 %; Infection al 100 % y todos los
 mutantes con nombre muertos; golden de los cuatro aplicativos públicos con cada
 diferencia declarada; integración con Code Snippets en verde; CI en verde en
-PHP 8.1–8.4; `MIGRATION.md` probado en seco; entrada `1.0.0` del CHANGELOG
+PHP 8.3–8.6; `MIGRATION.md` probado en seco; entrada `1.0.0` del CHANGELOG
 preparada y la etiqueta **sin crear**.
 
 ---
@@ -1047,10 +1058,8 @@ preparada y la etiqueta **sin crear**.
    runtime.
 4. **PHPUnit no hereda configuración.** Propuesta: plantilla de
    `phpunit.xml.dist` de diez líneas y bootstrap común en el kit.
-5. **Infection y PHP 8.1.** La última versión de Infection que admite PHP 8.1
-   es la 0.29.9 (diciembre de 2024); la actual, 0.35, pide PHP 8.3. Propuesta:
-   PHPUnit 10.5 en el kit (admite PHP 8.1) e Infection 0.35 aislado en
-   `tools/infection/`, ejecutado con PHP 8.4 en el job `verify`.
+5. **Infection y PHP 8.1.** *Resuelta:* con PHP 8.3 como mínimo (ADR-0006),
+   PHPUnit 12 e Infection 0.35 van juntos en `require-dev`, sin `tools/`.
 6. **`snippet-check` dentro de `sync-snippets`.** Hoy son dos objetivos y la
    comprobación no corre en CI. Propuesta: unirlas (R-6.9).
 7. **Bundle de una librería de terceros (D-07).** Propuesta: fuera de 1.x. El
@@ -1084,7 +1093,13 @@ preparada y la etiqueta **sin crear**.
     hereda la plataforma» y quedaría sustituida; en eventos y procedimientos
     trata de la sincronización, que el kit conserva, y recibiría una adenda
     (ADR-0001). Lo hace cada aplicativo en su PR de migración.
-15. **Versión de PHP en producción.** El servidor no la publica y no se puede
-    leer sin ejecutar código en el sitio, que no se ha hecho. El kit y los
-    aplicativos fijan PHP 8.1 como mínimo (R-2.1). ¿Lo confirma quien
-    administra el servidor?
+15. **Versión de PHP en producción.** *Resuelta por confirmación, no por
+    medida:* el servidor no la publica, y quien mantiene el kit confirma el
+    2026-12-08 que es la 8.3 o posterior. El kit y los bundles toman 8.3 como
+    mínimo (ADR-0006). Mirarla en «Salud del sitio» de cada destino la
+    convertiría en medida.
+16. **PHPCompatibility y PHP 8.** La última versión estable, la 9.3.5, no tiene
+    reglas posteriores a PHP 7.4, así que `testVersion` `8.3-` no detecta una
+    función de 8.4 en el código de un aplicativo. La 10 está en
+    `10.0.0-alpha3`. Propuesta: seguir con la 9.3.5 y pasar a la 10 cuando sea
+    estable; en el kit, el suelo lo garantiza la matriz (R-2.1.2).

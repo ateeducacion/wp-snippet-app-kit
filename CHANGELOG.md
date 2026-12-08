@@ -11,4 +11,12 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
 ### Añadido
 
 - Requisitos, inventario de los empaquetadores de los aplicativos y ADR-0001
-  a ADR-0005. Todavía no hay código.
+  a ADR-0006. Todavía no hay código.
+
+### Cambiado
+
+- El kit exige PHP 8.3 o posterior, y los bundles se comprueban con 8.3
+  (ADR-0006). Al adoptarlo, un aplicativo tiene que subir
+  `config.platform.php` de su `composer.json` a `8.3.0`, o Composer no lo
+  instala, y alinear en 8.3 `require.php`, `testVersion`, el `php` del
+  manifiesto y sus blueprints.

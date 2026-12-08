@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: []
   prs: []
-  adrs: [ADR-0001, ADR-0003, ADR-0005]
+  adrs: [ADR-0001, ADR-0003, ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -158,3 +158,12 @@ diagnósticos esperados hasta que cada aplicativo las quite.
 - Los números de línea del bundle siguen correspondiendo a los de las unidades,
   desplazados, porque los comentarios dejan sus saltos de línea.
 - El empaquetador de la librería de terceros del aplicativo privado no cambia.
+
+## Adenda — 2026-12-08: `php -l` con la versión del manifiesto
+
+G-14 se resuelve pasando `php -l` a cada bundle con la versión `php` que
+declara el manifiesto, que es 8.3 o posterior
+([ADR-0006](ADR-0006-php-8-3-como-minimo.md), R-3.5, R-10.2). La CI del kit lo
+hace con 8.3 (R-2.1.2).
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

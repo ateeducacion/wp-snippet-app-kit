@@ -161,7 +161,9 @@ instalado y en el generador del feed de cada sitio, y coincide con lo que dice
 la ADR-0001 de `wp-eventos` (2026-09-12). En cambio, los cinco `.wp-env.json`
 instalan `code-snippets.latest-stable.zip`, que hoy es la 4.2.0 (publicada el
 2026-12-07 según la API de plugins de WordPress.org). Se desarrolla contra una
-versión y se despliega contra otra.
+versión y se despliega contra otra. La versión de PHP no es pública: quien
+mantiene el kit confirma que es la 8.3 o posterior, la misma que fijan los
+`.wp-env.json` de los cinco (ADR-0006).
 
 La consecuencia es doble. En producción, con 3.9.6, volver a guardar un
 bundle sin guardas por clase no da error hoy. En wp-env, con 4.2.0, sí lo da,
