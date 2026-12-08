@@ -119,7 +119,7 @@ Qué se hace con cada punto del inventario:
 | G-11 | Error si una unidad no vacía no declara `namespace`, y también si lo declara con llaves: el pie y la llamada de los assets quedarían fuera de todo namespace. Ningún aplicativo usa llaves. |
 | G-12 | Error ante `declare(...)` y `__halt_compiler()`. |
 | G-13 | Cubierto por C-09. |
-| G-14 | `php -l` del bundle con PHP 8.1 en la CI del kit y en `app-ci.yml` (R-2.1.2, R-10.2). |
+| G-14 | `php -l` del bundle con PHP 8.3, el mínimo de producción (ADR-0006), en la CI del kit y en `app-ci.yml` (R-2.1.2, R-10.2). |
 
 **Cómo se comprueba que no rompe nada.** Las pruebas golden comparan, para cada
 aplicativo público, el bundle que genera el kit con el bundle versionado en un

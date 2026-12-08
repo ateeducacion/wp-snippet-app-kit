@@ -85,7 +85,7 @@ Haremos la opción 1.
   explícita de quien mantiene el kit. `release.yml` no crea etiquetas: al
   recibir una, comprueba que coincide con el CHANGELOG, pasa la puerta completa
   y crea la Release.
-- **El paquete.** `.gitattributes` saca del zip `tests/`, `docs/`, `tools/` y
+- **El paquete.** `.gitattributes` saca del zip `tests/`, `docs/` y
   `.github/`. Las fixtures golden pesan varios megas y ningún aplicativo las
   necesita.
 - **El workflow.** Cada aplicativo lo referencia por SHA completo, con la

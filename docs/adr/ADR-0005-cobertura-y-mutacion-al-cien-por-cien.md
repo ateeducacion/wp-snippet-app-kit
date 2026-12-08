@@ -31,11 +31,9 @@ código sin dar error (G-01 y G-03 del
 Hoy los empaquetadores y la sincronización no tienen pruebas propias. Solo se
 prueban de forma indirecta, cuando el bundle generado funciona en wp-env.
 
-El kit tiene que funcionar con PHP 8.1, el mínimo de los aplicativos. Las
-herramientas de prueba actuales no van todas a la par. PHPUnit 10.5 admite PHP
-8.1. Infection, en cambio, pide PHP 8.3 desde hace tiempo, y la última versión
-que admite 8.1 es la 0.29.9, de diciembre de 2024 (metadatos de Packagist,
-consultados el 2026-12-08).
+El kit exige PHP 8.3 (ADR-0006). Las herramientas de prueba actuales lo
+admiten todas: PHPUnit 12 e Infection 0.35 instalan juntos con
+`config.platform.php` en `8.3.0` (resolución de Composer del 2026-12-08).
 
 ## Problema
 
@@ -82,12 +80,12 @@ Haremos la opción 3. Los requisitos están en la §13 de
 
 | Suite | Qué prueba | Dónde corre |
 |---|---|---|
-| `unit` | Cada clase de `src/Build/`, `src/Manifest/` y `src/Cli/`, sin WordPress | PHP 8.1 a 8.4 |
-| `golden` | El bundle de cada aplicativo público contra su bundle de producción, con las diferencias declaradas (R-4.7) | PHP 8.1 a 8.4 |
-| `property` | Propiedades del empaquetador y de la reescritura sobre PHP generado al azar, con semilla impresa (R-13.3) | PHP 8.4 |
-| `cli` | `bin/snippet-app` como proceso: códigos de salida, salidas y ficheros (R-7.6) | PHP 8.1 a 8.4 |
+| `unit` | Cada clase de `src/Build/`, `src/Manifest/` y `src/Cli/`, sin WordPress | PHP 8.3 a 8.5 |
+| `golden` | El bundle de cada aplicativo público contra su bundle de producción, con las diferencias declaradas (R-4.7) | PHP 8.3 a 8.5 |
+| `property` | Propiedades del empaquetador y de la reescritura sobre PHP generado al azar, con semilla impresa (R-13.3) | PHP 8.3 |
+| `cli` | `bin/snippet-app` como proceso: códigos de salida, salidas y ficheros (R-7.6) | PHP 8.3 a 8.5 |
 | `wordpress` | La sincronización y el guardado de bundles contra WordPress y Code Snippets 3.9.6 y 4.2.0 reales, en wp-env (§6) | wp-env |
-| `infra` | Las puertas: cobertura, mutación, golden y trazabilidad de requisitos (R-13.4, R-16.4) | PHP 8.4 |
+| `infra` | Las puertas: cobertura, mutación, golden y trazabilidad de requisitos (R-13.4, R-16.4) | PHP 8.3 |
 
 **Cobertura.** El 100 % de líneas y métodos se mide con PCOV, y el de ramas y
 caminos con Xdebug y `--path-coverage`, en un job aparte. La cobertura es la
@@ -102,10 +100,9 @@ configuración. No hay `@codeCoverageIgnore`: una rama inalcanzable se quita.
 `src/` menos la clase que habla con WordPress y Code Snippets (R-6.11), que
 Infection no puede ejecutar fuera de wp-env. Sus mutantes van con nombre, contra
 la suite `wordpress`. Cada mutante
-ignorado lleva al lado un comentario que explica por qué es equivalente. Para
-no atar el kit a una versión de Infection de 2024, Infection va aislado en
-`tools/infection/composer.json` y se ejecuta con PHP 8.4. El kit usa PHPUnit
-10.5, que funciona con PHP 8.1 y que Infection admite (pregunta abierta 5).
+ignorado lleva al lado un comentario que explica por qué es equivalente.
+Infection va en `require-dev`, junto a PHPUnit 12, y corre con PHP 8.3, el
+mínimo del kit.
 
 **Mutantes con nombre.** Infection aplica operadores genéricos y no sabe que
 quitar la guarda `<PREFIJO>_BUNDLE_LOADED` es el fallo más caro del
@@ -140,9 +137,6 @@ PHPMD, como en los aplicativos.
 - Con varios `if` independientes en una función, el número de caminos crece
   rápido y algunos pueden ser imposibles. La respuesta es refactorizar, lo que
   puede forzar funciones más pequeñas de lo natural (pregunta abierta 11).
-- Infection corre con una versión de PHP distinta de la mínima. Un mutante que
-  solo se comporte distinto en PHP 8.1 no se detectaría. Lo cubren la matriz de
-  PHP 8.1 a 8.4 y las pruebas golden.
 
 ### Neutras
 

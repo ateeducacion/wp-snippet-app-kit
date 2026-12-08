@@ -43,7 +43,6 @@ make/, config/        (hito 8) Makefile común y presets.
 skills/               (hito 10) Skills de terceros compartidas, verbatim.
 templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo nuevo.
 tests/                Suites unit, golden, property, cli, wordpress e infra (ADR-0005).
-tools/                Herramientas aisladas con su propio composer.json (Infection).
 ```
 
 ---
@@ -55,8 +54,8 @@ tools/                Herramientas aisladas con su propio composer.json (Infecti
   los títulos y descripciones de PR, `REQUIREMENTS.md`, las ADR, el
   inventario, el `README`, el `CHANGELOG`, este fichero y los diagnósticos de la
   CLI, que lee una persona (R-2.5.1, R-16.1).
-- **PHP 8.1 como mínimo** en `src/` y `bin/`, y todo bundle generado pasa
-  `php -l` con PHP 8.1 (R-2.1).
+- **PHP 8.3 como mínimo** en `src/` y `bin/`, y todo bundle generado pasa
+  `php -l` con PHP 8.3, el mínimo de producción (R-2.1, ADR-0006).
 - **Sin dependencias de ejecución.** `require` solo lleva `php` y extensiones;
   cada paquete de desarrollo tiene su motivo escrito (R-2.2).
 - **Estilo:** WPCS 3 con tabuladores, como en los aplicativos, docblock en cada
@@ -118,7 +117,7 @@ un portátil.
 
 Hasta el hito 2 no hay código ni puertas. A partir de él:
 
-1. Todas las puertas de `ci.yml` en verde: matriz de PHP 8.1 a 8.4, PHPCS,
+1. Todas las puertas de `ci.yml` en verde: matriz de PHP 8.3 a 8.5, PHPCS,
    PHPMD, PHPStan, cobertura al 100 %, Infection al 100 %, mutantes con nombre,
    golden, integración con Code Snippets y `actionlint`/`zizmor`.
 2. Cada `R-…` tocado cita un test que existe, o sigue en
