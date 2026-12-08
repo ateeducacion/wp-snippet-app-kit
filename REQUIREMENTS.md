@@ -12,7 +12,7 @@ test que falla si se incumple.
 
 Ningún test existe todavía: este fichero llega antes que el código. Las rutas
 citadas son las que creará el hito de la §17 que corresponda, y
-`tests/pending-requirements.txt` lista los requisitos cuyo test aún no existe
+`tests/pending-requirements.list` lista los requisitos cuyo test aún no existe
 (R-16.4). Ese fichero solo puede encoger y tiene que estar vacío para publicar
 `v1.0.0`.
 
@@ -993,7 +993,7 @@ escribirse como pregunta abierta y **NO DEBE** inventarse.
 **R-16.4** Cada `R-…` de este fichero **DEBE** citar al menos una prueba: un
 test de `tests/`, un job de un workflow, un fichero de configuración versionado
 o, si no se puede automatizar, «revisión». Todo test citado **DEBE** existir,
-salvo que su requisito esté en `tests/pending-requirements.txt`.
+salvo que su requisito esté en `tests/pending-requirements.list`.
 *Prueba:* `tests/Infra/RequirementsTraceTest.php`.
 
 **R-16.5** Un resultado **NO DEBE** darse por hecho sin la salida del comando
@@ -1029,7 +1029,7 @@ puertas activas desde su primer commit.
 | 10 | Skills | §11 |
 | 11 | Plantillas y guía de migración | §12, §15 |
 
-Para proponer `v1.0.0`: `tests/pending-requirements.txt` vacío; cobertura de
+Para proponer `v1.0.0`: `tests/pending-requirements.list` vacío; cobertura de
 líneas, métodos, ramas y caminos al 100 %; Infection al 100 % y todos los
 mutantes con nombre muertos; golden de los cuatro aplicativos públicos con cada
 diferencia declarada; integración con Code Snippets en verde; CI en verde en
