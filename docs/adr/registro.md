@@ -1,0 +1,31 @@
+---
+id: REGISTRO-ADR
+title: "Índice de estados de las ADR"
+status: Propuesta
+date: 2026-12-08
+related:
+  issues: []
+  prs: []
+  adrs: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005]
+supersedes: []
+superseded_by: []
+ai_assistance:
+  tool: "Claude Code"
+  model: "claude-opus-5-5"
+---
+
+# Índice de ADR
+
+La tabla es el registro único de estados. Ver la [guía](README.md) y la
+[plantilla](plantilla.md).
+
+Las cinco primeras se redactaron el 2026-12-08, antes de escribir código, a
+partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
+
+| ID | Título | Estado |
+|----|--------|--------|
+| [ADR-0001](ADR-0001-el-kit-sustituye-al-andamiaje-copiado.md) | El kit sustituye al andamiaje copiado entre aplicativos | Propuesta |
+| [ADR-0002](ADR-0002-se-distribuye-por-repositorio-vcs-y-etiquetas.md) | El kit se distribuye desde GitHub con etiquetas semver | Propuesta |
+| [ADR-0003](ADR-0003-el-empaquetador-reescribe-el-namespace-del-kit.md) | El empaquetador reescribe el namespace del kit al de cada aplicativo | Propuesta |
+| [ADR-0004](ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md) | Un solo empaquetador con la unión de los arreglos de los cinco | Propuesta |
+| [ADR-0005](ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md) | Cobertura y mutación al cien por cien, con puertas que se prueban | Propuesta |

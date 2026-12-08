@@ -1,0 +1,127 @@
+# AGENTS.md — wp-snippet-app-kit: instrucciones para agentes
+
+Guía para cualquier agente (o persona) que toque este repositorio. Léela entera
+antes de escribir código. Sigue la forma del `AGENTS.md` de los aplicativos que
+usan el kit; lo que cambia aquí está marcado.
+
+---
+
+## Qué es este proyecto (y qué NO es)
+
+La base de desarrollo compartida de los aplicativos de WordPress que se
+despliegan solo con Code Snippets: empaquetador, sincronización de snippets,
+CLI, `Makefile` común, presets de calidad, workflow reutilizable, skills de
+agentes y plantillas
+([ADR-0001](docs/adr/ADR-0001-el-kit-sustituye-al-andamiaje-copiado.md)).
+
+- **Es un paquete de Composer de desarrollo.** Los aplicativos lo instalan en
+  `require-dev`. En producción no hay Composer ni `vendor/`: lo único que llega
+  es el snippet que genera el empaquetador.
+- **No es un plugin de WordPress.** Ni cabecera de plugin, ni `readme.txt`, ni
+  hooks de activación.
+- **El contrato es [`REQUIREMENTS.md`](REQUIREMENTS.md).** Cada cambio cita los
+  `R-…` que cumple y el test que lo demuestra. Si un cambio necesita otro
+  requisito, primero se cambia `REQUIREMENTS.md`, en su propio PR.
+
+---
+
+## Mapa del repositorio
+
+Lo que existe hoy son documentos. El resto llega en los hitos de la §17 de
+`REQUIREMENTS.md`, y este mapa se actualiza con cada uno.
+
+```
+REQUIREMENTS.md       El contrato: requisitos R-x.y.z y el test de cada uno.
+docs/adr/             Decisiones de arquitectura.
+docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los aplicativos.
+src/Build/            (hito 4) Empaquetador y reescritura de namespace. Nunca llega a un bundle.
+src/Dev/              (hito 6) Sincronización con Code Snippets. Se carga con un solo require.
+src/Manifest/         (hito 3) Lectura y validación de snippet-app.json.
+src/Cli/              (hito 7) La CLI; bin/snippet-app solo la llama.
+schema/               (hito 3) El esquema público del manifiesto.
+make/, config/        (hito 8) Makefile común y presets.
+skills/               (hito 10) Skills de terceros compartidas, verbatim.
+templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo nuevo.
+tests/                Suites unit, golden, property, cli, wordpress e infra (ADR-0005).
+tools/                Herramientas aisladas con su propio composer.json (Infection).
+```
+
+---
+
+## Convenciones
+
+- **Idiomas.** *Distinto de los aplicativos:* aquí el código, los comentarios,
+  los docblocks y los mensajes de commit van en **inglés**. En **castellano**:
+  los títulos y descripciones de PR, `REQUIREMENTS.md`, las ADR, el
+  inventario, el `README`, el `CHANGELOG`, este fichero y los diagnósticos de la
+  CLI, que lee una persona (R-2.5.1, R-16.1).
+- **PHP 8.1 como mínimo** en `src/` y `bin/`, y todo bundle generado pasa
+  `php -l` con PHP 8.1 (R-2.1).
+- **Sin dependencias de ejecución.** `require` solo lleva `php` y extensiones;
+  cada paquete de desarrollo tiene su motivo escrito (R-2.2).
+- **Estilo:** WPCS 3 con tabuladores, como en los aplicativos, docblock en cada
+  función y PHPStan al nivel `max` sin baseline (R-2.6).
+- **Determinismo:** `src/Build/` y `src/Manifest/` no leen reloj, azar, locale
+  ni entorno, y ordenan por bytes (R-2.4).
+- **Errores:** `ruta:línea: mensaje` en `STDERR`, todos a la vez, y sin escribir
+  nada si hay alguno (R-2.5).
+
+---
+
+## Política ADR
+
+Toda decisión no trivial tomada con ayuda de una IA se registra en `docs/adr/`
+con `ai_assistance` (tool, model). El ID es `max(existentes) + 1` y no se
+reutiliza. Una ADR aceptada no se reescribe: lleva una adenda o la sustituye
+otra. Ver la [guía](docs/adr/README.md).
+
+Evidencia antes que preferencia: cada afirmación técnica lleva su fuente (ruta
+y commit de un aplicativo público, documentación oficial, experimento
+reproducible, PR o ADR). Los contras se escriben con la misma dureza que los
+pros.
+
+---
+
+## Este repositorio es público
+
+Uno de los aplicativos que usan el kit es **privado**. De él no se versiona
+nada: ni su nombre, ni su prefijo, ni rutas, ni código, ni fixtures. Se puede
+escribir qué comportamiento tiene y cuánto mide, no cómo es por dentro. Su
+comparación golden corre en CI sin imprimir contenido (R-4.7.3).
+
+Tampoco se versionan datos de un despliegue: el catálogo de centros, el nombre
+o la marca de una organización, la dirección de un sitio ni rutas absolutas de
+un portátil.
+
+---
+
+## Reglas duras
+
+- **No modificar los repositorios de los aplicativos.** Este repositorio se
+  cambia aquí; cada aplicativo adopta el kit en su propio PR.
+- **No crear ni empujar etiquetas** sin autorización explícita de quien
+  mantiene el kit (R-15.2).
+- **No extraer código de producción** de los aplicativos (roles, el marco de la
+  página, assets, bloqueo de edición) sin una ADR que lo decida.
+- **Nada específico de un despliegue**: ni el catálogo de centros ni datos de
+  una comunidad autónoma concreta.
+- **Sin paquete de npm, sin servidor Node.js, sin PHP-Scoper ni Strauss, sin
+  Packagist.**
+- **Ninguna puerta se afloja para que un PR pase**: ni `@codeCoverageIgnore`,
+  ni umbrales más bajos, ni mutantes ignorados sin explicar (ADR-0005).
+- **Nada se da por hecho sin la salida del comando** que lo demuestra.
+- Las preguntas sin respuesta se escriben en el PR; no se inventan.
+
+---
+
+## Definición de hecho
+
+Hasta el hito 2 no hay código ni puertas. A partir de él:
+
+1. Todas las puertas de `ci.yml` en verde: matriz de PHP 8.1 a 8.4, PHPCS,
+   PHPMD, PHPStan, cobertura al 100 %, Infection al 100 %, mutantes con nombre,
+   golden, integración con Code Snippets y `actionlint`/`zizmor`.
+2. Cada `R-…` tocado cita un test que existe, o sigue en
+   `tests/pending-requirements.txt` (R-16.4).
+3. Entrada en el `CHANGELOG` si cambia algo que un aplicativo ve.
+4. ADR si hubo decisión.
