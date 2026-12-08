@@ -1,0 +1,229 @@
+<?php
+/**
+ * Static rules on the kit's own code (R-1.2, R-1.3, R-2.3.1, R-2.4.2, R-2.6.2, R-13.1.4, R-13.2.1).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Infra;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Tokens;
+
+/**
+ * Rules that no linter checks for us. Forbidden markers are spelled in two
+ * pieces so that this file does not contain them.
+ */
+final class SourcePolicyTest extends TestCase {
+
+	private const ROOT = __DIR__ . '/../..';
+
+	/**
+	 * Functions that read the clock, chance or the environment (R-2.4.2).
+	 */
+	private const NONDETERMINISTIC = '/^(time|date|gmdate|idate|mktime|gmmktime|strtotime|date_create(_immutable)?|getdate|localtime|strftime|gmstrftime|microtime|hrtime|rand|mt_rand|srand|mt_srand|random_\w+|lcg_value|uniqid|shuffle|str_shuffle|array_rand|tempnam|sys_get_temp_dir|getmypid|gethostname|php_uname|phpversion|ini_get|getcwd|getenv|setlocale|localeconv|nl_langinfo|strcoll|strcasecmp|strncasecmp|strnatcmp|strnatcasecmp|natsort|natcasesort|array_multisort)$/i';
+
+	/**
+	 * Sorts with a comparator, which must compare bytes with strcmp() (R-2.4.2).
+	 */
+	private const USER_SORTS = '/^(usort|uasort|uksort)$/i';
+
+	/**
+	 * Classes and variables that read the clock, chance or the environment (R-2.4.2).
+	 */
+	private const NONDETERMINISTIC_NAMES = '/^(\\\\?(DateTime|DateTimeImmutable|DatePeriod|Random\\\\\w+)|\$(_SERVER|_ENV|_GET|_POST|_COOKIE|_REQUEST|_FILES|_SESSION|GLOBALS))$/';
+
+	/**
+	 * Sort functions that must be told to compare bytes (R-2.4.2).
+	 */
+	private const SORTS = '/^(sort|rsort|asort|arsort|ksort|krsort|array_unique)$/i';
+
+	/**
+	 * PHP files under some directories of the kit.
+	 *
+	 * @param string ...$dirs Directories relative to the root.
+	 * @return array<string, string> Relative path => content.
+	 */
+	private static function files( string ...$dirs ): array {
+		$files = array();
+		foreach ( $dirs as $dir ) {
+			if ( ! is_dir( self::ROOT . '/' . $dir ) ) {
+				continue;
+			}
+			foreach ( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( self::ROOT . '/' . $dir, \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+				if ( $file instanceof \SplFileInfo && 'php' === $file->getExtension() ) {
+					$files[ $dir . substr( $file->getPathname(), strlen( self::ROOT . '/' . $dir ) ) ] = (string) file_get_contents( $file->getPathname() );
+				}
+			}
+		}
+		ksort( $files, SORT_STRING );
+		return $files;
+	}
+
+	/**
+	 * R-1.2: the kit is not a WordPress plugin.
+	 */
+	public function test_not_a_plugin(): void {
+		$this->assertFileDoesNotExist( self::ROOT . '/readme.txt' );
+		foreach ( self::files( 'src', 'scripts', 'tests' ) as $path => $code ) {
+			$this->assertStringNotContainsString( 'Plugin ' . 'Name:', $code, $path );
+			foreach ( Tokens::calls( $code ) as $call ) {
+				$this->assertNotContains( $call['name'], array( 'register_activation_hook', 'plugins_url' ), "{$path}:{$call['line']}" );
+			}
+		}
+	}
+
+	/**
+	 * R-1.3: no npm package, no PHP-Scoper or Strauss, no runtime code in 1.x.
+	 */
+	public function test_no_forbidden_tooling(): void {
+		foreach ( array( 'package.json', 'scoper.inc.php', 'src/Runtime' ) as $path ) {
+			$this->assertFileDoesNotExist( self::ROOT . '/' . $path );
+		}
+		$composer = (string) file_get_contents( self::ROOT . '/composer.json' );
+		$this->assertStringNotContainsString( 'strauss', $composer );
+		$this->assertStringNotContainsString( 'php-scoper', $composer );
+	}
+
+	/**
+	 * R-2.3.1: each file of src/ is in one of the four directories and declares its namespace.
+	 */
+	public function test_namespace_matches_directory(): void {
+		foreach ( self::files( 'src' ) as $path => $code ) {
+			$this->assertMatchesRegularExpression( '~^src/(Build|Dev|Manifest|Cli)/~', $path );
+			$expected = 'SnippetAppKit\\' . str_replace( '/', '\\', dirname( substr( $path, 4 ) ) );
+			$this->assertMatchesRegularExpression( '/^namespace ' . preg_quote( $expected, '/' ) . ';$/m', $code, $path );
+		}
+	}
+
+	/**
+	 * R-2.4.2: Build and Manifest read no clock, chance or environment, and sort bytes.
+	 */
+	public function test_build_and_manifest_are_deterministic(): void {
+		$problems = array();
+		foreach ( self::files( 'src/Build', 'src/Manifest' ) as $path => $code ) {
+			foreach ( Tokens::calls( $code ) as $call ) {
+				if ( 1 === preg_match( self::NONDETERMINISTIC, $call['name'] ) ) {
+					$problems[] = "{$path}:{$call['line']}: {$call['name']}()";
+				}
+				if ( 1 === preg_match( self::SORTS, $call['name'] ) && ( ! str_contains( $call['args'], 'SORT_STRING' ) || str_contains( $call['args'], 'SORT_FLAG_CASE' ) ) ) {
+					$problems[] = "{$path}:{$call['line']}: {$call['name']}() sin SORT_STRING a secas";
+				}
+				if ( 1 === preg_match( self::USER_SORTS, $call['name'] ) && ! str_contains( $call['args'], 'strcmp(' ) ) {
+					$problems[] = "{$path}:{$call['line']}: {$call['name']}() sin strcmp()";
+				}
+			}
+			foreach ( Tokens::names( $code, self::NONDETERMINISTIC_NAMES ) as $name ) {
+				$problems[] = "{$path}:{$name['line']}: {$name['text']}";
+			}
+		}
+		$this->assertSame( array(), $problems );
+	}
+
+	/**
+	 * The name finder sees date and random classes and superglobals.
+	 */
+	public function test_name_finder(): void {
+		$names = Tokens::names( "<?php\n\$a = new \\DateTimeImmutable();\n\$b = \$_SERVER['x'];\n\$c = new Foo();\n\$d = new Random\\Randomizer();\n", self::NONDETERMINISTIC_NAMES );
+		$this->assertSame( array( '\\DateTimeImmutable', '$_SERVER', 'Random\\Randomizer' ), array_column( $names, 'text' ) );
+	}
+
+	/**
+	 * The call finder sees functions, not methods, and keeps the arguments.
+	 */
+	public function test_call_finder(): void {
+		$calls = Tokens::calls( "<?php\nsort( \$a, SORT_STRING );\n\$o->time();\nA::date();\nfunction getenv() {}\n\\rand( f( 1 ) );\n" );
+		$this->assertSame(
+			array(
+				array(
+					'name' => 'sort',
+					'line' => 2,
+					'args' => '( $a, SORT_STRING )',
+				),
+				array(
+					'name' => 'rand',
+					'line' => 6,
+					'args' => '( f( 1 ) )',
+				),
+				array(
+					'name' => 'f',
+					'line' => 6,
+					'args' => '( 1 )',
+				),
+			),
+			$calls
+		);
+	}
+
+	/**
+	 * Lines that hide code from a gate, and the gate.
+	 *
+	 * @return array<string, array{0: string}> Marker.
+	 */
+	public static function forbidden_markers(): array {
+		return array(
+			'coverage (R-13.1.4)'  => array( '@codeCoverage' . 'Ignore' ),
+			'infection (R-13.2.1)' => array( '@infection-' . 'ignore-all' ),
+		);
+	}
+
+	/**
+	 * R-13.1.4, R-13.2.1: no marker hides code from coverage or mutation.
+	 *
+	 * @param string $marker Forbidden text.
+	 */
+	#[DataProvider( 'forbidden_markers' )]
+	public function test_no_gate_is_silenced( string $marker ): void {
+		foreach ( self::files( 'src', 'scripts', 'tests' ) as $path => $code ) {
+			$this->assertStringNotContainsString( $marker, $code, $path );
+		}
+	}
+
+	/**
+	 * R-2.6.2: no baseline, and every ignore says why.
+	 */
+	public function test_phpstan_ignores_have_reasons(): void {
+		$this->assertDoesNotMatchRegularExpression( '/^includes:/m', (string) file_get_contents( self::ROOT . '/phpstan.neon.dist' ), 'una baseline se carga con includes' );
+		$marker = '@phpstan-' . 'ignore';
+		foreach ( self::files( 'src', 'scripts', 'tests' ) as $path => $code ) {
+			foreach ( explode( "\n", $code ) as $index => $line ) {
+				if ( str_contains( $line, $marker ) ) {
+					$this->assertMatchesRegularExpression( '/' . preg_quote( $marker, '/' ) . '\S* \S+ \(.{10,}\)/', $line, $path . ':' . ( $index + 1 ) );
+				}
+			}
+		}
+	}
+
+	/**
+	 * R-13.2.1: infection.json5 keeps the thresholds at 100 % and explains every
+	 * mutator it switches off and every mutant it ignores.
+	 */
+	public function test_infection_config_is_not_loosened(): void {
+		$text   = (string) file_get_contents( self::ROOT . '/infection.json5' );
+		$config = json_decode( (string) preg_replace( '~(^|[^:])//[^\n]*~', '$1', $text ), true );
+		$this->assertIsArray( $config, 'infection.json5 debe ser JSON salvo los comentarios //' );
+		$this->assertSame( 100, $config['minMsi'] ?? null );
+		$this->assertSame( 100, $config['minCoveredMsi'] ?? null );
+		$lines     = explode( "\n", $text );
+		$in_ignore = false;
+		foreach ( $lines as $index => $line ) {
+			$where     = 'infection.json5:' . ( $index + 1 );
+			$commented = str_contains( $line, '//' ) || ( $index > 0 && 1 === preg_match( '~^\s*//~', $lines[ $index - 1 ] ) );
+			if ( 1 === preg_match( '/"[\w@]+":\s*false/', $line ) ) {
+				$this->assertTrue( $commented, "{$where}: mutador desactivado sin explicar" );
+			}
+			if ( 1 === preg_match( '/^\s*"ignore"\s*:/', $line ) ) {
+				$this->assertMatchesRegularExpression( '/\[\s*(\/\/.*)?$/', $line, "{$where}: cada entrada de ignore va en su línea" );
+				$in_ignore = true;
+				continue;
+			}
+			if ( $in_ignore && 1 === preg_match( '/^\s*"/', $line ) ) {
+				$this->assertTrue( $commented, "{$where}: mutante ignorado sin explicar" );
+				$this->assertStringNotContainsString( ']', $line, "{$where}: cada entrada de ignore va en su línea" );
+			}
+			$in_ignore = $in_ignore && ! str_contains( $line, ']' );
+		}
+		$this->assertStringNotContainsString( 'ignoreSourceCodeByRegex', $text, 'infection.json5: ignoreSourceCodeByRegex esconde código sin nombrar el mutante' );
+	}
+}

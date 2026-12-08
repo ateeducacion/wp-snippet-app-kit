@@ -1,0 +1,100 @@
+# Requisitos que todavía no se cumplen del todo, con el hito de la §17 de
+# REQUIREMENTS.md en que se cumplen. Un requisito de esta lista puede citar
+# tests que aún no existen (R-16.4). Al cumplirse, sale de la lista en el
+# mismo PR.
+
+R-2.1.2   hito 4  # el job golden pasa php -l a los bundles
+R-2.3.2   hito 4
+R-2.4.1   hito 4
+R-2.4.3   hito 4
+R-2.5.1   hito 7
+R-2.5.2   hito 7
+R-2.5.3   hito 4  # Diagnostic::sort ya existe; falta el lector de unidades
+R-2.5.4   hito 7
+R-3.1     hito 3
+R-3.2     hito 3
+R-3.3     hito 3
+R-3.4     hito 3
+R-3.5     hito 3
+R-3.6     hito 3
+R-3.7     hito 3
+R-4.1.1   hito 4
+R-4.1.2   hito 4
+R-4.1.3   hito 4
+R-4.1.4   hito 4
+R-4.2.1   hito 4
+R-4.2.2   hito 4
+R-4.2.3   hito 4
+R-4.2.4   hito 4
+R-4.2.5   hito 4
+R-4.2.6   hito 4
+R-4.2.7   hito 4
+R-4.3.1   hito 4
+R-4.3.2   hito 4
+R-4.3.3   hito 4
+R-4.3.4   hito 4
+R-4.3.5   hito 4
+R-4.4.1   hito 4
+R-4.4.2   hito 4
+R-4.5.1   hito 4
+R-4.5.2   hito 4
+R-4.5.3   hito 4
+R-4.5.4   hito 4
+R-4.6.1   hito 4
+R-4.6.2   hito 4
+R-4.7.1   hito 4
+R-4.7.2   hito 4
+R-4.7.3   hito 4
+R-5.1     hito 5
+R-5.2     hito 5
+R-5.3     hito 5
+R-5.4     hito 5
+R-5.6     hito 5
+R-5.7     hito 5
+R-5.8     hito 5
+R-6.1     hito 6
+R-6.2     hito 6
+R-6.3     hito 6
+R-6.4     hito 6
+R-6.5     hito 6
+R-6.6     hito 6
+R-6.7     hito 6
+R-6.8     hito 6
+R-6.9     hito 6
+R-6.10    hito 6
+R-6.11    hito 6
+R-7.2     hito 7
+R-7.3     hito 7
+R-7.4     hito 7
+R-7.5     hito 7
+R-7.6     hito 7
+R-8.1     hito 8
+R-8.2     hito 8
+R-8.3     hito 8
+R-8.4     hito 8
+R-9.1     hito 8
+R-9.2     hito 8
+R-9.3     hito 8
+R-10.1    hito 9
+R-10.2    hito 9
+R-10.3    hito 9
+R-10.4    hito 9
+R-10.5    hito 9
+R-11.1    hito 10
+R-11.2    hito 10
+R-11.3    hito 10
+R-12.1    hito 11
+R-12.2    hito 11
+R-13.1.3  hito 6  # phpcov merge llega con la suite wordpress
+R-13.2.3  hito 6  # hay 1 de los 8 mutantes con nombre; el último rompe R-6.4
+R-13.3.1  hito 4
+R-13.3.2  hito 5  # la propiedad de la reescritura llega en el hito 5
+R-13.3.3  hito 4
+R-13.4.1  hito 4  # falta GoldenHarnessTest
+R-14.2    hito 7  # faltan los jobs golden (4), wordpress (6) y consumers (7)
+R-14.3    hito 7
+R-15.1    hito 11
+R-15.2    hito 11
+R-15.3    hito 11
+R-15.4    hito 11
+R-15.5    hito 11

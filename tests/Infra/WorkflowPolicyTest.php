@@ -1,0 +1,149 @@
+<?php
+/**
+ * Policy of the kit's GitHub Actions configuration (R-14.1, R-14.2, R-14.4).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Infra;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Workflows pin their actions, limit their permissions and time, and run the gates.
+ */
+final class WorkflowPolicyTest extends TestCase {
+
+	private const DIR = __DIR__ . '/../../.github';
+
+	/**
+	 * Workflows without workflow-level concurrency: release.yml must not be
+	 * cancelled and app-ci.yml gets it from its caller (R-14.1).
+	 */
+	private const NO_CONCURRENCY = array( 'release.yml', 'app-ci.yml' );
+
+	/**
+	 * The workflow files.
+	 *
+	 * @return array<string, string> File name => content.
+	 */
+	private static function workflows(): array {
+		$workflows = array();
+		foreach ( (array) glob( self::DIR . '/workflows/*.yml' ) as $path ) {
+			$workflows[ basename( (string) $path ) ] = (string) file_get_contents( (string) $path );
+		}
+		return $workflows;
+	}
+
+	/**
+	 * The jobs of a workflow.
+	 *
+	 * @param string $yaml Workflow content.
+	 * @return array<string, string> Job id => its block of text.
+	 */
+	public static function jobs( string $yaml ): array {
+		$parts  = explode( "\njobs:\n", $yaml, 2 );
+		$blocks = preg_split( '/^  (?=[A-Za-z0-9_-]+:)/m', $parts[1] ?? '' );
+		$jobs   = array();
+		foreach ( false === $blocks ? array() : $blocks as $block ) {
+			if ( 1 === preg_match( '/^([A-Za-z0-9_-]+):/', $block, $m ) ) {
+				$jobs[ $m[1] ] = $block;
+			}
+		}
+		return $jobs;
+	}
+
+	/**
+	 * The job splitter sees every job id, with capitals or a comment after it.
+	 */
+	public function test_job_splitter(): void {
+		$this->assertSame( array( 'lint', 'Build' ), array_keys( self::jobs( "on: push\njobs:\n  lint: # PHPCS\n    runs-on: x\n  Build:\n    runs-on: y\n" ) ) );
+	}
+
+	/**
+	 * `uses:` references that are not pinned to a full SHA or digest with the version in a comment.
+	 *
+	 * @param string $yaml Workflow content.
+	 * @return list<string> Offending references.
+	 */
+	public static function unpinned( string $yaml ): array {
+		preg_match_all( '/^\s*(?:-\s+)?uses:\s*(\S+)(.*)$/m', $yaml, $matches, PREG_SET_ORDER );
+		$bad = array();
+		foreach ( $matches as $match ) {
+			$pinned = 1 === preg_match( '~^(\./|[\w.-]+/[\w./-]+@[0-9a-f]{40}$|docker://[\w./:-]+@sha256:[0-9a-f]{64}$)~', $match[1] );
+			$local  = str_starts_with( $match[1], './' );
+			if ( ! $pinned || ( ! $local && 1 !== preg_match( '/^\s+#\s*\S+/', $match[2] ) ) ) {
+				$bad[] = $match[1];
+			}
+		}
+		return $bad;
+	}
+
+	/**
+	 * The pin checker rejects tags, short SHAs and pins without a version comment.
+	 */
+	public function test_pin_checker(): void {
+		$sha  = str_repeat( 'a', 40 );
+		$yaml = "steps:\n      - uses: actions/checkout@v7\n      - uses: actions/checkout@abc123 # v7\n      - uses: actions/checkout@{$sha}\n"
+			. "      - uses: actions/checkout@{$sha} # v7.0.1\n      - uses: ./local\n        uses: docker://img:1@sha256:" . str_repeat( 'b', 64 ) . " # 1\n";
+		$this->assertSame( array( 'actions/checkout@v7', 'actions/checkout@abc123', "actions/checkout@{$sha}" ), self::unpinned( $yaml ) );
+	}
+
+	/**
+	 * R-14.1: pinned actions, least privilege, time limits and cancellable concurrency.
+	 */
+	public function test_every_workflow_follows_the_policy(): void {
+		$workflows = self::workflows();
+		$this->assertArrayHasKey( 'ci.yml', $workflows );
+		foreach ( $workflows as $name => $yaml ) {
+			$this->assertSame( array(), self::unpinned( $yaml ), "{$name}: acciones sin fijar por SHA" );
+			$this->assertMatchesRegularExpression( '/^permissions: \{\}$/m', $yaml, "{$name}: permisos del workflow" );
+			if ( in_array( $name, self::NO_CONCURRENCY, true ) ) {
+				$this->assertDoesNotMatchRegularExpression( '/^concurrency:/m', $yaml, $name );
+			} else {
+				$this->assertMatchesRegularExpression( '/^concurrency:\n(?:  .*\n)*  cancel-in-progress: true$/m', $yaml, "{$name}: concurrencia" );
+			}
+			foreach ( self::jobs( $yaml ) as $job => $block ) {
+				$this->assertMatchesRegularExpression( '/^    permissions:/m', $block, "{$name}: {$job} sin permissions" );
+				$this->assertMatchesRegularExpression( '/^    timeout-minutes: \d+$/m', $block, "{$name}: {$job} sin timeout-minutes" );
+				$this->assertSame( substr_count( $block, 'uses: actions/checkout@' ), substr_count( $block, 'persist-credentials: false' ), "{$name}: {$job}: cada checkout lleva persist-credentials: false" );
+			}
+		}
+	}
+
+	/**
+	 * R-14.2: the CI jobs of this milestone, the PHP matrix and the summary.
+	 */
+	public function test_ci_runs_the_gates(): void {
+		$ci   = self::workflows()['ci.yml'] ?? '';
+		$jobs = self::jobs( $ci );
+		foreach ( array( 'matrix', 'verify', 'workflows', 'summary' ) as $job ) {
+			$this->assertArrayHasKey( $job, $jobs );
+		}
+		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
+		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {
+			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
+		}
+		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );
+		$this->assertStringContainsString( 'zizmorcore/zizmor-action', $jobs['workflows'] );
+		$this->assertStringContainsString( 'if: always()', $jobs['summary'] );
+		$this->assertStringContainsString( 'GITHUB_STEP_SUMMARY', $jobs['summary'] );
+		foreach ( array_keys( $jobs ) as $job ) {
+			if ( 'summary' !== $job ) {
+				$this->assertMatchesRegularExpression( '/^    needs: \[.*\b' . $job . '\b.*\]$/m', $jobs['summary'], "summary no espera a {$job}" );
+			}
+		}
+		$this->assertStringContainsString( 'actions/dependency-review-action', self::workflows()['dependency-review.yml'] ?? '' );
+		$this->assertMatchesRegularExpression( '/^on:\n  pull_request:/m', self::workflows()['dependency-review.yml'] ?? '' );
+	}
+
+	/**
+	 * R-14.4: Dependabot checks Composer and the actions every week, in groups.
+	 */
+	public function test_dependabot(): void {
+		$config = (string) file_get_contents( self::DIR . '/dependabot.yml' );
+		foreach ( array( 'composer', 'github-actions' ) as $ecosystem ) {
+			$this->assertMatchesRegularExpression( "/- package-ecosystem: {$ecosystem}\n(?:    .*\n)*?      interval: weekly\n(?:    .*\n)*?    groups:/", $config, $ecosystem );
+		}
+	}
+}

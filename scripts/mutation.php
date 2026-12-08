@@ -1,0 +1,368 @@
+<?php
+/**
+ * Named-mutant gate (R-13.2.2, R-13.2.3).
+ *
+ * Infection mutates operators; it does not know which lines carry a contract.
+ * Each mutant here breaks one requirement on purpose and names the tests that
+ * must catch it. The gate fails if any of them survives.
+ *
+ * Usage: php scripts/mutation.php
+ *
+ * Exit codes: 0 every mutant killed, 1 a mutant survived, 2 the gate cannot
+ * run (bad definition, a listed test that does not exist, failing suites, a
+ * mutant that does not load). A mutant that makes PHPUnit die, or run past
+ * TIMEOUT, counts as killed.
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Scripts\Mutation;
+
+/**
+ * Files of src/ without logic to mutate, with the reason.
+ */
+const EXEMPT = array();
+
+/**
+ * Seconds a mutant's tests may run; a run that takes longer counts as killed.
+ */
+const TIMEOUT = 120;
+
+/**
+ * The named mutants.
+ *
+ * Each one is an exact replacement that occurs once in its file, is named
+ * after the property it breaks, and lists the tests that must fail.
+ *
+ * @return list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> Mutants.
+ */
+function mutants(): array {
+	return array(
+		array(
+			'name'   => 'líneas de los diagnósticos ordenadas como texto',
+			'breaks' => 'R-2.5.3',
+			'file'   => 'src/Manifest/Diagnostic.php',
+			'from'   => "sprintf( '%020d', \$location )",
+			'to'     => '(string) $location',
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\DiagnosticTest::test_sort_by_path_then_line' ),
+		),
+	);
+}
+
+/**
+ * Checks the definitions before anything runs.
+ *
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants   Mutants.
+ * @param string                                                                                                 $root      Project root.
+ * @param list<string>                                                                                           $src_files Relative paths of the PHP files of src/.
+ * @param array<string, string>                                                                                  $exempt    Relative path => reason.
+ * @return list<string> Problems, empty when the definitions are usable.
+ */
+function definition_problems( array $mutants, string $root, array $src_files, array $exempt ): array {
+	$problems = array();
+	$names    = array();
+	foreach ( $mutants as $mutant ) {
+		$problems                 = array_merge( $problems, mutant_problems( $mutant, $root, isset( $names[ $mutant['name'] ] ) ) );
+		$names[ $mutant['name'] ] = true;
+	}
+	$covered = array_flip( array_column( $mutants, 'file' ) );
+	foreach ( array_diff( $src_files, array_keys( $covered ), array_keys( $exempt ) ) as $file ) {
+		$problems[] = "{$file}: no tiene ningún mutante con nombre ni está en EXEMPT";
+	}
+	foreach ( array_diff( array_keys( $exempt ), $src_files ) as $file ) {
+		$problems[] = "{$file}: está en EXEMPT pero no existe";
+	}
+	return $problems;
+}
+
+/**
+ * Checks one mutant.
+ *
+ * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>} $mutant    Mutant.
+ * @param string                                                                                           $root      Project root.
+ * @param bool                                                                                             $repeated  Whether an earlier mutant has the same name.
+ * @return list<string> Problems.
+ */
+function mutant_problems( array $mutant, string $root, bool $repeated ): array {
+	$label    = "mutante «{$mutant['name']}»";
+	$path     = $root . '/' . $mutant['file'];
+	$count    = substr_count( is_file( $path ) ? (string) file_get_contents( $path ) : '', $mutant['from'] );
+	$problems = $repeated ? array( "{$label}: nombre repetido" ) : array();
+	if ( 1 !== $count ) {
+		$problems[] = "{$label}: `from` aparece {$count} veces en {$mutant['file']}, y debe aparecer una";
+	}
+	if ( array() === $mutant['tests'] ) {
+		$problems[] = "{$label}: no lista ningún test";
+	}
+	return $problems;
+}
+
+/**
+ * Builds a PHPUnit --filter that matches exactly the given tests.
+ *
+ * @param list<string> $tests `Class::method` names.
+ * @return string Regular expression.
+ */
+function filter_for( array $tests ): string {
+	$quoted = array_map( static fn ( string $test ): string => preg_quote( $test, '/' ), $tests );
+	return '/^(?:' . implode( '|', $quoted ) . ')(?: with data set .*)?$/';
+}
+
+/**
+ * Reads the totals of a JUnit report.
+ *
+ * @param string $junit Path of the report.
+ * @return array{tests: int, failed: int} Tests run and tests failed; zeros when the report is missing or empty.
+ */
+function junit_totals( string $junit ): array {
+	$previous = libxml_use_internal_errors( true );
+	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	if ( false === $xml || ! isset( $xml->testsuite ) ) {
+		return array(
+			'tests'  => 0,
+			'failed' => 0,
+		);
+	}
+	$suite = $xml->testsuite->attributes();
+	return array(
+		'tests'  => (int) ( $suite['tests'] ?? 0 ),
+		'failed' => (int) ( $suite['failures'] ?? 0 ) + (int) ( $suite['errors'] ?? 0 ),
+	);
+}
+
+/**
+ * Runs a command, killing it when it runs out of time.
+ *
+ * @param list<string> $command Command and arguments.
+ * @param string       $cwd     Working directory.
+ * @param int          $timeout Seconds.
+ * @return int|null Exit code, or null if it ran out of time.
+ */
+function run_with_timeout( array $command, string $cwd, int $timeout ): ?int {
+	$pipes   = array();
+	$process = proc_open(
+		$command,
+		array(
+			1 => array( 'file', '/dev/null', 'w' ),
+			2 => array( 'file', '/dev/null', 'w' ),
+		),
+		$pipes,
+		$cwd
+	);
+	if ( ! is_resource( $process ) ) {
+		return 127;
+	}
+	$deadline = microtime( true ) + $timeout;
+	$status   = proc_get_status( $process );
+	while ( $status['running'] ) {
+		if ( microtime( true ) > $deadline ) {
+			proc_terminate( $process, 9 );
+			proc_close( $process );
+			return null;
+		}
+		usleep( 20000 );
+		$status = proc_get_status( $process );
+	}
+	proc_close( $process );
+	return $status['exitcode'];
+}
+
+/**
+ * Runs tests and says how it went.
+ *
+ * @param list<string> $phpunit PHPUnit command.
+ * @param string       $root    Project root.
+ * @param list<string> $tests   Tests to run, as `Class::method`; empty for all.
+ * @param int          $timeout Seconds.
+ * @return string `passed`, `failed`, `timeout`, `crashed` (PHPUnit died without a
+ *                report, as with a fatal error) or `empty` (it ran no test).
+ */
+function run_tests( array $phpunit, string $root, array $tests, int $timeout ): string {
+	$junit   = (string) tempnam( sys_get_temp_dir(), 'snippet-app-mutation-' );
+	$command = array_merge( $phpunit, array( '--log-junit', $junit, '--do-not-cache-result' ) );
+	if ( array() !== $tests ) {
+		$command = array_merge( $command, array( '--filter', filter_for( $tests ) ) );
+	}
+	$code   = run_with_timeout( $command, $root, $timeout );
+	$totals = junit_totals( $junit );
+	unlink( $junit );
+	if ( null === $code ) {
+		return 'timeout';
+	}
+	if ( 0 === $totals['tests'] ) {
+		return 0 === $code ? 'empty' : 'crashed';
+	}
+	return $totals['failed'] > 0 ? 'failed' : 'passed';
+}
+
+/**
+ * Lists the tests of the suites.
+ *
+ * @param list<string> $phpunit PHPUnit command.
+ * @param string       $root    Project root.
+ * @return list<string> Each test as `Class::method`.
+ */
+function test_names( array $phpunit, string $root ): array {
+	$list = (string) tempnam( sys_get_temp_dir(), 'snippet-app-tests-' );
+	run_with_timeout( array_merge( $phpunit, array( '--list-tests-xml', $list ) ), $root, TIMEOUT );
+	preg_match_all( '/<testMethod id="([^"#]+)/', (string) file_get_contents( $list ), $matches );
+	unlink( $list );
+	return array_map( static fn ( string $id ): string => html_entity_decode( $id, ENT_XML1 ), $matches[1] );
+}
+
+/**
+ * Runs a function if the gate is interrupted, so that a mutant never stays in src/.
+ *
+ * @param callable|null $handler Function to run, or null to go back to the default.
+ */
+function on_interrupt( ?callable $handler ): void {
+	if ( ! function_exists( 'pcntl_signal' ) ) {
+		return;
+	}
+	pcntl_async_signals( true );
+	foreach ( array( SIGINT, SIGTERM ) as $signal ) {
+		pcntl_signal( $signal, $handler ?? SIG_DFL );
+	}
+}
+
+/**
+ * Applies a mutant, runs its tests and restores the file, even if interrupted.
+ *
+ * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>} $mutant  Mutant.
+ * @param string                                                                                           $root    Project root.
+ * @param list<string>                                                                                     $phpunit PHPUnit command.
+ * @param int                                                                                              $timeout Seconds.
+ * @return string `killed`, `survived`, `unloadable` or `empty`.
+ */
+function try_mutant( array $mutant, string $root, array $phpunit, int $timeout ): string {
+	$path     = $root . '/' . $mutant['file'];
+	$original = (string) file_get_contents( $path );
+	on_interrupt(
+		static function () use ( $path, $original ): void {
+			file_put_contents( $path, $original );
+			exit( 130 );
+		}
+	);
+	file_put_contents( $path, str_replace( $mutant['from'], $mutant['to'], $original ) );
+	try {
+		if ( ! lints( $path ) ) {
+			return 'unloadable';
+		}
+		$result = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
+	} finally {
+		file_put_contents( $path, $original );
+		on_interrupt( null );
+	}
+	$verdicts = array(
+		'failed'  => 'killed',
+		'timeout' => 'killed',
+		'crashed' => 'killed',
+		'passed'  => 'survived',
+	);
+	return $verdicts[ $result ] ?? 'empty';
+}
+
+/**
+ * Whether a file passes `php -l`.
+ *
+ * @param string $path File.
+ * @return bool True when it parses.
+ */
+function lints( string $path ): bool {
+	$output = array();
+	$code   = 0;
+	exec( escapeshellarg( PHP_BINARY ) . ' -l ' . escapeshellarg( $path ) . ' 2>&1', $output, $code );
+	return 0 === $code;
+}
+
+/**
+ * Lists the PHP files of src/, relative to the root.
+ *
+ * @param string $root Project root.
+ * @return list<string> Sorted paths.
+ */
+function src_files( string $root ): array {
+	$files = array();
+	if ( is_dir( $root . '/src' ) ) {
+		$iterator = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root . '/src', \FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $iterator as $file ) {
+			if ( $file instanceof \SplFileInfo && 'php' === $file->getExtension() ) {
+				$files[] = substr( $file->getPathname(), strlen( $root ) + 1 );
+			}
+		}
+	}
+	sort( $files, SORT_STRING );
+	return $files;
+}
+
+/**
+ * Checks everything that must hold before any mutant is applied.
+ *
+ * The suites get TIMEOUT seconds, not a mutant's limit.
+ *
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
+ * @param array<string, string>                                                                                  $exempt  Relative path => reason.
+ * @param string                                                                                                 $root    Project root.
+ * @param list<string>                                                                                           $phpunit PHPUnit command.
+ * @return list<string> Problems, empty when the gate can run.
+ */
+function preflight_problems( array $mutants, array $exempt, string $root, array $phpunit ): array {
+	$problems = definition_problems( $mutants, $root, src_files( $root ), $exempt );
+	$names    = array() === $problems ? test_names( $phpunit, $root ) : array();
+	foreach ( array() === $problems ? $mutants : array() as $mutant ) {
+		foreach ( array_diff( $mutant['tests'], $names ) as $test ) {
+			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
+		}
+	}
+	$result = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : 'passed';
+	$why    = array(
+		'timeout' => 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.',
+		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'empty'   => 'Las suites no tienen ningún test.',
+	);
+	return isset( $why[ $result ] ) ? array( ...$problems, $why[ $result ] ) : $problems;
+}
+
+/**
+ * Runs the gate.
+ *
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
+ * @param array<string, string>                                                                                  $exempt  Relative path => reason.
+ * @param string                                                                                                 $root    Project root.
+ * @param list<string>                                                                                           $phpunit PHPUnit command.
+ * @param int                                                                                                    $timeout Seconds per run.
+ * @param resource                                                                                               $out     Stream for the results.
+ * @param resource                                                                                               $err     Stream for the problems.
+ * @return int Exit code.
+ */
+function run_gate( array $mutants, array $exempt, string $root, array $phpunit, int $timeout, $out = STDOUT, $err = STDERR ): int {
+	$problems = preflight_problems( $mutants, $exempt, $root, $phpunit );
+	fwrite( $err, implode( '', array_map( static fn ( string $problem ): string => $problem . "\n", $problems ) ) );
+	if ( array() !== $problems ) {
+		return 2;
+	}
+	$why      = array(
+		'unloadable' => 'deja un fichero que no carga',
+		'empty'      => 'no ejecuta ningún test',
+	);
+	$survived = 0;
+	foreach ( $mutants as $mutant ) {
+		$verdict = try_mutant( $mutant, $root, $phpunit, $timeout );
+		if ( isset( $why[ $verdict ] ) ) {
+			fwrite( $err, "Mutante «{$mutant['name']}»: {$why[ $verdict ]}. Corrige su definición.\n" );
+			return 2;
+		}
+		fwrite( $out, ( 'killed' === $verdict ? 'muerto     ' : 'SOBREVIVE  ' ) . "{$mutant['name']} ({$mutant['breaks']})\n" );
+		$survived += 'survived' === $verdict ? 1 : 0;
+	}
+	fwrite( $out, count( $mutants ) - $survived . ' de ' . count( $mutants ) . " mutantes con nombre muertos.\n" );
+	return 0 === $survived ? 0 : 1;
+}
+
+if ( isset( $argv ) && realpath( $argv[0] ) === __FILE__ ) {
+	$kit_root = dirname( __DIR__ );
+	exit( run_gate( mutants(), EXEMPT, $kit_root, array( PHP_BINARY, $kit_root . '/vendor/bin/phpunit' ), TIMEOUT ) );
+}

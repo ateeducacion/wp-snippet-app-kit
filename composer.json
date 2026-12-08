@@ -1,0 +1,48 @@
+{
+    "name": "ateeducacion/wp-snippet-app-kit",
+    "description": "Shared development base for WordPress apps deployed only through Code Snippets: packer, snippet sync, CLI and quality presets.",
+    "type": "library",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.3",
+        "ext-json": "*",
+        "ext-tokenizer": "*"
+    },
+    "require-dev": {
+        "infection/infection": "^0.35",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "phpmd/phpmd": "^3.0",
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^12.5",
+        "wp-coding-standards/wpcs": "^3.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "SnippetAppKit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SnippetAppKit\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "infection/extension-installer": true
+        }
+    },
+    "scripts": {
+        "lint": [
+            "phpcs",
+            "phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress",
+            "phpstan analyse --no-progress"
+        ],
+        "test": "phpunit",
+        "check-public": "@php scripts/check-public.php"
+    }
+}

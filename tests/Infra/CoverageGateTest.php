@@ -1,0 +1,201 @@
+<?php
+/**
+ * Tests for scripts/coverage-gate.php (R-13.1.3, R-13.4.1).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Infra;
+
+use PHPUnit\Framework\TestCase;
+use SebastianBergmann\CodeCoverage\CodeCoverage;
+use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
+use SebastianBergmann\CodeCoverage\Filter;
+use SebastianBergmann\CodeCoverage\Report\PHP as PhpReport;
+use SnippetAppKit\Tests\Support\FakeCoverageDriver;
+use SnippetAppKit\Tests\Support\Process;
+use SnippetAppKit\Tests\Support\TempDir;
+
+use function SnippetAppKit\Scripts\CoverageGate\evaluate;
+use function SnippetAppKit\Scripts\CoverageGate\lacks_path_data;
+
+require_once dirname( __DIR__, 2 ) . '/scripts/coverage-gate.php';
+
+/**
+ * The coverage gate passes only at 100 % and never on a report that lacks data.
+ */
+final class CoverageGateTest extends TestCase {
+
+	/**
+	 * Full counts for one file.
+	 *
+	 * @param int $covered Covered count for every metric.
+	 * @param int $total   Total count for every metric.
+	 * @return array<string, array{0: int, 1: int}> Counts by metric.
+	 */
+	private static function counts( int $covered, int $total ): array {
+		return array_fill_keys( array( 'lines', 'methods', 'branches', 'paths' ), array( $covered, $total ) );
+	}
+
+	/**
+	 * Every metric at 100 % passes.
+	 */
+	public function test_full_counts_pass(): void {
+		$this->assertSame( array(), evaluate( array( 'src/A.php' => self::counts( 4, 4 ) ), array( 'src/A.php' ), array( 'lines', 'methods' ) ) );
+	}
+
+	/**
+	 * One line short of 100 % fails and says which file and metric.
+	 */
+	public function test_one_missing_line_fails(): void {
+		$counts                       = array( 'src/A.php' => self::counts( 4, 4 ) );
+		$counts['src/A.php']['lines'] = array( 999, 1000 );
+		$this->assertSame( array( 'src/A.php: lines 999/1000' ), evaluate( $counts, array( 'src/A.php' ), array( 'lines', 'methods' ) ) );
+	}
+
+	/**
+	 * A metric that was not requested is not checked.
+	 */
+	public function test_unrequested_metric_is_ignored(): void {
+		$counts                       = array( 'src/A.php' => self::counts( 4, 4 ) );
+		$counts['src/A.php']['paths'] = array( 1, 2 );
+		$this->assertSame( array(), evaluate( $counts, array( 'src/A.php' ), array( 'lines' ) ) );
+		$this->assertSame( array( 'src/A.php: paths 1/2' ), evaluate( $counts, array( 'src/A.php' ), array( 'paths' ) ) );
+	}
+
+	/**
+	 * A source file missing from the report fails, even if the rest is covered.
+	 */
+	public function test_file_missing_from_report_fails(): void {
+		$this->assertSame(
+			array( 'src/B.php: no está en el informe de cobertura' ),
+			evaluate( array( 'src/A.php' => self::counts( 1, 1 ) ), array( 'src/A.php', 'src/B.php' ), array( 'lines' ) )
+		);
+	}
+
+	/**
+	 * Problems come sorted by path, whatever the report order.
+	 */
+	public function test_problems_are_sorted_by_path(): void {
+		$problems = evaluate(
+			array(
+				'src/B.php' => self::counts( 0, 1 ),
+				'src/A.php' => self::counts( 0, 1 ),
+			),
+			array(),
+			array( 'lines' )
+		);
+		$this->assertSame( array( 'src/A.php: lines 0/1', 'src/B.php: lines 0/1' ), $problems );
+	}
+
+	/**
+	 * Asking for paths on a report without path data is detected.
+	 */
+	public function test_report_without_path_data_is_detected(): void {
+		$no_paths                          = array( 'src/A.php' => self::counts( 3, 3 ) );
+		$no_paths['src/A.php']['paths']    = array( 0, 0 );
+		$no_paths['src/A.php']['branches'] = array( 0, 0 );
+		$this->assertTrue( lacks_path_data( $no_paths, array( 'branches' ) ) );
+		$this->assertTrue( lacks_path_data( $no_paths, array( 'lines', 'paths' ) ) );
+		$this->assertFalse( lacks_path_data( $no_paths, array( 'lines', 'methods' ) ) );
+		$this->assertFalse( lacks_path_data( array( 'src/A.php' => self::counts( 2, 3 ) ), array( 'paths' ) ) );
+		$this->assertFalse( lacks_path_data( array( 'src/A.php' => self::counts( 0, 0 ) ), array( 'paths' ) ) );
+		$top_level                         = array( 'src/A.php' => self::counts( 2, 2 ) );
+		$top_level['src/A.php']['methods'] = array( 0, 0 );
+		$top_level['src/A.php']['paths']   = array( 0, 0 );
+		$this->assertFalse( lacks_path_data( $top_level, array( 'paths' ) ) );
+	}
+
+	/**
+	 * End to end: a real .cov at 999 of 1000 lines makes the script exit 1, and at 1000 of 1000, 0.
+	 */
+	public function test_script_on_real_reports(): void {
+		$root = TempDir::create();
+		$body = '';
+		for ( $i = 0; $i < 1000; $i++ ) {
+			$body .= "\t\$a = {$i};\n";
+		}
+		$file = $root . '/src/Big.php';
+		TempDir::write( $file, "<?php\nfunction big() {\n{$body}\treturn 1;\n}\n" );
+
+		$lines = array();
+		for ( $line = 3; $line <= 1003; $line++ ) {
+			$lines[ $line ] = 1;
+		}
+		$full   = self::report( $root, $file, $lines );
+		$result = Process::run( array( PHP_BINARY, self::script(), $full, '--root=' . $root ) );
+		$this->assertSame( 0, $result['code'], $result['stderr'] );
+		$this->assertStringContainsString( 'Cobertura al 100 %', $result['stdout'] );
+
+		$lines[500] = -1;
+		$partial    = self::report( $root, $file, $lines );
+		$result     = Process::run( array( PHP_BINARY, self::script(), $partial, '--root=' . $root ) );
+		$this->assertSame( 1, $result['code'] );
+		$this->assertStringContainsString( 'src/Big.php: lines 1000/1001', $result['stderr'] );
+
+		$result = Process::run( array( PHP_BINARY, self::script(), $full, '--root=' . $root, '--metrics=paths' ) );
+		$this->assertSame( 2, $result['code'] );
+		$this->assertStringContainsString( 'no tiene ramas ni caminos', $result['stderr'] );
+	}
+
+	/**
+	 * A file of src/ that the report does not include makes the script exit 1.
+	 */
+	public function test_script_fails_on_unreported_file(): void {
+		$root = TempDir::create();
+		TempDir::write( $root . '/src/A.php', "<?php\nfunction a() {\n\treturn 1;\n}\n" );
+		TempDir::write( $root . '/src/B.php', "<?php\nfunction b() {\n\treturn 2;\n}\n" );
+		$report = self::report( $root, $root . '/src/A.php', array( 3 => 1 ) );
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root ) );
+		$this->assertSame( 1, $result['code'] );
+		$this->assertStringContainsString( 'src/B.php: no está en el informe de cobertura', $result['stderr'] );
+	}
+
+	/**
+	 * Bad arguments and files that are not reports are usage errors.
+	 */
+	public function test_script_usage_errors(): void {
+		$root = TempDir::create();
+		TempDir::write( $root . '/not-a-report.php', "<?php\nreturn 42;\n" );
+		foreach ( array(
+			array(),
+			array( $root . '/missing.cov' ),
+			array( $root . '/not-a-report.php', '--metrics=lines,bogus' ),
+			array( $root . '/not-a-report.php', '--frobnicate' ),
+			array( $root . '/not-a-report.php', $root . '/second.cov' ),
+		) as $args ) {
+			$result = Process::run( array_merge( array( PHP_BINARY, self::script() ), $args ) );
+			$this->assertSame( 2, $result['code'], implode( ' ', $args ) );
+		}
+		$result = Process::run( array( PHP_BINARY, self::script(), $root . '/not-a-report.php', '--root=' . $root ) );
+		$this->assertSame( 2, $result['code'] );
+		$this->assertStringContainsString( 'no es un informe de php-code-coverage', $result['stderr'] );
+	}
+
+	/**
+	 * Path of the gate script.
+	 *
+	 * @return string Absolute path.
+	 */
+	private static function script(): string {
+		return dirname( __DIR__, 2 ) . '/scripts/coverage-gate.php';
+	}
+
+	/**
+	 * Writes a .cov report for one file with the given raw line coverage, without a real driver.
+	 *
+	 * @param string          $root  Directory where the report is written.
+	 * @param string          $file  Absolute path of the covered file.
+	 * @param array<int, int> $lines Line => 1 (executed) or -1 (not executed).
+	 * @return string Path of the written report.
+	 */
+	private static function report( string $root, string $file, array $lines ): string {
+		$filter = new Filter();
+		$filter->includeFile( $file );
+		$coverage = new CodeCoverage( new FakeCoverageDriver(), $filter );
+		$coverage->append( RawCodeCoverageData::fromXdebugWithoutPathCoverage( array( $file => $lines ) ), 'test' );
+		$path = $root . '/coverage-' . md5( (string) json_encode( $lines ) ) . '.cov';
+		( new PhpReport() )->process( $coverage, $path );
+		return $path;
+	}
+}

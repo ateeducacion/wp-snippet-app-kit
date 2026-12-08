@@ -1,0 +1,8 @@
+# R-2.6.2: level max, no baseline.
+parameters:
+	level: max
+	paths:
+		- src
+		- scripts
+		- tests
+	tmpDir: build/phpstan

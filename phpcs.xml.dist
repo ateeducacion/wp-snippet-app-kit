@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<ruleset name="wp-snippet-app-kit">
+	<description>WordPress Coding Standards 3 for the kit (R-2.6.1).</description>
+
+	<file>src</file>
+	<file>scripts</file>
+	<file>tests</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<rule ref="WordPress">
+		<!-- PSR-4 autoloading needs ClassName.php, not class-name.php. -->
+		<exclude name="WordPress.Files.FileName"/>
+		<!-- PHPStan checks types at level max (R-2.6.2); this sniff does not know list<…>. -->
+		<exclude name="Squiz.Commenting.FunctionComment.IncorrectTypeHint"/>
+	</rule>
+
+	<!--
+	Everything in the kit except src/Dev/ runs from the command line, outside
+	WordPress: there is no WP_Filesystem nor HTML output to escape there.
+	-->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/src/(Build|Manifest|Cli)/*</exclude-pattern>
+		<exclude-pattern>/scripts/*</exclude-pattern>
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.Security.EscapeOutput">
+		<exclude-pattern>/src/(Build|Manifest|Cli)/*</exclude-pattern>
+		<exclude-pattern>/scripts/*</exclude-pattern>
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- The gates and their tests run tools as subprocesses on purpose. -->
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+
+	<!-- Tests split forbidden text in two so that the test file does not contain it. -->
+	<rule ref="Generic.Strings.UnnecessaryStringConcat">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- R-2.1.2: nothing newer than PHP 8.3. -->
+	<config name="testVersion" value="8.3-"/>
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>
