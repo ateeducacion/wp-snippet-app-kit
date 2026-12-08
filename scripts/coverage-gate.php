@@ -124,14 +124,16 @@ function php_files( string $root, array $dirs ): array {
  *
  * @param array<string, array<string, array{0: int, 1: int}>> $counts  Per-file counts.
  * @param list<string>                                        $metrics Requested metrics.
- * @return bool True when branches or paths were requested and the report lacks them.
+ * @return bool True when branches or paths were requested and the report lacks them:
+ *              a file with functions or methods and no paths. A file with only
+ *              top-level code has no paths in any report.
  */
 function lacks_path_data( array $counts, array $metrics ): bool {
 	if ( array() === array_intersect( $metrics, array( 'branches', 'paths' ) ) ) {
 		return false;
 	}
 	foreach ( $counts as $by_metric ) {
-		if ( $by_metric['lines'][1] > 0 && 0 === $by_metric['paths'][1] ) {
+		if ( $by_metric['methods'][1] > 0 && 0 === $by_metric['paths'][1] ) {
 			return true;
 		}
 	}

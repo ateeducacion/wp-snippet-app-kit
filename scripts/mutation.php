@@ -9,8 +9,9 @@
  * Usage: php scripts/mutation.php
  *
  * Exit codes: 0 every mutant killed, 1 a mutant survived, 2 the gate cannot
- * run (bad definition, failing suites, a mutant that does not load, a test
- * list that runs nothing).
+ * run (bad definition, a listed test that does not exist, failing suites, a
+ * mutant that does not load). A mutant that makes PHPUnit die, or run past
+ * TIMEOUT, counts as killed.
  *
  * @package SnippetAppKit
  */
@@ -111,10 +112,13 @@ function filter_for( array $tests ): string {
  * Reads the totals of a JUnit report.
  *
  * @param string $junit Path of the report.
- * @return array{tests: int, failed: int} Tests run and tests that failed or errored.
+ * @return array{tests: int, failed: int} Tests run and tests failed; zeros when the report is missing or empty.
  */
 function junit_totals( string $junit ): array {
-	$xml = is_file( $junit ) ? simplexml_load_file( $junit ) : false;
+	$previous = libxml_use_internal_errors( true );
+	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
 	if ( false === $xml || ! isset( $xml->testsuite ) ) {
 		return array(
 			'tests'  => 0,
@@ -129,14 +133,14 @@ function junit_totals( string $junit ): array {
 }
 
 /**
- * Runs a command with a time limit.
+ * Runs a command, killing it when it runs out of time.
  *
- * @param list<string> $command Program and arguments.
+ * @param list<string> $command Command and arguments.
  * @param string       $cwd     Working directory.
  * @param int          $timeout Seconds.
- * @return bool False when the time limit was reached and the process was killed.
+ * @return int|null Exit code, or null if it ran out of time.
  */
-function run_with_timeout( array $command, string $cwd, int $timeout ): bool {
+function run_with_timeout( array $command, string $cwd, int $timeout ): ?int {
 	$pipes   = array();
 	$process = proc_open(
 		$command,
@@ -148,60 +152,99 @@ function run_with_timeout( array $command, string $cwd, int $timeout ): bool {
 		$cwd
 	);
 	if ( ! is_resource( $process ) ) {
-		return true;
+		return 127;
 	}
 	$deadline = microtime( true ) + $timeout;
-	while ( proc_get_status( $process )['running'] ) {
+	$status   = proc_get_status( $process );
+	while ( $status['running'] ) {
 		if ( microtime( true ) > $deadline ) {
 			proc_terminate( $process, 9 );
 			proc_close( $process );
-			return false;
+			return null;
 		}
 		usleep( 20000 );
+		$status = proc_get_status( $process );
 	}
 	proc_close( $process );
-	return true;
+	return $status['exitcode'];
 }
 
 /**
- * Runs tests and says what happened.
+ * Runs tests and says how it went.
  *
  * @param list<string> $phpunit PHPUnit command.
  * @param string       $root    Project root.
- * @param list<string> $tests   Tests to run, or an empty list for all suites.
+ * @param list<string> $tests   Tests to run, as `Class::method`; empty for all.
  * @param int          $timeout Seconds.
- * @return string One of passed, failed, timeout, empty.
+ * @return string `passed`, `failed`, `timeout`, `crashed` (PHPUnit died without a
+ *                report, as with a fatal error) or `empty` (it ran no test).
  */
 function run_tests( array $phpunit, string $root, array $tests, int $timeout ): string {
-	$junit   = tempnam( sys_get_temp_dir(), 'snippet-app-mutation-' );
-	$command = array_merge( $phpunit, array( '--log-junit', (string) $junit, '--do-not-cache-result' ) );
+	$junit   = (string) tempnam( sys_get_temp_dir(), 'snippet-app-mutation-' );
+	$command = array_merge( $phpunit, array( '--log-junit', $junit, '--do-not-cache-result' ) );
 	if ( array() !== $tests ) {
 		$command = array_merge( $command, array( '--filter', filter_for( $tests ) ) );
 	}
-	$finished = run_with_timeout( $command, $root, $timeout );
-	$totals   = $finished ? junit_totals( (string) $junit ) : null;
-	unlink( (string) $junit );
-	if ( null === $totals ) {
+	$code   = run_with_timeout( $command, $root, $timeout );
+	$totals = junit_totals( $junit );
+	unlink( $junit );
+	if ( null === $code ) {
 		return 'timeout';
 	}
 	if ( 0 === $totals['tests'] ) {
-		return 'empty';
+		return 0 === $code ? 'empty' : 'crashed';
 	}
 	return $totals['failed'] > 0 ? 'failed' : 'passed';
 }
 
 /**
- * Applies one mutant, runs its tests and restores the file.
+ * Lists the tests of the suites.
+ *
+ * @param list<string> $phpunit PHPUnit command.
+ * @param string       $root    Project root.
+ * @return list<string> Each test as `Class::method`.
+ */
+function test_names( array $phpunit, string $root ): array {
+	$list = (string) tempnam( sys_get_temp_dir(), 'snippet-app-tests-' );
+	run_with_timeout( array_merge( $phpunit, array( '--list-tests-xml', $list ) ), $root, TIMEOUT );
+	preg_match_all( '/<testMethod id="([^"#]+)/', (string) file_get_contents( $list ), $matches );
+	unlink( $list );
+	return array_map( static fn ( string $id ): string => html_entity_decode( $id, ENT_XML1 ), $matches[1] );
+}
+
+/**
+ * Runs a function if the gate is interrupted, so that a mutant never stays in src/.
+ *
+ * @param callable|null $handler Function to run, or null to go back to the default.
+ */
+function on_interrupt( ?callable $handler ): void {
+	if ( ! function_exists( 'pcntl_signal' ) ) {
+		return;
+	}
+	pcntl_async_signals( true );
+	foreach ( array( SIGINT, SIGTERM ) as $signal ) {
+		pcntl_signal( $signal, $handler ?? SIG_DFL );
+	}
+}
+
+/**
+ * Applies a mutant, runs its tests and restores the file, even if interrupted.
  *
  * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>} $mutant  Mutant.
  * @param string                                                                                           $root    Project root.
  * @param list<string>                                                                                     $phpunit PHPUnit command.
  * @param int                                                                                              $timeout Seconds.
- * @return string One of killed, survived, unloadable, empty.
+ * @return string `killed`, `survived`, `unloadable` or `empty`.
  */
 function try_mutant( array $mutant, string $root, array $phpunit, int $timeout ): string {
 	$path     = $root . '/' . $mutant['file'];
 	$original = (string) file_get_contents( $path );
+	on_interrupt(
+		static function () use ( $path, $original ): void {
+			file_put_contents( $path, $original );
+			exit( 130 );
+		}
+	);
 	file_put_contents( $path, str_replace( $mutant['from'], $mutant['to'], $original ) );
 	try {
 		if ( ! lints( $path ) ) {
@@ -210,10 +253,12 @@ function try_mutant( array $mutant, string $root, array $phpunit, int $timeout )
 		$result = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
 	} finally {
 		file_put_contents( $path, $original );
+		on_interrupt( null );
 	}
 	$verdicts = array(
 		'failed'  => 'killed',
 		'timeout' => 'killed',
+		'crashed' => 'killed',
 		'passed'  => 'survived',
 	);
 	return $verdicts[ $result ] ?? 'empty';
@@ -253,21 +298,32 @@ function src_files( string $root ): array {
 }
 
 /**
- * Checks everything that must hold before a mutant is applied.
+ * Checks everything that must hold before any mutant is applied.
+ *
+ * The suites get TIMEOUT seconds, not a mutant's limit.
  *
  * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
  * @param array<string, string>                                                                                  $exempt  Relative path => reason.
  * @param string                                                                                                 $root    Project root.
  * @param list<string>                                                                                           $phpunit PHPUnit command.
- * @param int                                                                                                    $timeout Seconds per run.
  * @return list<string> Problems, empty when the gate can run.
  */
-function preflight_problems( array $mutants, array $exempt, string $root, array $phpunit, int $timeout ): array {
+function preflight_problems( array $mutants, array $exempt, string $root, array $phpunit ): array {
 	$problems = definition_problems( $mutants, $root, src_files( $root ), $exempt );
-	if ( array() === $problems && 'passed' !== run_tests( $phpunit, $root, array(), $timeout ) ) {
-		$problems[] = 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.';
+	$names    = array() === $problems ? test_names( $phpunit, $root ) : array();
+	foreach ( array() === $problems ? $mutants : array() as $mutant ) {
+		foreach ( array_diff( $mutant['tests'], $names ) as $test ) {
+			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
+		}
 	}
-	return $problems;
+	$result = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : 'passed';
+	$why    = array(
+		'timeout' => 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.',
+		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'empty'   => 'Las suites no tienen ningún test.',
+	);
+	return isset( $why[ $result ] ) ? array( ...$problems, $why[ $result ] ) : $problems;
 }
 
 /**
@@ -283,7 +339,7 @@ function preflight_problems( array $mutants, array $exempt, string $root, array 
  * @return int Exit code.
  */
 function run_gate( array $mutants, array $exempt, string $root, array $phpunit, int $timeout, $out = STDOUT, $err = STDERR ): int {
-	$problems = preflight_problems( $mutants, $exempt, $root, $phpunit, $timeout );
+	$problems = preflight_problems( $mutants, $exempt, $root, $phpunit );
 	fwrite( $err, implode( '', array_map( static fn ( string $problem ): string => $problem . "\n", $problems ) ) );
 	if ( array() !== $problems ) {
 		return 2;

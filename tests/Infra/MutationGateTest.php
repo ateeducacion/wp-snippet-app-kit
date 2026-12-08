@@ -126,12 +126,22 @@ final class MutationGateTest extends TestCase {
 	}
 
 	/**
-	 * A test list that runs nothing stops the gate instead of counting as survived.
+	 * A mutant that makes PHPUnit die without a report, as a fatal error does, counts as killed.
 	 */
-	public function test_empty_test_run_stops(): void {
-		$result = $this->gate( array( self::mutant( '$a - $b', array( 'SnippetAppKit\\Fixture\\CalcTest::test_missing' ) ) ) );
+	public function test_crashing_mutant_counts_as_killed(): void {
+		$result = $this->gate( array( self::mutant( 'exit( 3 )' ) ) );
+		$this->assertSame( 0, $result['code'], $result['err'] );
+		$this->assertStringContainsString( 'muerto', $result['out'] );
+	}
+
+	/**
+	 * A listed test that does not exist stops the gate before any mutant is applied,
+	 * even when another listed test runs.
+	 */
+	public function test_missing_test_stops(): void {
+		$result = $this->gate( array( self::mutant( '$a - $b', array( self::ADD, 'SnippetAppKit\\Fixture\\CalcTest::test_ad' ) ) ) );
 		$this->assertSame( 2, $result['code'] );
-		$this->assertStringContainsString( 'no ejecuta ningún test', $result['err'] );
+		$this->assertSame( "mutante «suma que resta»: el test SnippetAppKit\\Fixture\\CalcTest::test_ad no existe\n", $result['err'] );
 	}
 
 	/**

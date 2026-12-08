@@ -100,6 +100,10 @@ final class CoverageGateTest extends TestCase {
 		$this->assertFalse( lacks_path_data( $no_paths, array( 'lines', 'methods' ) ) );
 		$this->assertFalse( lacks_path_data( array( 'src/A.php' => self::counts( 2, 3 ) ), array( 'paths' ) ) );
 		$this->assertFalse( lacks_path_data( array( 'src/A.php' => self::counts( 0, 0 ) ), array( 'paths' ) ) );
+		$top_level                         = array( 'src/A.php' => self::counts( 2, 2 ) );
+		$top_level['src/A.php']['methods'] = array( 0, 0 );
+		$top_level['src/A.php']['paths']   = array( 0, 0 );
+		$this->assertFalse( lacks_path_data( $top_level, array( 'paths' ) ) );
 	}
 
 	/**

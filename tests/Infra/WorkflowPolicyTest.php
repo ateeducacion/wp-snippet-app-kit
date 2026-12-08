@@ -41,16 +41,23 @@ final class WorkflowPolicyTest extends TestCase {
 	 * @param string $yaml Workflow content.
 	 * @return array<string, string> Job id => its block of text.
 	 */
-	private static function jobs( string $yaml ): array {
+	public static function jobs( string $yaml ): array {
 		$parts  = explode( "\njobs:\n", $yaml, 2 );
-		$blocks = preg_split( '/^  (?=[a-z0-9_-]+:$)/m', $parts[1] ?? '' );
+		$blocks = preg_split( '/^  (?=[A-Za-z0-9_-]+:)/m', $parts[1] ?? '' );
 		$jobs   = array();
 		foreach ( false === $blocks ? array() : $blocks as $block ) {
-			if ( 1 === preg_match( '/^([a-z0-9_-]+):\n/', $block, $m ) ) {
+			if ( 1 === preg_match( '/^([A-Za-z0-9_-]+):/', $block, $m ) ) {
 				$jobs[ $m[1] ] = $block;
 			}
 		}
 		return $jobs;
+	}
+
+	/**
+	 * The job splitter sees every job id, with capitals or a comment after it.
+	 */
+	public function test_job_splitter(): void {
+		$this->assertSame( array( 'lint', 'Build' ), array_keys( self::jobs( "on: push\njobs:\n  lint: # PHPCS\n    runs-on: x\n  Build:\n    runs-on: y\n" ) ) );
 	}
 
 	/**
@@ -99,7 +106,7 @@ final class WorkflowPolicyTest extends TestCase {
 			foreach ( self::jobs( $yaml ) as $job => $block ) {
 				$this->assertMatchesRegularExpression( '/^    permissions:/m', $block, "{$name}: {$job} sin permissions" );
 				$this->assertMatchesRegularExpression( '/^    timeout-minutes: \d+$/m', $block, "{$name}: {$job} sin timeout-minutes" );
-				$this->assertDoesNotMatchRegularExpression( '/persist-credentials: true/', $block, "{$name}: {$job}" );
+				$this->assertSame( substr_count( $block, 'uses: actions/checkout@' ), substr_count( $block, 'persist-credentials: false' ), "{$name}: {$job}: cada checkout lleva persist-credentials: false" );
 			}
 		}
 	}

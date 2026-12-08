@@ -52,9 +52,7 @@ final class RequirementsTraceTest extends TestCase {
 	 * @return list<string> Job ids.
 	 */
 	private static function ci_jobs(): array {
-		$parts = explode( "\njobs:\n", (string) file_get_contents( self::ROOT . '/.github/workflows/ci.yml' ), 2 );
-		preg_match_all( '/^  ([a-z0-9_-]+):$/m', $parts[1] ?? '', $matches );
-		return $matches[1];
+		return array_map( 'strval', array_keys( WorkflowPolicyTest::jobs( (string) file_get_contents( self::ROOT . '/.github/workflows/ci.yml' ) ) ) );
 	}
 
 	/**
