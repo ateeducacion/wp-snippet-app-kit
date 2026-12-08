@@ -27,23 +27,32 @@ agentes y plantillas
 
 ## Mapa del repositorio
 
-Lo que existe hoy son documentos. El resto llega en los hitos de la §17 de
+Lo que lleva un hito entre paréntesis llega en ese hito de la §17 de
 `REQUIREMENTS.md`, y este mapa se actualiza con cada uno.
 
 ```
 REQUIREMENTS.md       El contrato: requisitos R-x.y.z y el test de cada uno.
 docs/adr/             Decisiones de arquitectura.
 docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los aplicativos.
+docs/dependencias.md  Por qué está cada dependencia de desarrollo (R-2.2.2).
 src/Build/            (hito 4) Empaquetador y reescritura de namespace. Nunca llega a un bundle.
 src/Dev/              (hito 6) Sincronización con Code Snippets. Se carga con un solo require.
-src/Manifest/         (hito 3) Lectura y validación de snippet-app.json.
+src/Manifest/         Diagnostic (R-2.5); (hito 3) lectura y validación de snippet-app.json.
 src/Cli/              (hito 7) La CLI; bin/snippet-app solo la llama.
 schema/               (hito 3) El esquema público del manifiesto.
 make/, config/        (hito 8) Makefile común y presets.
 skills/               (hito 10) Skills de terceros compartidas, verbatim.
 templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo nuevo.
-tests/                Suites unit, golden, property, cli, wordpress e infra (ADR-0005).
+tests/Unit/           Suite unit: src/ sin WordPress, cubierto al 100 % por ella sola.
+tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
+tests/Support/        Ayudas de los tests: directorios temporales y procesos.
+tests/pending-requirements.txt  Requisitos aún sin cumplir, con su hito (R-16.4).
+scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php.
+.github/              ci.yml, dependency-review.yml y Dependabot (§14).
 ```
+
+Las suites golden, property, cli y wordpress llegan con los hitos 4, 6 y 7
+(ADR-0005).
 
 ---
 
@@ -116,11 +125,10 @@ un portátil.
 
 ## Definición de hecho
 
-Hasta el hito 2 no hay código ni puertas. A partir de él:
-
 1. Todas las puertas de `ci.yml` en verde: matriz de PHP 8.3 a 8.6, PHPCS,
    PHPMD, PHPStan, cobertura al 100 %, Infection al 100 %, mutantes con nombre,
-   golden, integración con Code Snippets y `actionlint`/`zizmor`.
+   publicación, `actionlint`/`zizmor` y, cuando lleguen, golden e integración
+   con Code Snippets.
 2. Cada `R-…` tocado cita un test que existe, o sigue en
    `tests/pending-requirements.txt` (R-16.4).
 3. Entrada en el `CHANGELOG` si cambia algo que un aplicativo ve.

@@ -1,0 +1,14 @@
+# Dependencias de desarrollo
+
+El kit no tiene dependencias de ejecución (R-2.2.1). Cada paquete de
+desarrollo tiene aquí su motivo: por qué lo que ya hay no basta (R-2.2.2). `tests/Infra/ComposerPolicyTest.php` falla si
+falta una entrada o sobra una.
+
+| Paquete | Por qué lo existente no basta |
+|---|---|
+| `phpunit/phpunit` | Ejecuta las suites y escribe el informe `.cov` que lee la puerta de cobertura. La 12 es la última que funciona con PHP 8.3, el mínimo del kit (ADR-0006). |
+| `phpstan/phpstan` | `php -l` solo mira la sintaxis. PHPStan al nivel `max` comprueba los tipos de `src/`, `scripts/` y `tests/` (R-2.6.2). |
+| `wp-coding-standards/wpcs` | El estilo de los aplicativos es WPCS 3 (R-2.6.1). Trae PHP_CodeSniffer. |
+| `phpcompatibility/phpcompatibility-wp` | La matriz corre `php -l` con 8.3, pero PHPCompatibility también avisa de funciones y constantes que no existen en 8.3 aunque se escriban con sintaxis válida (R-2.1.2). |
+| `phpmd/phpmd` | Mide el tamaño y la complejidad y encuentra código sin usar, que ni PHPCS ni PHPStan miran. Los aplicativos también lo pasan. |
+| `infection/infection` | La cobertura dice qué líneas se ejecutan, no si un test fallaría al cambiarlas (R-13.2.1). Los mutantes con nombre de `scripts/mutation.php` solo cubren los contratos que alguien ha escrito a mano. |

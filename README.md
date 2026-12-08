@@ -1,10 +1,16 @@
 # wp-snippet-app-kit
 
+[![CI](https://github.com/ateeducacion/wp-snippet-app-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ateeducacion/wp-snippet-app-kit/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/ateeducacion/wp-snippet-app-kit/graph/badge.svg)](https://codecov.io/gh/ateeducacion/wp-snippet-app-kit)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](docs/adr/ADR-0006-php-8-3-como-minimo.md)
+[![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)](LICENSE)
+
 Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
-> **Estado: en diseño.** Todavía no hay código. Este repositorio contiene por
-> ahora los requisitos y las decisiones que se están revisando.
+> **Estado: en construcción.** Están el andamiaje y las puertas de calidad
+> (hito 2 de 11). El empaquetador, la sincronización y la CLI llegan en los
+> hitos siguientes de [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -28,6 +34,21 @@ generado.
 - [`docs/inventario-empaquetadores.md`](docs/inventario-empaquetadores.md): qué
   hacen hoy los empaquetadores de los aplicativos y en qué se diferencian.
 - [`docs/adr/`](docs/adr/registro.md): las decisiones de arquitectura.
+
+## Desarrollo
+
+Hace falta PHP 8.3 o posterior y Composer.
+
+```sh
+composer install
+composer test           # las suites unit e infra
+composer lint           # PHPCS, PHPMD y PHPStan al nivel max
+composer check-public   # que nada privado acabe en el repositorio
+```
+
+CI pasa además la cobertura al 100 % de líneas, métodos, ramas y caminos,
+Infection al 100 % y los mutantes con nombre
+([ADR-0005](docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md)).
 
 ## Licencia
 

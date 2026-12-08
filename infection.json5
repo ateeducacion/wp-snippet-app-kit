@@ -1,0 +1,21 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // R-13.2.1: every mutant of src/ is killed. Each "ignore" needs a comment
+    // next to it that explains why the mutant is equivalent.
+    "source": {
+        "directories": ["src"]
+    },
+    // src/ is covered by the unit suite alone (R-13.1.5).
+    "testFrameworkOptions": "--testsuite=unit",
+    "minMsi": 100,
+    "minCoveredMsi": 100,
+    "mutators": {
+        "@default": true
+    },
+    "logs": {
+        "text": "build/infection/infection.log",
+        "summary": "build/infection/summary.log",
+        "github": true
+    },
+    "tmpDir": "build/infection/tmp"
+}
