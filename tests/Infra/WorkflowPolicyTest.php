@@ -114,7 +114,7 @@ final class WorkflowPolicyTest extends TestCase {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5']", $jobs['matrix'] );
-		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'pcov.enabled=1', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {
+		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {
 			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
 		}
 		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );

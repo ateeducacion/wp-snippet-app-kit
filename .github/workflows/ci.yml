@@ -51,9 +51,9 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          coverage: none
-          extensions: pcov, xdebug
-          ini-values: pcov.enabled=0, xdebug.mode=off
+          # PCOV is the default driver; the Xdebug step loads Xdebug by hand,
+          # because `coverage: none` would remove both.
+          coverage: pcov
           tools: composer:v2
       - run: composer validate --strict
       - run: composer install --no-interaction --no-progress
@@ -69,8 +69,8 @@ jobs:
         run: php scripts/check-public.php
       - name: Suites con cobertura de líneas y métodos (PCOV)
         run: |
-          php -d pcov.enabled=1 vendor/bin/phpunit --coverage-php build/coverage/all.cov --coverage-clover build/coverage/clover.xml
-          php -d pcov.enabled=1 vendor/bin/phpunit --testsuite=unit --coverage-php build/coverage/unit.cov
+          vendor/bin/phpunit --coverage-php build/coverage/all.cov --coverage-clover build/coverage/clover.xml
+          vendor/bin/phpunit --testsuite=unit --coverage-php build/coverage/unit.cov
       - name: Cobertura de líneas y métodos al 100 %
         run: |
           php scripts/coverage-gate.php build/coverage/all.cov
@@ -87,10 +87,10 @@ jobs:
           fail_ci_if_error: true
       - name: Cobertura de ramas y caminos al 100 % (Xdebug)
         run: |
-          php -d memory_limit=-1 -d xdebug.mode=coverage vendor/bin/phpunit --testsuite=unit --path-coverage --coverage-php build/coverage/paths.cov
+          php -d memory_limit=-1 -d pcov.enabled=0 -d zend_extension=xdebug -d xdebug.mode=coverage vendor/bin/phpunit --testsuite=unit --path-coverage --coverage-php build/coverage/paths.cov
           php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths
       - name: Infection
-        run: php -d pcov.enabled=1 vendor/bin/infection --no-progress --threads=max
+        run: vendor/bin/infection --no-progress --threads=max
       - name: Mutantes con nombre
         run: php scripts/mutation.php
 
