@@ -42,7 +42,7 @@
 			},
 			"html": "assets/help/index.html",
 			"images": "assets/help/img",
-			"function": "Eje\\Help\\html"
+			"function": "eje_help_html"
 		}
 	],
 	"wp_env": {
@@ -61,7 +61,7 @@
 			"eje_area"
 		],
 		"functions": [
-			"Eje\\Help\\html"
+			"eje_help_html"
 		],
 		"constants": [
 			"EJE_BUNDLE_LOADED"

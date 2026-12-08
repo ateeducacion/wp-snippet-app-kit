@@ -75,6 +75,8 @@ final class SchemaKeywordsTest extends TestCase {
 			$this->assertContains( $node['type'] ?? 'object', array( 'object', 'array', 'string', 'integer' ), "{$where}: type" );
 			$this->assertFalse( ( isset( $node['enum'] ) || isset( $node['const'] ) ) && isset( $node['type'] ), "{$where}: enum y const sin type" );
 			$this->assertSame( isset( $node['if'] ), isset( $node['then'], $node['else'] ), "{$where}: if con then y else" );
+			$this->assertContainsOnlyString( (array) ( $node['enum'] ?? array() ), "{$where}: enum de cadenas" );
+			$this->assertIsString( $node['const'] ?? '', "{$where}: const es una cadena" );
 			if ( isset( $node['additionalProperties'] ) ) {
 				$this->assertFalse( $node['additionalProperties'], $where );
 				$this->assertArrayHasKey( 'properties', $node, "{$where}: additionalProperties sin properties" );

@@ -11,17 +11,19 @@ use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Tests\Support\Process;
 
 /**
- * The files an app reads from the kit reach the package that Composer downloads.
+ * The files an app reads from the kit reach the archive that Composer downloads.
  */
 final class PackageContentsTest extends TestCase {
 
 	/**
-	 * R-3.1: the schema is in the package, so git must not leave it out of the archive.
+	 * R-3.1: the schema is in the archive git builds for a version.
+	 *
+	 * `git check-attr` on the file would miss an `export-ignore` set on its
+	 * directory, so the test builds the archive, with the attributes of the
+	 * working tree, and looks for the file's name in it.
 	 */
 	public function test_schema_ships_in_the_package(): void {
-		$root = dirname( __DIR__, 2 );
-		$this->assertFileExists( $root . '/schema/snippet-app.schema.json' );
-		$result = Process::run( array( 'git', 'check-attr', 'export-ignore', '--', 'schema/snippet-app.schema.json' ), $root );
-		$this->assertSame( "schema/snippet-app.schema.json: export-ignore: unspecified\n", $result['stdout'] );
+		$archive = Process::run( array( 'git', 'archive', '--worktree-attributes', '--format=tar', 'HEAD' ), dirname( __DIR__, 2 ) )['stdout'];
+		$this->assertStringContainsString( "schema/snippet-app.schema.json\0", $archive );
 	}
 }

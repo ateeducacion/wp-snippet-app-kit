@@ -74,8 +74,16 @@ function mutants(): array {
 			'name'   => 'un puerto escrito como texto en .wp-env.json pasa por bueno',
 			'breaks' => 'R-3.7',
 			'file'   => 'src/Manifest/WpEnvCoherence.php',
-			'from'   => '!== $item[1]',
-			'to'     => '!= $item[1]',
+			'from'   => 'default => false,',
+			'to'     => 'default => $value == $expected,',
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
+		),
+		array(
+			'name'   => 'se compara la raíz de .wp-env.json aunque env.development o env.tests la sobrescriban',
+			'breaks' => 'R-3.7',
+			'file'   => 'src/Manifest/WpEnvCoherence.php',
+			'from'   => 'null === self::at( $wp_env, $keys ) ? $root : $keys',
+			'to'     => '$root',
 			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
 		),
 	);

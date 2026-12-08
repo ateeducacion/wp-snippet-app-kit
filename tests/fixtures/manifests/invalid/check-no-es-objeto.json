@@ -45,7 +45,7 @@
 			},
 			"html": "assets/help/index.html",
 			"images": "assets/help/img",
-			"function": "Eje\\Help\\html"
+			"function": "eje_help_html"
 		}
 	],
 	"wp_env": {

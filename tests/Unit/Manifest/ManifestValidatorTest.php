@@ -53,7 +53,7 @@ final class ManifestValidatorTest extends TestCase {
 	 */
 	#[DataProvider( 'corpus' )]
 	public function test_corpus( string $file, array $expected ): void {
-		$this->assertSame( str_contains( $file, '/invalid/' ), array() !== $expected, 'un manifiesto inválido dice qué espera' );
+		$this->assertSame( 'invalid' === basename( dirname( $file ) ), array() !== $expected, 'un manifiesto inválido dice qué espera' );
 		$this->assertSame( $expected, self::validate( (string) file_get_contents( $file ) ) );
 	}
 

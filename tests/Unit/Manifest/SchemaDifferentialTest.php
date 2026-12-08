@@ -55,6 +55,6 @@ final class SchemaDifferentialTest extends TestCase {
 		$other->validate( $document, $schema, Constraint::CHECK_MODE_STRICT );
 		$ours = array() === ( new ManifestValidator( (string) file_get_contents( ManifestValidator::SCHEMA ) ) )->validate( 'snippet-app.json', $json );
 		$this->assertSame( $other->isValid(), $ours, (string) json_encode( $other->getErrors() ) );
-		$this->assertSame( str_contains( $file, '/valid/' ), $ours );
+		$this->assertSame( 'valid' === basename( dirname( $file ) ), $ours );
 	}
 }

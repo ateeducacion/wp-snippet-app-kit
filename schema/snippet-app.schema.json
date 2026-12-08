@@ -246,9 +246,9 @@
 					"minLength": 1
 				},
 				"function": {
-					"description": "Función, con su namespace, que devuelve el HTML.",
+					"description": "Función global que devuelve el HTML. El bundle html no declara namespace, así que no lleva uno.",
 					"type": "string",
-					"pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$"
+					"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
 				}
 			}
 		}

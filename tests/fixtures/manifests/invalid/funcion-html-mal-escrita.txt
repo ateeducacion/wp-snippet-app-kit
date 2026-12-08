@@ -1,1 +1,1 @@
-snippet-app.json:/bundles/1/function: debe ser una cadena que cumpla ^[A-Za-z_][A-Za-z0-9_]*(\\[A-Za-z_][A-Za-z0-9_]*)*$
+snippet-app.json:/bundles/1/function: debe ser una cadena que cumpla ^[A-Za-z_][A-Za-z0-9_]*$

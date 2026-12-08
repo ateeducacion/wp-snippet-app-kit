@@ -187,14 +187,16 @@ function plain( array $a ): int {
 ```
 
 La misma suma escrita con `while`, con `for` o con `array_map` llega a todos sus
-caminos con esas tres llamadas. Un `match` sin `default` suma otro camino, el
-del `UnhandledMatchError`, al que solo llega un valor que el tipo del
-parámetro ya prohíbe.
+caminos con esas tres llamadas, y un `for` con un `if` dentro también (3 de 3).
+Un `match` sin `default` suma otro camino, el del `UnhandledMatchError`, al que
+solo llega un valor que el tipo del parámetro ya prohíbe.
 
 Por eso, en `src/`:
 
-- no hay `foreach`, y se recorre con `array_map`, `array_filter`,
-  `array_reduce` o `array_merge(...)`;
+- no hay `foreach`. Se recorre con `array_map`, `array_filter` o
+  `array_merge(...)`, y con `for` o `while` cuando el recorrido lleva estado o
+  mira hacia delante, como al leer tokens: `array_reduce` copiaría el
+  acumulador en cada paso;
 - cada `match` acaba en `default`, que se queda con el último caso, y el
   docblock de la función dice cuál es.
 
