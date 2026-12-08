@@ -168,3 +168,44 @@ y eso cambia tres piezas de esta decisión sin tocar el listón:
   la misma versión de php-code-coverage (R-13.1.3).
 
 *Asistencia de IA: Claude Code (claude-opus-5-5).*
+
+## Adenda — 2026-12-08: caminos que Xdebug no puede marcar
+
+Al llevar `src/Manifest/` al 100 % de caminos aparecieron caminos que ningún
+test recorre aunque el código no tenga ramas muertas. Con Xdebug 3.5.3, en PHP
+8.3.37 y 8.4.28, esta función se queda en 2 de 3 caminos aunque se llame con
+`[]`, `[1]` y `[1, 2]`:
+
+```php
+function plain( array $a ): int {
+	$n = 0;
+	foreach ( $a as $x ) {
+		$n += $x;
+	}
+	return $n;
+}
+```
+
+La misma suma escrita con `while`, con `for` o con `array_map` llega a todos sus
+caminos con esas tres llamadas. Un `match` sin `default` suma otro camino, el
+del `UnhandledMatchError`, al que solo llega un valor que el tipo del
+parámetro ya prohíbe.
+
+Por eso, en `src/`:
+
+- no hay `foreach`, y se recorre con `array_map`, `array_filter`,
+  `array_reduce` o `array_merge(...)`;
+- cada `match` acaba en `default`, que se queda con el último caso, y el
+  docblock de la función dice cuál es.
+
+No hace falta una regla nueva, porque un `foreach` en `src/` ya hace fallar la
+puerta de caminos. `scripts/` y `tests/` siguen igual: esa puerta solo mira
+`src/`.
+
+Los contras son reales. Un `array_merge(...array_map(...))` se lee peor que un
+`foreach`. Y el `default` quita una red: si alguien añade una palabra clave al
+validador y olvida su brazo en el `match`, la función la trata como el último
+caso en vez de lanzar un error. Lo detecta el corpus de manifiestos solo si tiene
+un caso para esa palabra, y `SchemaKeywordsTest` obliga a que el esquema la use.
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

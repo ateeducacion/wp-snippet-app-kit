@@ -1,0 +1,1 @@
+snippet-app.json:/bundles/1/boot: no se admite

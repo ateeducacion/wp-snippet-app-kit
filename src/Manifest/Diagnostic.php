@@ -5,6 +5,8 @@
  * @package SnippetAppKit
  */
 
+declare(strict_types=1);
+
 namespace SnippetAppKit\Manifest;
 
 /**
@@ -30,6 +32,17 @@ final class Diagnostic {
 	}
 
 	/**
+	 * Appends keys to a JSON pointer, escaping `~` and `/` (RFC 6901).
+	 *
+	 * @param string     $pointer Pointer to start from; `''` is the root.
+	 * @param int|string ...$keys Object keys or list indexes.
+	 * @return string The longer pointer.
+	 */
+	public static function pointer( string $pointer, int|string ...$keys ): string {
+		return $pointer . implode( '', array_map( static fn ( int|string $key ): string => '/' . str_replace( array( '~', '/' ), array( '~0', '~1' ), (string) $key ), $keys ) );
+	}
+
+	/**
 	 * Formats the diagnostic for STDERR.
 	 *
 	 * @return string `path:location: message`, without a trailing newline.
@@ -44,8 +57,8 @@ final class Diagnostic {
 	 * Lines compare as numbers, so line 9 comes before line 10. Diagnostics at
 	 * the same place keep the order in which they were found.
 	 *
-	 * @param list<self> $diagnostics Diagnostics in any order.
-	 * @return list<self> The same diagnostics, sorted.
+	 * @param array<self> $diagnostics Diagnostics in any order, with any keys.
+	 * @return list<self> The same diagnostics, sorted and renumbered.
 	 */
 	public static function sort( array $diagnostics ): array {
 		usort(

@@ -11,13 +11,7 @@ R-2.5.1   hito 7
 R-2.5.2   hito 7
 R-2.5.3   hito 4  # Diagnostic::sort ya existe; falta el lector de unidades
 R-2.5.4   hito 7
-R-3.1     hito 3
-R-3.2     hito 3
-R-3.3     hito 3
-R-3.4     hito 3
-R-3.5     hito 3
-R-3.6     hito 3
-R-3.7     hito 3
+R-3.2     hito 7  # el validador ya existe; falta la CLI que lo llama
 R-4.1.1   hito 4
 R-4.1.2   hito 4
 R-4.1.3   hito 4
@@ -40,7 +34,6 @@ R-4.5.1   hito 4
 R-4.5.2   hito 4
 R-4.5.3   hito 4
 R-4.5.4   hito 4
-R-4.6.1   hito 4
 R-4.6.2   hito 4
 R-4.7.1   hito 4
 R-4.7.2   hito 4

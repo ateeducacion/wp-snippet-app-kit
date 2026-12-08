@@ -1,0 +1,33 @@
+{
+	"name": "Aplicativo de ejemplo",
+	"slug": "ejemplo",
+	"prefix": "eje",
+	"namespace": "Eje",
+	"php": "8.3",
+	"source": "src/Eje",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "e"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "s.php",
+			"header": {
+				"name": "E",
+				"description": "E",
+				"scope": "admin",
+				"priority": 1
+			},
+			"boot": "App::boot"
+		}
+	],
+	"wp_env": {
+		"mount": "m",
+		"port": 1,
+		"tests_port": 65535
+	},
+	"provision": [],
+	"check": {}
+}

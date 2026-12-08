@@ -37,15 +37,17 @@ docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los apl
 docs/dependencias.md  Por qué está cada dependencia de desarrollo (R-2.2.2).
 src/Build/            (hito 4) Empaquetador y reescritura de namespace. Nunca llega a un bundle.
 src/Dev/              (hito 6) Sincronización con Code Snippets. Se carga con un solo require.
-src/Manifest/         Diagnostic (R-2.5); (hito 3) lectura y validación de snippet-app.json.
+src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
+                      coherencia con .wp-env.json (§3).
 src/Cli/              (hito 7) La CLI; bin/snippet-app solo la llama.
-schema/               (hito 3) El esquema público del manifiesto.
+schema/               El esquema público del manifiesto (R-3.1).
 make/, config/        (hito 8) Makefile común y presets.
 skills/               (hito 10) Skills de terceros compartidas, verbatim.
 templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo nuevo.
 tests/Unit/           Suite unit: src/ sin WordPress, cubierto al 100 % por ella sola.
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Support/        Ayudas de los tests: directorios temporales, procesos y tokens.
+tests/fixtures/manifests/  Corpus de manifiestos válidos e inválidos (R-3.4).
 tests/pending-requirements.list  Requisitos aún sin cumplir, con su hito (R-16.4).
 scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php.
 .github/              ci.yml, dependency-review.yml y Dependabot (§14).

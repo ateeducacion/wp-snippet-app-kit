@@ -11,7 +11,11 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
 ### Añadido
 
 - Requisitos, inventario de los empaquetadores de los aplicativos y ADR-0001
-  a ADR-0006. Todavía no hay código.
+  a ADR-0006.
+- El esquema del manifiesto, `schema/snippet-app.schema.json` (JSON Schema
+  2020-12). Un aplicativo puede apuntar a él con `"$schema"` en su
+  `snippet-app.json` para que el editor lo valide mientras escribe. Ningún
+  subcomando lo usa todavía: la CLI llega en el hito 7.
 
 ### Cambiado
 

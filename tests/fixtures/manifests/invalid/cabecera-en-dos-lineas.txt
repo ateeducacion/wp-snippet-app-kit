@@ -1,0 +1,1 @@
+snippet-app.json:/bundles/1/header/description: debe ser una cadena que cumpla ^(?!.*\*/)[^\r\n]+$

@@ -1,0 +1,1 @@
+snippet-app.json:/nombre: no se admite

@@ -1,0 +1,1 @@
+snippet-app.json:/provision/0: debe ser una cadena no vacía
