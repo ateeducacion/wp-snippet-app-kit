@@ -8,6 +8,7 @@
 namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Process;
 
 /**
  * Every requirement cites a proof, and what it cites exists unless the
@@ -113,6 +114,20 @@ final class RequirementsTraceTest extends TestCase {
 			$this->assertGreaterThanOrEqual( 3, $milestone, $id );
 			$this->assertLessThanOrEqual( 11, $milestone, $id );
 		}
+	}
+
+	/**
+	 * No tracked file looks like a pip requirements file to Dependabot.
+	 *
+	 * Dependabot reads any .txt or .in file with "requirements" in its path
+	 * as pip requirements (dependabot-core,
+	 * python/lib/dependabot/python/shared_file_fetcher.rb), and its graph job
+	 * on main failed on the first line of the pending list while it was a .txt.
+	 */
+	public function test_nothing_looks_like_pip(): void {
+		$files = explode( "\n", Process::run( array( 'git', 'ls-files' ), self::ROOT )['stdout'] );
+		$this->assertContains( 'tests/pending-requirements.list', $files );
+		$this->assertSame( array(), array_values( (array) preg_grep( '/requirements.*\.(txt|in)$/i', $files ) ) );
 	}
 
 	/**

@@ -2,9 +2,6 @@
 # REQUIREMENTS.md en que se cumplen. Un requisito de esta lista puede citar
 # tests que aún no existen (R-16.4). Al cumplirse, sale de la lista en el
 # mismo PR.
-#
-# No es un .txt: Dependabot lee como requisitos de pip cualquier .txt con
-# «requirements» en el nombre, y su grafo de dependencias fallaba al leer este.
 
 R-2.1.2   hito 4  # el job golden pasa php -l a los bundles
 R-2.3.2   hito 4
