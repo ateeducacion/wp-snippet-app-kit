@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: []
   prs: []
-  adrs: [ADR-0001, ADR-0005]
+  adrs: [ADR-0001, ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -85,7 +85,7 @@ Haremos la opción 1.
   explícita de quien mantiene el kit. `release.yml` no crea etiquetas: al
   recibir una, comprueba que coincide con el CHANGELOG, pasa la puerta completa
   y crea la Release.
-- **El paquete.** `.gitattributes` saca del zip `tests/`, `docs/` y
+- **El paquete.** `.gitattributes` saca del zip `tests/`, `docs/`, `tools/` y
   `.github/`. Las fixtures golden pesan varios megas y ningún aplicativo las
   necesita.
 - **El workflow.** Cada aplicativo lo referencia por SHA completo, con la
@@ -128,3 +128,11 @@ Haremos la opción 1.
 
 - Pasar a Packagist más adelante no rompe a nadie: basta con quitar el bloque
   `repositories`.
+
+## Adenda — 2026-12-08: sin `tools/`
+
+Con PHP 8.3 como mínimo ([ADR-0006](ADR-0006-php-8-3-como-minimo.md)),
+Infection va en `require-dev` y el directorio `tools/` no existe. El zip excluye
+`tests/`, `docs/` y `.github/` (R-15.5).
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: []
   prs: []
-  adrs: [ADR-0001, ADR-0003, ADR-0005]
+  adrs: [ADR-0001, ADR-0003, ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -119,7 +119,7 @@ Qué se hace con cada punto del inventario:
 | G-11 | Error si una unidad no vacía no declara `namespace`, y también si lo declara con llaves: el pie y la llamada de los assets quedarían fuera de todo namespace. Ningún aplicativo usa llaves. |
 | G-12 | Error ante `declare(...)` y `__halt_compiler()`. |
 | G-13 | Cubierto por C-09. |
-| G-14 | `php -l` del bundle con PHP 8.3, el mínimo de producción (ADR-0006), en la CI del kit y en `app-ci.yml` (R-2.1.2, R-10.2). |
+| G-14 | `php -l` del bundle con PHP 8.1 en la CI del kit y en `app-ci.yml` (R-2.1.2, R-10.2). |
 
 **Cómo se comprueba que no rompe nada.** Las pruebas golden comparan, para cada
 aplicativo público, el bundle que genera el kit con el bundle versionado en un
@@ -158,3 +158,12 @@ diagnósticos esperados hasta que cada aplicativo las quite.
 - Los números de línea del bundle siguen correspondiendo a los de las unidades,
   desplazados, porque los comentarios dejan sus saltos de línea.
 - El empaquetador de la librería de terceros del aplicativo privado no cambia.
+
+## Adenda — 2026-12-08: `php -l` con la versión del manifiesto
+
+G-14 se resuelve pasando `php -l` a cada bundle con la versión `php` que
+declara el manifiesto, que es 8.3 o posterior
+([ADR-0006](ADR-0006-php-8-3-como-minimo.md), R-3.5, R-10.2). La CI del kit lo
+hace con 8.3 (R-2.1.2).
+
+*Asistencia de IA: Claude Code (claude-opus-5-5).*

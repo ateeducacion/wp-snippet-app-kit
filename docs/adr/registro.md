@@ -5,8 +5,8 @@ status: Propuesta
 date: 2026-12-08
 related:
   issues: []
-  prs: []
-  adrs: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005]
+  prs: [1, 2]
+  adrs: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
 ai_assistance:
