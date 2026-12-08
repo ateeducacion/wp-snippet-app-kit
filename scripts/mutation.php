@@ -46,6 +46,46 @@ function mutants(): array {
 			'to'     => '(string) $location',
 			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\DiagnosticTest::test_sort_by_path_then_line' ),
 		),
+		array(
+			'name'   => 'el manifiesto admite claves que el esquema no declara',
+			'breaks' => 'R-3.6',
+			'file'   => 'src/Manifest/ManifestValidator.php',
+			'from'   => "'additionalProperties' => self::additional( \$node['properties'], \$value, \$pointer ),",
+			'to'     => "'additionalProperties' => array(),",
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
+		),
+		array(
+			'name'   => 'solo se informa de la primera clave obligatoria que falta',
+			'breaks' => 'R-3.3',
+			'file'   => 'src/Manifest/ManifestValidator.php',
+			'from'   => 'array_keys( $missing )',
+			'to'     => 'array_slice( array_keys( $missing ), 0, 1 )',
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_corpus' ),
+		),
+		array(
+			'name'   => 'un patrón del esquema acepta un salto de línea al final',
+			'breaks' => 'R-3.5',
+			'file'   => 'src/Manifest/ManifestValidator.php',
+			'from'   => "'~uD', \$value )",
+			'to'     => "'~u', \$value )",
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\ManifestValidatorTest::test_trailing_newline_breaks_a_pattern' ),
+		),
+		array(
+			'name'   => 'un puerto escrito como texto en .wp-env.json pasa por bueno',
+			'breaks' => 'R-3.7',
+			'file'   => 'src/Manifest/WpEnvCoherence.php',
+			'from'   => 'default => false,',
+			'to'     => 'default => $value == $expected,',
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
+		),
+		array(
+			'name'   => 'se compara la raíz de .wp-env.json aunque env.development o env.tests la sobrescriban',
+			'breaks' => 'R-3.7',
+			'file'   => 'src/Manifest/WpEnvCoherence.php',
+			'from'   => 'null === self::at( $wp_env, $keys ) ? $root : $keys',
+			'to'     => '$root',
+			'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\WpEnvCoherenceTest::test_differences' ),
+		),
 	);
 }
 

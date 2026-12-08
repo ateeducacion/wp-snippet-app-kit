@@ -1,0 +1,1 @@
+snippet-app.json:/snippets: debe ser un objeto

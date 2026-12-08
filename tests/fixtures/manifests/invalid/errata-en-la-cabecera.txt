@@ -1,0 +1,2 @@
+snippet-app.json:/bundles/0/header/prioridad: no se admite
+snippet-app.json:/bundles/0/header/priority: es obligatoria

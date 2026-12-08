@@ -1,0 +1,256 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "snippet-app.json",
+	"description": "Manifiesto de un aplicativo de WordPress que se despliega con Code Snippets (REQUIREMENTS.md, §3).",
+	"type": "object",
+	"additionalProperties": false,
+	"required": [ "name", "slug", "prefix", "namespace", "php", "source", "changelog", "snippets", "bundles", "wp_env", "provision", "check" ],
+	"properties": {
+		"$schema": {
+			"description": "Ruta o URL de este esquema, para el editor.",
+			"type": "string",
+			"minLength": 1
+		},
+		"name": {
+			"description": "Nombre legible del aplicativo.",
+			"type": "string",
+			"minLength": 1
+		},
+		"slug": {
+			"type": "string",
+			"pattern": "^[a-z][a-z0-9-]*$"
+		},
+		"prefix": {
+			"description": "Prefijo de la constante <PREFIJO>_BUNDLE_LOADED y etiqueta por defecto de los snippets.",
+			"type": "string",
+			"pattern": "^[a-z]{2,5}$"
+		},
+		"namespace": {
+			"description": "Namespace raíz del aplicativo y @package del bundle. No puede ser SnippetAppKit, sin distinguir mayúsculas (R-5.1).",
+			"type": "string",
+			"pattern": "^(?!S[Nn][Ii][Pp][Pp][Ee][Tt][Aa][Pp][Pp][Kk][Ii][Tt]$)[A-Z][A-Za-z0-9]*$"
+		},
+		"php": {
+			"description": "Versión mínima de PHP del aplicativo: 8.3 o posterior (ADR-0006).",
+			"type": "string",
+			"pattern": "^(8\\.([3-9]|[1-9][0-9]+)|([9]|[1-9][0-9]+)\\.(0|[1-9][0-9]*))$"
+		},
+		"source": {
+			"description": "Directorio de las fuentes, por ejemplo src/Evt.",
+			"type": "string",
+			"minLength": 1
+		},
+		"changelog": {
+			"description": "Ruta del CHANGELOG.md, de donde sale la versión del bundle.",
+			"type": "string",
+			"minLength": 1
+		},
+		"snippets": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [ "dir", "tag" ],
+			"properties": {
+				"dir": {
+					"description": "Directorio de los snippets.",
+					"type": "string",
+					"minLength": 1
+				},
+				"tag": {
+					"description": "Etiqueta con la que se sincronizan.",
+					"type": "string",
+					"minLength": 1
+				}
+			}
+		},
+		"bundles": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"if": {
+					"required": [ "type" ],
+					"properties": {
+						"type": {
+							"const": "html"
+						}
+					}
+				},
+				"then": {
+					"$ref": "#/$defs/html_bundle"
+				},
+				"else": {
+					"$ref": "#/$defs/src_bundle"
+				}
+			}
+		},
+		"wp_env": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [ "mount", "port", "tests_port" ],
+			"properties": {
+				"mount": {
+					"description": "Ruta de WordPress donde wp-env monta el repositorio (la clave de mappings que apunta a ./).",
+					"type": "string",
+					"minLength": 1
+				},
+				"port": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 65535
+				},
+				"tests_port": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 65535
+				}
+			}
+		},
+		"provision": {
+			"description": "Scripts que se ejecutan con wp eval-file al aprovisionar, en orden.",
+			"$ref": "#/$defs/names"
+		},
+		"check": {
+			"description": "Lo que debe existir tras cargar los snippets.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"post_types": {
+					"$ref": "#/$defs/names"
+				},
+				"taxonomies": {
+					"$ref": "#/$defs/names"
+				},
+				"functions": {
+					"$ref": "#/$defs/names"
+				},
+				"constants": {
+					"$ref": "#/$defs/names"
+				},
+				"classes": {
+					"$ref": "#/$defs/names"
+				}
+			}
+		}
+	},
+	"$defs": {
+		"names": {
+			"type": "array",
+			"uniqueItems": true,
+			"items": {
+				"type": "string",
+				"minLength": 1
+			}
+		},
+		"text": {
+			"description": "Texto de la cabecera del snippet: una línea, sin */.",
+			"type": "string",
+			"pattern": "^(?!.*\\*/)[^\\r\\n]+$"
+		},
+		"header": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": [ "name", "description", "scope", "priority" ],
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/text"
+				},
+				"description": {
+					"$ref": "#/$defs/text"
+				},
+				"scope": {
+					"description": "Ámbitos de un snippet PHP en Code Snippets.",
+					"enum": [ "global", "admin", "front-end", "single-use" ]
+				},
+				"priority": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 100
+				}
+			}
+		},
+		"method": {
+			"description": "Método estático con su clase completa, por ejemplo Evt\\App::boot.",
+			"type": "string",
+			"pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*::[A-Za-z_][A-Za-z0-9_]*$"
+		},
+		"src_bundle": {
+			"description": "Bundle con las unidades de source (R-4.1 a R-4.5).",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [ "type", "output", "header", "boot" ],
+			"properties": {
+				"type": {
+					"enum": [ "src", "html" ]
+				},
+				"output": {
+					"type": "string",
+					"minLength": 1
+				},
+				"header": {
+					"$ref": "#/$defs/header"
+				},
+				"boot": {
+					"description": "Método que arranca el aplicativo al final del bundle.",
+					"$ref": "#/$defs/method"
+				},
+				"ignore": {
+					"description": "Ficheros .php de source que no van en load-order.php.",
+					"default": [ "bootstrap.php", "load-order.php" ],
+					"$ref": "#/$defs/names"
+				},
+				"assets": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [ "setter" ],
+					"properties": {
+						"dirs": {
+							"default": [ "css", "js" ],
+							"type": "array",
+							"uniqueItems": true,
+							"items": {
+								"type": "string",
+								"pattern": "^[a-z0-9]+$"
+							}
+						},
+						"setter": {
+							"description": "Método que recibe los assets (R-4.2.6).",
+							"$ref": "#/$defs/method"
+						}
+					}
+				}
+			}
+		},
+		"html_bundle": {
+			"description": "Página HTML convertida en snippet (R-4.6.2).",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [ "type", "output", "header", "html", "images", "function" ],
+			"properties": {
+				"type": {
+					"const": "html"
+				},
+				"output": {
+					"type": "string",
+					"minLength": 1
+				},
+				"header": {
+					"$ref": "#/$defs/header"
+				},
+				"html": {
+					"description": "Fichero HTML.",
+					"type": "string",
+					"minLength": 1
+				},
+				"images": {
+					"description": "Directorio de las imágenes que se incrustan como data:.",
+					"type": "string",
+					"minLength": 1
+				},
+				"function": {
+					"description": "Función global que devuelve el HTML. El bundle html no declara namespace, así que no lleva uno.",
+					"type": "string",
+					"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+				}
+			}
+		}
+	}
+}

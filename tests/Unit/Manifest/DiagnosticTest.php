@@ -78,4 +78,20 @@ final class DiagnosticTest extends TestCase {
 		);
 		$this->assertSame( array( 'earlier line', 'first', 'second' ), array_map( static fn ( Diagnostic $d ): string => $d->message, $sorted ) );
 	}
+
+	/**
+	 * A JSON pointer escapes `~` and `/` in its keys and takes list indexes (RFC 6901).
+	 */
+	public function test_pointer(): void {
+		$this->assertSame( '', Diagnostic::pointer( '' ) );
+		$this->assertSame( '/bundles/0/a~1b~0c', Diagnostic::pointer( '/bundles', 0, 'a/b~c' ) );
+	}
+
+	/**
+	 * Sorting takes any keys and gives a list, so callers can filter before sorting.
+	 */
+	public function test_sort_renumbers(): void {
+		$diagnostic = new Diagnostic( 'a.json', '/b', 'm' );
+		$this->assertSame( array( $diagnostic ), Diagnostic::sort( array( 7 => $diagnostic ) ) );
+	}
 }

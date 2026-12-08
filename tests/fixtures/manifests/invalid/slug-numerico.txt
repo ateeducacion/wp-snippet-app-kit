@@ -1,0 +1,1 @@
+snippet-app.json:/slug: debe ser una cadena que cumpla ^[a-z][a-z0-9-]*$

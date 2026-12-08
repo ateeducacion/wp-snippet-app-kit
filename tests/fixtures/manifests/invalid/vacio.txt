@@ -1,0 +1,12 @@
+snippet-app.json:/bundles: es obligatoria
+snippet-app.json:/changelog: es obligatoria
+snippet-app.json:/check: es obligatoria
+snippet-app.json:/name: es obligatoria
+snippet-app.json:/namespace: es obligatoria
+snippet-app.json:/php: es obligatoria
+snippet-app.json:/prefix: es obligatoria
+snippet-app.json:/provision: es obligatoria
+snippet-app.json:/slug: es obligatoria
+snippet-app.json:/snippets: es obligatoria
+snippet-app.json:/source: es obligatoria
+snippet-app.json:/wp_env: es obligatoria

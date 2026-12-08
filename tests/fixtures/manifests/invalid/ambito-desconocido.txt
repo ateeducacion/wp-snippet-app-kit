@@ -1,0 +1,1 @@
+snippet-app.json:/bundles/0/header/scope: debe ser uno de: "global", "admin", "front-end", "single-use"

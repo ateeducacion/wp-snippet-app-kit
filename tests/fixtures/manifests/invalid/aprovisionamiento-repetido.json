@@ -1,0 +1,77 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "Aplicativo de ejemplo",
+	"slug": "ejemplo",
+	"prefix": "eje",
+	"namespace": "Eje",
+	"php": "8.3",
+	"source": "src/Eje",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "eje"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/eje-app.php",
+			"header": {
+				"name": "EJE — Aplicativo de ejemplo",
+				"description": "Código generado desde src/Eje; no se edita a mano.",
+				"scope": "global",
+				"priority": 15
+			},
+			"boot": "Eje\\App::boot",
+			"ignore": [
+				"bootstrap.php",
+				"load-order.php"
+			],
+			"assets": {
+				"dirs": [
+					"css",
+					"js"
+				],
+				"setter": "Eje\\PublicFront\\Assets::set_inline"
+			}
+		},
+		{
+			"type": "html",
+			"output": "snippets/eje-ayuda.php",
+			"header": {
+				"name": "EJE — Ayuda",
+				"description": "La pestaña de ayuda, con capturas.",
+				"scope": "front-end",
+				"priority": 10
+			},
+			"html": "assets/help/index.html",
+			"images": "assets/help/img",
+			"function": "eje_help_html"
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/eje-dev",
+		"port": 8888,
+		"tests_port": 8889
+	},
+	"provision": [
+		"a.php",
+		"a.php"
+	],
+	"check": {
+		"post_types": [
+			"eje_item"
+		],
+		"taxonomies": [
+			"eje_area"
+		],
+		"functions": [
+			"eje_help_html"
+		],
+		"constants": [
+			"EJE_BUNDLE_LOADED"
+		],
+		"classes": [
+			"Eje\\App"
+		]
+	}
+}

@@ -1,0 +1,1 @@
+snippet-app.json:/check/classes/0: debe ser una cadena no vacía

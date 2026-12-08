@@ -1,0 +1,4 @@
+snippet-app.json:/bundles/0/header/priority: debe ser un entero entre 1 y 100
+snippet-app.json:/extra: no se admite
+snippet-app.json:/prefix: debe ser una cadena que cumpla ^[a-z]{2,5}$
+snippet-app.json:/wp_env/mount: es obligatoria

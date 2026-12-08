@@ -1,0 +1,1 @@
+snippet-app.json:/$schema: debe ser una cadena no vacía
