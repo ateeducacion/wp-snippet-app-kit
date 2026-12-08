@@ -237,10 +237,11 @@ lista salvo los de `bundles[].ignore` (por defecto `bootstrap.php` y
 `load-order.php`).
 *Prueba:* `tests/Unit/Build/LoadOrderTest.php`.
 
-**R-4.1.2** Cada unidad **DEBE** tokenizarse con `token_get_all( …, TOKEN_PARSE
-)`. Un error de sintaxis es un diagnóstico con su fichero y línea. El
-empaquetador **NO DEBE** usar `token_get_all()` sin `TOKEN_PARSE` sobre una
-unidad (inventario, G-10).
+**R-4.1.2** Cada unidad **DEBE** tokenizarse con `TOKEN_PARSE`, sea con
+`token_get_all()` o con `PhpToken::tokenize()`, que comparten el analizador
+léxico y las opciones. Un error de sintaxis es un diagnóstico con su fichero y
+línea. El empaquetador **NO DEBE** tokenizar una unidad sin `TOKEN_PARSE`
+(inventario, G-10).
 *Prueba:* `tests/Unit/Build/UnitReaderTest.php`;
 `tests/Infra/SourcePolicyTest.php`.
 
@@ -253,6 +254,7 @@ estas construcciones en una unidad (los identificadores son los del
 | BOM al principio (G-04) | Deja un `<?php` en medio del bundle. |
 | Cualquier cosa antes del `<?php` inicial, incluido `<?=` | Saldría como HTML al cargar el snippet. |
 | `?>` final seguido de algo que no sea espacio (G-03) | La unidad siguiente quedaría en modo HTML. |
+| `?>` final que cierra una sentencia sin `;` | Al quitarlo (R-4.1.4), la unidad deja de ser PHP válido. |
 | `declare(...)` y `__halt_compiler()` (G-12) | No pueden ir en medio de un fichero concatenado. |
 | Unidad no vacía sin `namespace` (G-11) | Heredaría el de la unidad anterior. |
 | `namespace` con llaves (G-11) | El pie con el arranque y la llamada de los assets quedarían fuera de todo namespace, y PHP no lo admite. Ningún aplicativo los usa. |
