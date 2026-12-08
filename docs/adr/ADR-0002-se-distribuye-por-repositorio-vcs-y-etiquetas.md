@@ -111,10 +111,12 @@ Haremos la opción 1.
 
 - Cada aplicativo repite el bloque `repositories` en su `composer.json`. Lo
   trae la plantilla.
-- El workflow y el paquete pueden quedar en versiones distintas si se actualiza
-  uno sin el otro. Las entradas y salidas del workflow forman parte del
-  contrato semver (R-15.3), de modo que dentro de la misma versión mayor
-  funcionan juntos.
+- El workflow y el paquete pueden quedar en versiones distintas, porque
+  Dependabot los actualiza en PR separados. Semver solo cubre un sentido: un
+  kit más nuevo funciona con un workflow más viejo de la misma versión mayor,
+  pero un workflow de la 1.3 puede usar una opción que el kit 1.2 no tiene.
+  Por eso `app-ci.yml` comprueba al empezar la versión del kit instalada y
+  falla con un mensaje que dice qué actualizar (R-10.5).
 - Composer consulta la API de GitHub para leer las etiquetas, que tiene un
   límite para peticiones sin autenticar. En CI hay que darle un token; el
   `GITHUB_TOKEN` del job basta.

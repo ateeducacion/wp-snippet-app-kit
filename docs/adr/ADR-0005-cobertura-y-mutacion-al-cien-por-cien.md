@@ -91,11 +91,17 @@ Haremos la opción 3. Los requisitos están en la §13 de
 
 **Cobertura.** El 100 % de líneas y métodos se mide con PCOV, y el de ramas y
 caminos con Xdebug y `--path-coverage`, en un job aparte. La cobertura es la
-unión de las suites, también la de WordPress. Los umbrales los aplica
+unión de las suites, también la de WordPress, medida dentro de wp-env. Además,
+la suite `unit` sola tiene que cubrir `src/Build/`, `src/Manifest/` y
+`src/Cli/`, para que nada de eso dependa de WordPress sin que se note. Los
+umbrales los aplica
 `scripts/coverage-gate.php` leyendo el informe de PHPUnit, nunca una opción de
 configuración. No hay `@codeCoverageIgnore`: una rama inalcanzable se quita.
 
-**Mutación.** Infection con `minMsi` y `minCoveredMsi` a 100. Cada mutante
+**Mutación.** Infection con `minMsi` y `minCoveredMsi` a 100 sobre todo
+`src/` menos la clase que habla con WordPress y Code Snippets (R-6.11), que
+Infection no puede ejecutar fuera de wp-env. Sus mutantes van con nombre, contra
+la suite `wordpress`. Cada mutante
 ignorado lleva al lado un comentario que explica por qué es equivalente. Para
 no atar el kit a una versión de Infection de 2024, Infection va aislado en
 `tools/infection/composer.json` y se ejecuta con PHP 8.4. El kit usa PHPUnit

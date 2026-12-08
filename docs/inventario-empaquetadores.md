@@ -119,7 +119,7 @@ comprobado con `php -l`. Los fragmentos son los de la columna «Entrada».
 
 | ID | Entrada | Qué pasa hoy | Apariciones en los cinco |
 |---|---|---|---|
-| G-01 | `$x = new/**/Foo();` | Los cinco dan `$x = newFoo();`. `php -l` lo acepta y el código pasa a llamar a la función `newFoo()`. | 0 |
+| G-01 | `$x = new/**/Foo();` y `$x = new /* c */Foo();` | Con la primera, los cinco dan `$x = newFoo();`. Con la segunda, lo mismo procedimientos y el privado, que quitan el espacio anterior al comentario. `php -l` lo acepta y el código pasa a llamar a la función `newFoo()`. | 0 |
 | G-02 | `<p><?php  /* c */?></p>` (dos espacios) | Procedimientos y el privado dan `<?php?>`. Con `short_open_tag` desactivado se imprime tal cual en la página; activado, error fatal por la constante `php`. Eventos, formación y psicología conservan los espacios. | 0 |
 | G-03 | Una unidad que acaba en `?>` | La unidad siguiente queda en modo HTML: el marcador y el código salen impresos como texto. `php -l` lo acepta. | 0 |
 | G-04 | BOM antes de `<?php` | La expresión de C-04 no lo quita (`\s` no casa con el BOM) y el `<?php` queda en medio del bundle. Lo detecta `php -l`, con un mensaje que no dice qué fichero lo trae. | 0 |
@@ -128,7 +128,7 @@ comprobado con `php -l`. Los fragmentos son los de la columna «Entrada».
 | G-07 | Una función con nombre fuera de una clase | Ninguno la envuelve en `function_exists()`. Code Snippets 4 la daría por redeclarada al volver a guardar. | 0 |
 | G-08 | `interface`, `trait` o `enum` con métodos | El validador no se salta sus cuerpos: ve cada método como una función suelta y, si dos comparten nombre, rechaza el snippet. | 0 |
 | G-09 | `use function strlen;` o `new class extends Foo {` | El validador toma `strlen` o `Foo` por una declaración nueva. | 0 |
-| G-10 | `const NAMESPACE = 'x';` y `self::NAMESPACE` | Sin `TOKEN_PARSE`, `token_get_all()` devuelve `T_NAMESPACE` para las dos. Formación solo mira `namespace` a profundidad 0 y hoy no le afecta, pero cualquier lógica nueva con el tokenizador tiene que usar `TOKEN_PARSE`. | el privado lo usa |
+| G-10 | `const NAMESPACE = 'x';` y `self::NAMESPACE` | Sin `TOKEN_PARSE`, `token_get_all()` devuelve `T_NAMESPACE` para las dos. Formación solo mira `namespace` a profundidad 0 y hoy no le afecta, pero cualquier lógica nueva con el tokenizador tiene que usar `TOKEN_PARSE`. | en un aplicativo |
 | G-11 | Una unidad sin `namespace` | Al concatenar hereda el namespace de la unidad anterior. Solo procedimientos lo rechaza, como efecto de su expresión regular. | 0 |
 | G-12 | `declare(strict_types=1);` en una unidad | `AGENTS.md` lo prohíbe, pero ningún empaquetador lo detecta; lo para `php -l` con un mensaje que no nombra la unidad. | 0 |
 | G-13 | `php -l` falla | El fichero inválido ya está escrito en `snippets/`. | — |
@@ -154,21 +154,29 @@ repositorio `codesnippetspro/code-snippets`:
   coincide; en 4.x se compara como `evt\app` y, si el snippet ya está activo,
   coincide. Por eso las guardas por clase solo son imprescindibles en 4.x.
 
-Las versiones importan porque no coinciden entre entornos. La ADR-0001 de
-`wp-eventos` (2026-09-12) da 3.9.6 como versión del destino. Los cinco
-`.wp-env.json` instalan `code-snippets.latest-stable.zip`, que hoy es la 4.2.0
-(publicada el 2026-12-07 según la API de plugins de WordPress.org). Se
-desarrolla contra una versión y se despliega contra otra.
+Las versiones importan porque no coinciden entre entornos. En los dos sitios
+de destino de los cinco aplicativos hay **Code Snippets 3.9.6** y WordPress
+6.9.5. Se comprobó el 2026-12-08 en el `readme.txt` público del plugin
+instalado y en el generador del feed de cada sitio, y coincide con lo que dice
+la ADR-0001 de `wp-eventos` (2026-09-12). En cambio, los cinco `.wp-env.json`
+instalan `code-snippets.latest-stable.zip`, que hoy es la 4.2.0 (publicada el
+2026-12-07 según la API de plugins de WordPress.org). Se desarrolla contra una
+versión y se despliega contra otra.
+
+La consecuencia es doble. En producción, con 3.9.6, volver a guardar un
+bundle sin guardas por clase no da error hoy. En wp-env, con 4.2.0, sí lo da,
+y lo dará también en producción el día que se actualice el plugin.
 
 ## Cuánto cambiaría cada bundle con la unión de arreglos
 
 Para medirlo se escribió un prototipo desechable, fuera de este repositorio,
 que primero reproduce byte a byte los cinco bundles con la receta de cada uno
 (5 de 5 idénticos) y después aplica la receta unificada: guardas por clase con
-el tokenizador (D-01), rechazo de interpolaciones (D-02), quitar solo los
-espacios del `T_WHITESPACE` inmediatamente anterior a cada comentario (D-03),
-guarda con 4 + 3 líneas de comentario, como eventos, procedimientos y el privado (D-04) y `set_inline()` solo si hay
-assets (D-05). Resultado frente al bundle versionado:
+el tokenizador a profundidad 0 (D-01), rechazo de interpolaciones (D-02),
+quitar solo los espacios del `T_WHITESPACE` inmediatamente anterior a cada
+comentario (D-03) con el espacio de G-01, guarda con 4 + 3 líneas de
+comentario, como eventos, procedimientos y el privado (D-04), y `set_inline()`
+solo si hay assets (D-05). Resultado frente al bundle versionado:
 
 | Aplicativo | Líneas distintas | Bloques de `diff` | Interpolaciones que el kit rechazaría |
 |---|---|---|---|
@@ -176,7 +184,7 @@ assets (D-05). Resultado frente al bundle versionado:
 | formación | 53 | 24 | 0 |
 | psicología | 3 | 2 | 0 |
 | procedimientos | 92 | 92 | 7 |
-| privado | 124 | 124 | 4 |
+| privado | 124 + 4 | 124 + 4 | 4 |
 
 Por partes:
 
@@ -188,12 +196,15 @@ Por partes:
 - **Procedimientos**: la receta D-03 unificada da exactamente su salida
   actual; las 92 líneas vienen de cambiar su guarda por expresión regular por la
   del tokenizador (una línea en blanco menos por unidad).
-- **Privado**: guardas de 62 clases. Con guardas también en las clases anidadas
-  (G-06) serían dos clases más.
+- **Privado**: 124 líneas medidas por las guardas de 62 clases a profundidad
+  0. Las guardas de sus dos clases anidadas (G-06) añaden 4 líneas y 4 bloques
+  más. Están calculadas, no medidas: cada guarda son dos líneas en dos bloques,
+  como en las otras 62 clases.
 
-Todas las salidas del prototipo pasan `php -l`. Los arreglos de G-01 a G-12 no
-cambian ningún bundle actual, porque ninguno de esos casos aparece hoy en el
-código (columna «Apariciones»).
+Todas las salidas del prototipo pasan `php -l`. El espacio de G-01 no cambia
+ninguna cifra: la medición se repitió con él y dio las mismas. Salvo G-06, los
+arreglos de G-01 a G-12 no cambian ningún bundle actual, porque esos casos no
+aparecen hoy en el código (columna «Apariciones»).
 
 ## Otras piezas copiadas
 

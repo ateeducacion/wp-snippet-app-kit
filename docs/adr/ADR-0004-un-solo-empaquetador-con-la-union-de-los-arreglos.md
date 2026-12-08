@@ -107,7 +107,7 @@ Qué se hace con cada punto del inventario:
 | D-06 | Tipo de bundle `html`, con el comportamiento de `pack-help.php` de formación (R-4.6.2). |
 | D-07 | Fuera de 1.x. El aplicativo privado conserva su script y redefine su objetivo de `make`. |
 | D-08 | La limpieza de comentarios es una clase de `src/Build/` con pruebas propias, no una función dentro del script. |
-| G-01 | Un comentario sin saltos de línea pegado a tokens por los dos lados se cambia por un espacio. |
+| G-01 | Si quitar un comentario sin saltos de línea dejara juntos dos caracteres que no son espacio, se pone un espacio entre ellos, salvo delante de `?>`. Cubre `new/**/Foo` y `new /* c */Foo`, y no cambia ninguna cifra medida. |
 | G-02 | Nunca se toca el espacio que forma parte de un `T_OPEN_TAG`. |
 | G-03 | Un `?>` final seguido solo de espacio se quita; seguido de cualquier otra cosa, es un error. |
 | G-04 | Un BOM es un error en `ruta:1`. |
@@ -116,7 +116,7 @@ Qué se hace con cada punto del inventario:
 | G-08 | Error si una `interface`, `trait` o `enum` declara métodos. No hay ninguna en los cinco. Emular el validador para aceptar las que no chocan sería más código para un caso que nadie usa. |
 | G-09 | Error ante `use function` y ante una clase anónima que extiende o implementa un nombre sin cualificar. |
 | G-10 | Todo el empaquetador tokeniza con `TOKEN_PARSE`, y un test lo exige (R-4.1.2). |
-| G-11 | Error si una unidad no vacía no declara `namespace`, y también si se mezclan `namespace` con llaves y sin ellas. Con llaves, la guarda del bundle va tras la primera `{`. |
+| G-11 | Error si una unidad no vacía no declara `namespace`, y también si lo declara con llaves: el pie y la llamada de los assets quedarían fuera de todo namespace. Ningún aplicativo usa llaves. |
 | G-12 | Error ante `declare(...)` y `__halt_compiler()`. |
 | G-13 | Cubierto por C-09. |
 | G-14 | `php -l` del bundle con PHP 8.1 en la CI del kit y en `app-ci.yml` (R-2.1.2, R-10.2). |

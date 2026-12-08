@@ -51,10 +51,10 @@ tools/                Herramientas aisladas con su propio composer.json (Infecti
 ## Convenciones
 
 - **Idiomas.** *Distinto de los aplicativos:* aquí el código, los comentarios,
-  los docblocks, los mensajes de commit y los títulos y descripciones de PR van
-  en **inglés**. En **castellano**: `REQUIREMENTS.md`, las ADR, el inventario,
-  el `README`, el `CHANGELOG`, este fichero y los diagnósticos de la CLI, que
-  lee una persona (R-2.5.1).
+  los docblocks y los mensajes de commit van en **inglés**. En **castellano**:
+  los títulos y descripciones de PR, `REQUIREMENTS.md`, las ADR, el
+  inventario, el `README`, el `CHANGELOG`, este fichero y los diagnósticos de la
+  CLI, que lee una persona (R-2.5.1, R-16.1).
 - **PHP 8.1 como mínimo** en `src/` y `bin/`, y todo bundle generado pasa
   `php -l` con PHP 8.1 (R-2.1).
 - **Sin dependencias de ejecución.** `require` solo lleva `php` y extensiones;

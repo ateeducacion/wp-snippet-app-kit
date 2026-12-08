@@ -99,9 +99,10 @@ antes de escribirlo (R-4.5.4).
 «código de desarrollo dentro del bundle» (R-13.2.3).
 
 **R-2.3.3** `src/Build/`, `src/Manifest/` y `src/Cli/` **NO DEBEN** depender de
-WordPress. La suite `unit` corre sin WordPress y cubre el 100 % de esos
-directorios (R-13.1.1), así que un camino que necesitara WordPress fallaría.
-*Prueba:* `phpunit.xml.dist` (suite `unit` sin bootstrap de WordPress).
+WordPress. La suite `unit` corre sin WordPress y **DEBE** cubrir por sí sola
+el 100 % de esos directorios (R-13.1.5), así que un camino que necesitara
+WordPress quedaría sin cubrir y la puerta fallaría.
+*Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 ### 2.4 Determinismo
 
@@ -141,9 +142,11 @@ desconocidos, subcomando que necesita WordPress fuera de él); `3` error interno
 ordenados por ruta y línea, no solo del primero.
 *Prueba:* `tests/Unit/Build/UnitReaderTest.php`.
 
-**R-2.5.4** Una ejecución que termina con diagnósticos **NO DEBE** escribir
-nada ni tocar los ficheros que ya había. Las escrituras **DEBEN** ser atómicas
-(fichero temporal en el mismo directorio y `rename()`).
+**R-2.5.4** Los subcomandos que escriben ficheros en el anfitrión (`bundle`,
+`init` y `skills:sync`) **NO DEBEN** escribir nada ni tocar los ficheros que ya
+había si terminan con diagnósticos, y sus escrituras **DEBEN** ser atómicas
+(fichero temporal en el mismo directorio y `rename()`). `sync-snippets` escribe
+en la base de datos snippet a snippet y se rige por R-6.8.
 *Prueba:* `tests/Cli/CliProcessTest.php`.
 
 ### 2.6 Estilo y análisis estático
@@ -169,9 +172,10 @@ en su raíz. El esquema **DEBE** publicarse en `schema/snippet-app.schema.json`
 *Prueba:* `tests/Infra/PackageContentsTest.php` y
 `tests/Unit/Manifest/ManifestValidatorTest.php`.
 
-**R-3.2** Todo subcomando salvo `init` **DEBE** validar el manifiesto antes de
-hacer nada. Con el manifiesto inválido **DEBE** salir con `1` sin leer fuentes
-ni escribir ficheros.
+**R-3.2** Todo subcomando salvo `init` y `help` **DEBE** validar el manifiesto
+antes de hacer nada más que comprobar su propio uso: los errores de uso (R-7.3,
+R-7.4) salen antes, con `2`. Con el manifiesto inválido **DEBE** salir con `1`
+sin leer fuentes ni escribir ficheros.
 *Prueba:* `tests/Unit/Cli/CliTest.php` (un caso por subcomando).
 
 **R-3.3** Cada diagnóstico del manifiesto **DEBE** nombrar la clave con un
@@ -196,7 +200,7 @@ dan el mismo veredicto sobre el corpus `tests/fixtures/manifests/`.
 | `name` | Nombre legible del aplicativo. |
 | `slug` | `^[a-z][a-z0-9-]*$` |
 | `prefix` | `^[a-z]{2,5}$`. De él salen la constante `<PREFIJO>_BUNDLE_LOADED` y la etiqueta por defecto de los snippets. |
-| `namespace` | `^[A-Z][A-Za-z0-9]*$`. Namespace raíz del aplicativo y `@package` del bundle. |
+| `namespace` | `^[A-Z][A-Za-z0-9]*$`, y distinto de `SnippetAppKit` sin distinguir mayúsculas (R-5.1). Namespace raíz del aplicativo y `@package` del bundle. |
 | `php` | Versión mínima de PHP del aplicativo, `"8.1"` o posterior. |
 | `source` | Directorio de las fuentes, p. ej. `src/Evt`. |
 | `changelog` | Ruta del `CHANGELOG.md`. |
@@ -250,7 +254,7 @@ estas construcciones en una unidad (los identificadores son los del
 | `?>` final seguido de algo que no sea espacio (G-03) | La unidad siguiente quedaría en modo HTML. |
 | `declare(...)` y `__halt_compiler()` (G-12) | No pueden ir en medio de un fichero concatenado. |
 | Unidad no vacía sin `namespace` (G-11) | Heredaría el de la unidad anterior. |
-| `namespace` con llaves en unas unidades y sin llaves en otras | PHP no admite la mezcla en un fichero. |
+| `namespace` con llaves (G-11) | El pie con el arranque y la llamada de los assets quedarían fuera de todo namespace, y PHP no lo admite. Ningún aplicativo los usa. |
 | Interpolación `{$x}` o `${x}`, en cadenas y heredoc (D-02) | El validador de Code Snippets cuenta mal las llaves. |
 | `interface`, `trait` o `enum` que declare métodos (G-08) | El validador ve sus métodos como funciones sueltas. |
 | `use function` (G-09) | El validador lo toma por una declaración. |
@@ -288,8 +292,8 @@ línea (R-3.5).
 *Prueba:* `tests/Unit/Build/AssemblerTest.php`.
 
 **R-4.2.2** La versión **DEBE** ser la del primer encabezado `## [X.Y.Z]` del
-CHANGELOG. `## [Unreleased]` no cuenta. Sin versión, diagnóstico en
-`CHANGELOG.md:1`.
+CHANGELOG. `## [Unreleased]` no cuenta. Sin versión, diagnóstico en la línea 1
+del fichero de `changelog` del manifiesto.
 *Prueba:* `tests/Unit/Build/ChangelogVersionTest.php`.
 
 **R-4.2.3** Las unidades **DEBEN** ir en el orden de `load-order.php`, sin su
@@ -297,7 +301,7 @@ CHANGELOG. `## [Unreleased]` no cuenta. Sin versión, diagnóstico en
 *Prueba:* `tests/Unit/Build/AssemblerTest.php`.
 
 **R-4.2.4** Justo después de la primera declaración de `namespace` del bundle
-(tras su `;`, o tras su `{` si lleva llaves) y antes de cualquier otra
+(tras su `;`) y antes de cualquier otra
 sentencia **DEBEN** ir, en este orden, `defined( 'ABSPATH' ) || exit;` y la
 guarda:
 
@@ -345,9 +349,7 @@ phpcs:disable` y `// phpcs:enable`.
 «comentarios no eliminados» (R-13.2.3).
 
 **R-4.3.2** Cada comentario **DEBE** sustituirse por los saltos de línea que
-contenía, para que los números de línea sigan significando algo. Si no contenía
-ninguno y estaba pegado a otro token por los dos lados, **DEBE** sustituirse
-por un espacio, de modo que quitarlo nunca une dos tokens (G-01).
+contenía, para que los números de línea sigan significando algo.
 *Prueba:* `tests/Unit/Build/CommentStripperTest.php`,
 `tests/Property/CommentStripperPropertyTest.php`.
 
@@ -360,6 +362,14 @@ una cadena, de un heredoc o nowdoc ni del HTML en línea (D-03, G-02).
 **R-4.3.4** Las cadenas, los heredoc y nowdoc y el HTML en línea **DEBEN**
 salir byte a byte iguales que en la unidad.
 *Prueba:* `tests/Property/CommentStripperPropertyTest.php`.
+
+**R-4.3.5** Si un comentario sin saltos de línea, una vez aplicado R-4.3.3,
+dejara juntos dos caracteres que no son espacio en blanco, **DEBE** ponerse un
+espacio entre ellos, salvo delante de `?>`, que no se une a nada. Así quitar un
+comentario nunca une dos tokens (G-01): `new/**/Foo` y `new /* c */Foo` dan
+`new Foo`, y `$a + /**/+$b` da `$a + +$b`.
+*Prueba:* `tests/Unit/Build/CommentStripperTest.php`,
+`tests/Property/CommentStripperPropertyTest.php`.
 
 ### 4.4 Compatibilidad con Code Snippets
 
@@ -411,7 +421,9 @@ redefinir su objetivo de `make` (R-8.2).
 *Prueba:* `tests/Unit/Manifest/ManifestValidatorTest.php`.
 
 **R-4.6.2** Un bundle `html` **DEBE** reproducir lo que hace hoy
-`build/pack-help.php` de formación (D-06). Rechaza cualquier `{` o `}` en el
+`build/pack-help.php` de formación (D-06). Sus campos en el manifiesto son
+`html` (el fichero HTML), `images` (el directorio de imágenes) y `function` (la
+función que devuelve el HTML). Rechaza cualquier `{` o `}` en el
 HTML. Incrusta como URI `data:` las imágenes `webp`, `png` y `jpg` del
 directorio de imágenes. Falla si una imagen referenciada falta, si una imagen
 del directorio no se usa o si un `src` apunta fuera de él. Envuelve el HTML en
@@ -428,8 +440,9 @@ idéntico byte a byte al bundle versionado de ese commit, salvo los bloques que
 declare `tests/fixtures/consumers/<slug>/expected.diff`. Cada bloque de ese
 fichero **DEBE** llevar el identificador de la diferencia del inventario que lo
 justifica (`D-xx` o `G-xx`), y el test comprueba que el bloque es de verdad de
-esa clase: un bloque `D-01` solo añade líneas de guarda; uno `D-03`, solo
-cambia espacios antes de un fin de línea o de un `?>`. Los diagnósticos
+esa clase: un bloque `D-01` solo añade o quita líneas de guarda y líneas en
+blanco; uno `D-03`, solo quita espacios y tabuladores antes de un fin de línea o
+de un `?>`; uno `D-04`, solo añade o quita líneas en blanco. Los diagnósticos
 esperados (por ejemplo, las interpolaciones de D-02) se declaran en
 `expected-diagnostics.txt`. Una diferencia sin declarar, un bloque declarado
 que ya no aparece o un diagnóstico distinto hacen fallar el test.
@@ -492,8 +505,9 @@ enumera. Para que no aparezcan, toda cadena de `src/Runtime/` que contenga
 *Prueba:* `tests/Infra/SourcePolicyTest.php`.
 
 **R-5.6** La reescritura **DEBE** ser idempotente, cambiar solo el valor de los
-tokens reescritos (mismo número y tipo de tokens) y dar un resultado que pase
-`php -l`.
+tokens reescritos (mismo número de tokens y del mismo tipo, salvo un
+`T_STRING` `SnippetAppKit` reescrito, que pasa a `T_NAME_QUALIFIED`) y dar un
+resultado que pase `php -l`.
 *Prueba:* `tests/Property/NamespaceRewriterPropertyTest.php`.
 
 **R-5.7** Tras reescribir, el bundle **NO DEBE** contener ningún nombre ni
@@ -501,7 +515,8 @@ cadena de R-5.1 y R-5.3 que empiece por `SnippetAppKit`. Si queda alguno, el
 empaquetador **DEBE** salir con `3` (R-4.5.4).
 *Prueba:* `tests/Unit/Build/PostconditionTest.php`.
 
-**R-5.8** El namespace `<Ns>\Kit` y los que cuelgan de él están reservados: una
+**R-5.8** El namespace `<Ns>\Kit` y los que cuelgan de él, sin distinguir
+mayúsculas, están reservados: una
 unidad del aplicativo **NO DEBE** declararlos, y si lo hace es un diagnóstico
 (R-4.1.3).
 *Prueba:* `tests/Unit/Build/UnitReaderTest.php`.
@@ -566,7 +581,8 @@ contra Code Snippets 3.9.6 y 4.2.0 (pregunta abierta 1).
 
 **R-6.8** La salida **DEBE** dar una línea por snippet y un resumen con
 creados, actualizados, sin cambios y errores. Un error o un estado desconocido
-**DEBEN** hacer que la sincronización falle, después de informar de todos.
+**DEBEN** hacer que la sincronización falle, después de informar de todos. Cada snippet se aplica
+por separado: un error en uno no deshace los que ya se guardaron.
 *Prueba:* `tests/WordPress/SnippetSyncTest.php`.
 
 **R-6.9** Tras sincronizar **DEBE** comprobarse que los snippets sobreviven al
@@ -580,6 +596,15 @@ hoy hace `scripts/snippet-check.php` (pregunta abierta 6).
 sin cambios **NO DEBE** tocar `modified` ni `revision`, y un cambio real
 **DEBE** actualizar el snippet.
 *Prueba:* `tests/WordPress/SnippetSyncTest.php`.
+
+**R-6.11** `src/Dev/` **DEBE** separar las decisiones (qué hacer con cada
+snippet, R-6.4) de las llamadas a WordPress y a Code Snippets, que van en una
+sola clase adaptadora. Las decisiones se prueban en la suite `unit` con un
+doble del adaptador. El adaptador se prueba en la suite `wordpress` y es la
+única parte de `src/` que queda fuera de Infection (R-13.2.1).
+*Prueba:* `tests/Unit/Dev/SyncDecisionTest.php`,
+`tests/WordPress/SnippetSyncTest.php` y `tests/Infra/SourcePolicyTest.php`
+(solo el adaptador llama a funciones de WordPress).
 
 ---
 
@@ -700,6 +725,11 @@ comentario en la misma línea.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y
 `tests/Templates/ConsumerTemplatesTest.php`.
 
+**R-10.5** `app-ci.yml` **DEBE** comprobar al empezar que la versión del kit
+que instaló Composer es al menos la del propio workflow y, si no, fallar con un
+mensaje que diga qué actualizar (ADR-0002).
+*Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
+
 ---
 
 ## 11. Skills de agentes
@@ -770,17 +800,25 @@ inalcanzable se refactoriza, no se excluye.
 **R-13.1.3** Los umbrales **DEBE** aplicarlos `scripts/coverage-gate.php`
 leyendo el informe `.cov` de PHPUnit, no una opción de configuración ni la
 costumbre. La cobertura **DEBE** ser la unión de las suites que ejecutan
-`src/`, también la de WordPress.
+`src/`, también la de WordPress, que se mide dentro de wp-env con Xdebug, como
+hace hoy `make coverage` en los aplicativos, y se une a las demás con
+`phpcov merge`.
 *Prueba:* `tests/Infra/CoverageGateTest.php` (falla con un informe al 99,9 %).
 
 **R-13.1.4** **NO DEBE** haber `@codeCoverageIgnore` de ningún tipo, ni tests
 omitidos, incompletos o arriesgados, y PHPUnit **DEBE** fallar con ellos.
 *Prueba:* `tests/Infra/SourcePolicyTest.php` y `phpunit.xml.dist`.
 
+**R-13.1.5** La suite `unit` sola **DEBE** cubrir el 100 % de las líneas de
+`src/Build/`, `src/Manifest/` y `src/Cli/` (R-2.3.3). La CLI no llama a
+WordPress: `sync-snippets` delega en `src/Dev/`.
+*Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
+
 ### 13.2 Mutación
 
-**R-13.2.1** Infection **DEBE** correr sobre `src/` con `minMsi: 100` y
-`minCoveredMsi: 100`. Cada `ignore` de `infection.json5` **DEBE** llevar al
+**R-13.2.1** Infection **DEBE** correr sobre `src/`, salvo el adaptador de
+R-6.11, con `minMsi: 100` y `minCoveredMsi: 100`. Los mutantes del adaptador van
+en `scripts/mutation.php` y se ejecutan contra la suite `wordpress`. Cada `ignore` de `infection.json5` **DEBE** llevar al
 lado un comentario que explica por qué el mutante es equivalente.
 `@infection-ignore-all` **NO DEBE** aparecer en `src/`.
 *Prueba:* job `verify` de `ci.yml`; `tests/Infra/SourcePolicyTest.php` para los
@@ -848,8 +886,11 @@ alterado.
 
 **R-14.1** Cada workflow de `.github/workflows/` **DEBE** fijar sus acciones
 por SHA completo con la versión en un comentario en la misma línea, declarar
-`permissions` mínimos por job, usar `concurrency` con cancelación (salvo
-`release.yml`) y poner `timeout-minutes` en cada job. `actionlint` y `zizmor`
+`permissions` mínimos por job, usar `concurrency` con cancelación y poner
+`timeout-minutes` en cada job. Hay dos excepciones a la concurrencia:
+`release.yml`, que no se cancela, y `app-ci.yml`, cuya concurrencia la pone el
+workflow que lo llama. Dentro de un workflow reutilizable, el contexto `github`
+es el del que llama, y el mismo grupo en los dos bloquearía la ejecución. `actionlint` y `zizmor`
 **NO DEBEN** dar avisos.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y el job `workflows` de
 `ci.yml`.
@@ -865,8 +906,12 @@ en cada PR.
 **R-14.3** El job `consumers` **DEBE** clonar el `main` de cada aplicativo,
 instalar el kit desde el checkout del PR como repositorio Composer `path`,
 generar su bundle con la CLI y compararlo con el bundle versionado de ese
-aplicativo. Es informativo para cada aplicativo hasta que su PR de migración se
-mezcla, y obligatorio desde entonces: `docs/MIGRATION.md` dice cómo se cambia.
+aplicativo. Hasta que un aplicativo migra, todo su resultado es informativo.
+Después, el job **DEBE** fallar si su bundle no se genera, tiene diagnósticos o
+no pasa `php -l`. La diferencia de bytes con el bundle versionado solo se
+informa en el resumen, porque un cambio intencionado del kit todavía no puede
+estar en el `main` del aplicativo. `docs/MIGRATION.md` dice cómo se pasa de un
+modo a otro.
 Los aplicativos privados **DEBEN** clonarse con un token de solo lectura que no
 reciben los PR desde forks, y su salida cumple R-4.7.3.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
@@ -917,24 +962,27 @@ todo lo que usa un aplicativo: `src/`, `bin/`, `schema/`, `make/`, `config/`,
 
 ## 16. Proceso
 
-**R-16.1** Todo cambio **DEBE** llegar por pull request, con título,
-descripción y mensajes de commit en inglés y en Markdown. La descripción
-**DEBE** citar los `R-…` que cumple y el test o mutante que lo demuestra.
+**R-16.1** Todo cambio **DEBE** llegar por pull request, con título y
+descripción en castellano y mensajes de commit en inglés, todo en Markdown. La
+descripción **DEBE** citar los `R-…` que cumple y el test o mutante que lo
+demuestra.
 *Prueba:* revisión del PR.
 
 **R-16.2** `main` **DEBE** estar protegida por una regla de rama sin
 excepciones: pull request, una aprobación y CI en verde, como la ADR-0034 de
 los aplicativos. La regla vive fuera de git (pregunta abierta 8).
-*Prueba:* fuera de git; la comprueba quien administra el repositorio.
+*Prueba:* revisión: la regla vive fuera de git y la comprueba quien administra
+el repositorio.
 
 **R-16.3** Una pregunta de diseño **DEBE** resolverse en el PR o en una issue
 antes de que el código dé la respuesta por buena. Lo que no esté claro **DEBE**
 escribirse como pregunta abierta y **NO DEBE** inventarse.
 *Prueba:* revisión del PR.
 
-**R-16.4** Cada `R-…` de este fichero **DEBE** citar al menos un test o, si no
-se puede automatizar, «revisión». Todo test citado **DEBE** existir, salvo que
-su requisito esté en `tests/pending-requirements.txt`.
+**R-16.4** Cada `R-…` de este fichero **DEBE** citar al menos una prueba: un
+test de `tests/`, un job de un workflow, un fichero de configuración versionado
+o, si no se puede automatizar, «revisión». Todo test citado **DEBE** existir,
+salvo que su requisito esté en `tests/pending-requirements.txt`.
 *Prueba:* `tests/Infra/RequirementsTraceTest.php`.
 
 **R-16.5** Un resultado **NO DEBE** darse por hecho sin la salida del comando
@@ -981,10 +1029,13 @@ preparada y la etiqueta **sin crear**.
 
 ## 18. Preguntas abiertas
 
-1. **Versión de Code Snippets en producción.** La ADR-0001 de `wp-eventos` dice
-   3.9.6 (septiembre de 2026). wp-env instala la última estable, hoy 4.2.0.
-   Propuesta: probar contra las dos, fijadas por versión. ¿Cuál hay hoy en cada
-   sitio de destino?
+1. **Versión de Code Snippets en producción.** *Resuelta:* los dos sitios de
+   destino tienen Code Snippets 3.9.6 con WordPress 6.9.5 (comprobado el
+   2026-12-08 en el `readme.txt` público del plugin y en el feed). wp-env
+   instala la última estable, hoy 4.2.0. Se mantiene la matriz de R-6.7 con las
+   dos versiones: 3.9.6 es la de producción y 4.2.0, la que llegará al
+   actualizar. Propuesta nueva: que la plantilla de `.wp-env.json` fije 3.9.6,
+   para que se desarrolle contra lo que hay en producción.
 2. **Interpolaciones en eventos, procedimientos y el aplicativo privado (D-02).** Con el arreglo
    de formación, esos tres no pueden generar su bundle sin tocar antes su
    código (6, 7 y 4 casos). Propuesta: el golden las declara como diagnósticos
@@ -1033,3 +1084,7 @@ preparada y la etiqueta **sin crear**.
     hereda la plataforma» y quedaría sustituida; en eventos y procedimientos
     trata de la sincronización, que el kit conserva, y recibiría una adenda
     (ADR-0001). Lo hace cada aplicativo en su PR de migración.
+15. **Versión de PHP en producción.** El servidor no la publica y no se puede
+    leer sin ejecutar código en el sitio, que no se ha hecho. El kit y los
+    aplicativos fijan PHP 8.1 como mínimo (R-2.1). ¿Lo confirma quien
+    administra el servidor?
