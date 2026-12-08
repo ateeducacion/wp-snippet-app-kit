@@ -46,7 +46,7 @@ templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo
 tests/Unit/           Suite unit: src/ sin WordPress, cubierto al 100 % por ella sola.
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Support/        Ayudas de los tests: directorios temporales, procesos y tokens.
-tests/pending-requirements.txt  Requisitos aún sin cumplir, con su hito (R-16.4).
+tests/pending-requirements.list Requisitos aún sin cumplir, con su hito (R-16.4).
 scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php.
 .github/              ci.yml, dependency-review.yml y Dependabot (§14).
 ```
@@ -130,6 +130,6 @@ un portátil.
    publicación, `actionlint`/`zizmor` y, cuando lleguen, golden e integración
    con Code Snippets.
 2. Cada `R-…` tocado cita un test que existe, o sigue en
-   `tests/pending-requirements.txt` (R-16.4).
+   `tests/pending-requirements.list` (R-16.4).
 3. Entrada en el `CHANGELOG` si cambia algo que un aplicativo ve.
 4. ADR si hubo decisión.

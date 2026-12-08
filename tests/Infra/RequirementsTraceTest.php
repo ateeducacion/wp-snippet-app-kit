@@ -38,7 +38,7 @@ final class RequirementsTraceTest extends TestCase {
 	 * @return array<string, int> Requirement id => milestone.
 	 */
 	private static function pending(): array {
-		preg_match_all( '/^(R-[\d.]+)\s+hito (\d+)\b/m', (string) file_get_contents( self::ROOT . '/tests/pending-requirements.txt' ), $matches, PREG_SET_ORDER );
+		preg_match_all( '/^(R-[\d.]+)\s+hito (\d+)\b/m', (string) file_get_contents( self::ROOT . '/tests/pending-requirements.list' ), $matches, PREG_SET_ORDER );
 		$pending = array();
 		foreach ( $matches as $match ) {
 			$pending[ $match[1] ] = (int) $match[2];
@@ -104,7 +104,7 @@ final class RequirementsTraceTest extends TestCase {
 	 * The pending list names real requirements once each, with a future milestone.
 	 */
 	public function test_pending_list_is_clean(): void {
-		$lines        = preg_grep( '/^R-/', (array) file( self::ROOT . '/tests/pending-requirements.txt', FILE_IGNORE_NEW_LINES ) );
+		$lines        = preg_grep( '/^R-/', (array) file( self::ROOT . '/tests/pending-requirements.list', FILE_IGNORE_NEW_LINES ) );
 		$pending      = self::pending();
 		$requirements = self::requirements();
 		$this->assertCount( count( (array) $lines ), $pending, 'cada requisito una vez, con su hito' );
