@@ -30,3 +30,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0004](ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md) | Un solo empaquetador con la unión de los arreglos de los cinco | Propuesta |
 | [ADR-0005](ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md) | Cobertura y mutación al cien por cien, con puertas que se prueban | Propuesta |
 | [ADR-0006](ADR-0006-php-8-3-como-minimo.md) | PHP 8.3 como mínimo del kit y de los bundles | Propuesta |
+| [ADR-0007](ADR-0007-la-sincronizacion-no-adivina.md) | La sincronización no adivina qué snippet es cuál ni cómo está codificado | Propuesta |

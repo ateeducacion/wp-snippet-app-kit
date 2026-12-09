@@ -564,15 +564,24 @@ por su nombre exacto (el de la cabecera `Snippet Name:`) y leer `Description`,
 **R-6.3** El estado gestionado (código sin etiquetas PHP, descripción, ámbito,
 prioridad y etiquetas ordenadas y sin repetir) y su huella SHA-256 **DEBEN**
 calcularse igual que hoy, de modo que la primera sincronización tras migrar no
-actualice nada que no haya cambiado.
+actualice nada que no haya cambiado. Si un texto del estado no es UTF-8, la
+huella **DEBE** calcularse sobre sus bytes, sin convertirlos, porque no se
+guarda y solo tiene que distinguir dos estados (ADR-0007). Un fichero así es
+un error (R-6.4), así que solo puede venir de una fila que no escribió `wpdb`,
+y la regla es defensiva.
 *Prueba:* `tests/Unit/Dev/ManagedStateTest.php`, con vectores calculados con
 las funciones de `wp-eventos` en el commit de la fixture.
 
 **R-6.4** Cada snippet **DEBE** acabar en uno de estos estados, y solo con
-estas llamadas al plugin:
+estas llamadas al plugin. Las dos primeras filas se comprueban antes que las
+demás y en su orden. En la segunda cuenta todo fichero que se pudo leer,
+aunque no sea UTF-8, y el nombre se busca entre todos los snippets de la
+tabla, de cualquier etiqueta, como hoy (ADR-0007):
 
 | Situación | Llamadas | Resultado |
 |---|---|---|
+| El fichero no es UTF-8 | ninguna | `error`, sin tocar nada |
+| Su nombre lo llevan otro fichero, o más de un snippet de la tabla | ninguna | `error`, sin tocar nada |
 | No existe | `save_snippet()` y, si la fila releída no está activa, activar | `created` |
 | Existe y la huella difiere | `save_snippet()` sobre un **clon** con solo los campos gestionados cambiados; después, igual que arriba | `updated` |
 | Existe, misma huella, activo | ninguna | `unchanged` |
