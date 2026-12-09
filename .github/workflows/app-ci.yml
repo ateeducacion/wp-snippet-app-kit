@@ -19,7 +19,7 @@ on:
   workflow_call:
     inputs:
       php-version:
-        description: PHP con el que se instala y se prueba el aplicativo.
+        description: PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y php -l. Los tests corren con el de .wp-env.json.
         type: string
         default: '8.3'
       runner:

@@ -65,8 +65,8 @@ jobs:
 
 | Entrada | Tipo | Por defecto | Qué es |
 |---|---|---|---|
-| `php-version` | `string` | `8.3` | PHP con el que se instala y se prueba el aplicativo. |
-| `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` no se instala PHP, Composer ni Node: se usan los suyos. |
+| `php-version` | `string` | `8.3` | PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y `php -l`. Los tests corren en wp-env con el PHP de `.wp-env.json`. |
+| `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` se usa su PHP, y Composer solo se instala si falta. Node 22 se instala en todos. |
 | `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
 
 ## Documentación
