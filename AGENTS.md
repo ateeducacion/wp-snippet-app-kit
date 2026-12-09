@@ -46,10 +46,13 @@ src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
 src/Cli/              La CLI: Application corre un subcomando y main() lo imprime (ADR-0009).
 bin/snippet-app       Carga el autoload y llama a Application::main(); nada más (R-7.1).
 schema/               El esquema público del manifiesto (R-3.1).
-make/, config/        (hito 8) Makefile común y presets.
+make/common.mk        El Makefile que incluye cada aplicativo; lee el montaje y los puertos del
+                      manifiesto y cede los objetivos de SNIPPET_APP_OVERRIDES (R-8, ADR-0011).
+config/               Presets de PHPCS y PHPMD, la plantilla de phpunit.xml.dist y su bootstrap (R-9).
 skills/               (hito 10) Skills de terceros compartidas, verbatim.
-templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo nuevo.
+templates/consumer/   Lo que `snippet-app init` copiará en un aplicativo nuevo (hito 11); ya está el Makefile.
 tests/Unit/           Suite unit: src/ sin WordPress; cubre sola src/Build, src/Manifest y src/Cli.
+tests/Make/           Suite make: common.mk con make -n y dobles de docker, wp-env y Composer (R-8).
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Golden/         Suite golden: el bundle de cada aplicativo público contra el suyo (R-4.7).
 tests/Cli/            Suite cli: bin/snippet-app como proceso en un directorio temporal (R-7.6).

@@ -34,3 +34,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0008](ADR-0008-la-suite-wordpress-corre-en-wp-env.md) | La suite wordpress corre en wp-env y su cobertura se une a la del anfitrión | Propuesta |
 | [ADR-0009](ADR-0009-la-cli-sabe-que-esta-en-wordpress-por-args.md) | La CLI sabe que está en WordPress por $args y recibe Code Snippets de load.php | Propuesta |
 | [ADR-0010](ADR-0010-el-job-consumers-compila-el-main-de-cada-aplicativo.md) | El job consumers compila el main de cada aplicativo y solo falla cuando ha migrado | Propuesta |
+| [ADR-0011](ADR-0011-el-makefile-comun-lee-el-manifiesto-y-cede-cada-objetivo.md) | El Makefile común lee el manifiesto y cede cada objetivo al aplicativo | Propuesta |
