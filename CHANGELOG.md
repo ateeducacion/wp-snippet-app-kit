@@ -121,6 +121,22 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   6.9.5, el de producción (ADR-0008).
 - Si Code Snippets tiene dos snippets con el nombre de un fichero, el error
   recuerda que también cuentan los de la papelera.
+- La CLI, `vendor/bin/snippet-app`, con `bundle`, `bundle --check`, `check`,
+  `sync-snippets`, `check-snippets` y `help` (ADR-0009). `bundle` escribe
+  todos los bundles o ninguno: cada uno pasa antes `php -l` con el PHP que
+  ejecuta la CLI, y un error sale con su línea del bundle. `bundle --check` y
+  `check` no escriben nada y nombran cada bundle versionado que no es el que
+  generan las fuentes, en la primera línea en que se separan; `check` dice
+  además qué clave de `.wp-env.json` no coincide con el manifiesto. Antes de
+  nada, cada subcomando valida `snippet-app.json` y, si no es válido, solo
+  informa de eso. Sale con 0 sin errores, 1 con problemas del proyecto, 2 con
+  un uso incorrecto y 3 con un error interno del kit.
+- `sync-snippets` y `check-snippets` corren dentro de WordPress, con `wp
+  eval-file vendor/bin/snippet-app <subcomando>`, y cada uno en su petición: la
+  comprobación mira lo que los snippets dejaron al cargar WordPress, y en la
+  petición que los sincronizó todavía corre el código de antes. Son los
+  `sync-snippets` y `snippet-check` de hoy. `skills:sync`, `skills:check` e
+  `init` llegarán con las skills y las plantillas.
 
 ### Limitaciones conocidas
 

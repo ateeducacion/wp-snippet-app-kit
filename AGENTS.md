@@ -39,10 +39,12 @@ src/Build/            Empaquetador: Packer lo orquesta y NamespaceRewriter lleva
                       namespace del kit al del aplicativo (§5). Nunca llega a un bundle.
 src/Dev/              Sincronización con Code Snippets: Sync decide, Report y Check informan,
                       Plugin es lo que piden a WordPress y CodeSnippets, la única clase que se lo
-                      pide (R-6.11). load.php lo carga todo con un solo require, sin autoload.
+                      pide (R-6.11). load.php lo carga todo con un solo require, sin autoload,
+                      y devuelve el adaptador (ADR-0009).
 src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
                       coherencia con .wp-env.json (§3).
-src/Cli/              (hito 7) La CLI; bin/snippet-app solo la llama.
+src/Cli/              La CLI: Application corre un subcomando y main() lo imprime (ADR-0009).
+bin/snippet-app       Carga el autoload y llama a Application::main(); nada más (R-7.1).
 schema/               El esquema público del manifiesto (R-3.1).
 make/, config/        (hito 8) Makefile común y presets.
 skills/               (hito 10) Skills de terceros compartidas, verbatim.
@@ -50,11 +52,13 @@ templates/consumer/   (hito 11) Lo que `snippet-app init` copia en un aplicativo
 tests/Unit/           Suite unit: src/ sin WordPress; cubre sola src/Build, src/Manifest y src/Cli.
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Golden/         Suite golden: el bundle de cada aplicativo público contra el suyo (R-4.7).
+tests/Cli/            Suite cli: bin/snippet-app como proceso en un directorio temporal (R-7.6).
 tests/Property/       Suite property: PHP generado al azar con semilla impresa (R-13.3).
-tests/WordPress/      Suite wordpress: el adaptador contra Code Snippets real, dentro de wp-env;
+tests/WordPress/      Suite wordpress: el adaptador y la CLI contra Code Snippets real, dentro de wp-env;
                       se corre con phpunit.wordpress.xml.dist (ADR-0008).
 tests/Support/        Ayudas de los tests: directorios temporales, procesos, tokens y el doble
-                      de Code Snippets; bin/ guarda los scripts que los tests corren en un subproceso,
+                      de Code Snippets y plugin-loader.php, que se lo da a la CLI; bin/ guarda los
+                      scripts que los tests corren en un subproceso,
                       y WordPress.stub, lo que PHPStan sabe de WordPress y de Code Snippets.
 tests/fixtures/manifests/  Corpus de manifiestos válidos e inválidos (R-3.4).
 tests/fixtures/apps/eje/   Aplicativo de ejemplo y los bundles que genera (R-4.2.7).
@@ -68,8 +72,6 @@ scripts/              Las puertas: coverage-gate.php, mutation.php y check-publi
                       coverage-rebase.php, que lleva el informe de wp-env a las rutas del checkout.
 .github/              ci.yml, dependency-review.yml y Dependabot (§14).
 ```
-
-La suite cli llega con el hito 7 (ADR-0005).
 
 ---
 

@@ -33,8 +33,11 @@ jobs:
           tools: composer:v2
       - run: composer install --no-interaction --no-progress
       - name: php -l
-        run: find src scripts tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
-      - run: vendor/bin/phpunit --testsuite=unit
+        run: |
+          find src scripts tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          php -l bin/snippet-app > /dev/null
+      # The CLI as a process runs on each PHP too (ADR-0005, R-7.6).
+      - run: vendor/bin/phpunit --testsuite=unit,cli
 
   golden:
     name: golden PHP ${{ matrix.php }}

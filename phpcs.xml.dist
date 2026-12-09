@@ -2,6 +2,7 @@
 <ruleset name="wp-snippet-app-kit">
 	<description>WordPress Coding Standards 3 for the kit (R-2.6.1).</description>
 
+	<file>bin/snippet-app</file>
 	<file>src</file>
 	<file>scripts</file>
 	<file>tests</file>

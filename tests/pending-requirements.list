@@ -3,20 +3,9 @@
 # tests que aún no existen (R-16.4). Al cumplirse, sale de la lista en el
 # mismo PR.
 
-R-2.5.1   hito 7
-R-2.5.2   hito 7
-R-2.5.4   hito 7
-R-3.2     hito 7  # el validador ya existe; falta la CLI que lo llama
-R-3.7     hito 7  # WpEnvCoherence ya existe; falta el subcomando check que lo llama
-R-4.5.1   hito 7  # php -l lo pasa la CLI
-R-4.5.2   hito 7  # bundle --check es de la CLI
-R-4.5.4   hito 7  # falta la salida 3 de la CLI
 R-4.7.3   hito 7  # falta el job consumers que compara el aplicativo privado
 R-7.2     hito 11  # skills:* llega en el hito 10 e init en el 11
-R-7.3     hito 7
-R-7.4     hito 7
 R-7.5     hito 11  # necesita las plantillas de templates/consumer/
-R-7.6     hito 7
 R-8.1     hito 8
 R-8.2     hito 8
 R-8.3     hito 8

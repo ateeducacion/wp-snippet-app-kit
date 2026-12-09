@@ -122,6 +122,8 @@ final class WorkflowPolicyTest extends TestCase {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
+		$this->assertStringContainsString( 'php -l bin/snippet-app', $jobs['matrix'] );
+		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=unit,cli', $jobs['matrix'] );
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['golden'] );
 		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=golden', $jobs['golden'] );
 		foreach ( array( "code-snippets: ['3.9.6', '4.2.0']", '--xdebug=coverage', 'wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"', 'wp core version)" = "$(jq -r \'.core', '-c phpunit.wordpress.xml.dist --coverage-php', '-c phpunit.wordpress.xml.dist --path-coverage', 'scripts/mutation.php --wordpress', 'actions/upload-artifact' ) as $step ) {

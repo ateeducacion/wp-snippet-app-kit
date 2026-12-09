@@ -19,9 +19,12 @@
             <directory>tests/WordPress</directory>
         </testsuite>
     </testsuites>
+    <!-- Only src/Dev: the unit suite alone covers the rest (ADR-0009), and a
+         file compiled here may number its branches otherwise, because PHP
+         puts in the value of a class constant only if that class is loaded. -->
     <source>
         <include>
-            <directory suffix=".php">src</directory>
+            <directory suffix=".php">src/Dev</directory>
         </include>
     </source>
 </phpunit>
