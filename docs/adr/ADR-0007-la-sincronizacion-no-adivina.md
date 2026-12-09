@@ -93,16 +93,20 @@ siguen (R-6.8).
 
 Se elige la **opción 3**.
 
-- R-6.4 gana dos filas, que se comprueban antes que las demás: «El fichero no es
-  UTF-8» y «Su nombre lo llevan otro fichero, o más de un snippet de la tabla,
-  de cualquier etiqueta», las dos sin llamadas y con resultado `error`.
-- El índice sigue siendo el de hoy: todos los snippets de la tabla.
+- R-6.4 gana dos filas, que se comprueban antes que las demás y en este orden:
+  «El fichero no es UTF-8» y «Su nombre lo llevan otro fichero, o más de un
+  snippet de la tabla, de cualquier etiqueta», las dos sin llamadas y con
+  resultado `error`. En la segunda cuenta todo fichero que se pudo leer, aunque
+  no sea UTF-8: su nombre también reclama un snippet.
+- El índice sigue siendo el de hoy: todos los snippets de la tabla. Un único
+  snippet con ese nombre se adopta aunque no lleve la etiqueta, que es como un
+  aplicativo toma hoy un snippet creado a mano.
 - La huella de un estado UTF-8 es exactamente la de hoy, y los vectores de R-6.3
   lo comprueban. Un fichero ya no puede dar un estado que no sea UTF-8, así que
-  eso solo puede venir de una fila de la tabla. Para ese caso, la huella tiene
-  que ser igual para dos estados iguales y distinta para dos distintos, y nada
-  más, porque nadie la guarda: se calcula a la vez para el fichero y para el
-  snippet y se comparan.
+  eso solo puede venir de una fila que no escribió `wpdb`. Para ese caso, que es
+  defensivo, la huella se calcula sobre los bytes, sin convertirlos: nadie la
+  guarda, se calcula a la vez para el fichero y para el snippet y se comparan,
+  así que basta con que distinga dos estados.
 
 ## Consecuencias
 
@@ -110,16 +114,20 @@ Se elige la **opción 3**.
 
 - Un nombre repetido y un fichero en otra codificación se ven en la salida, con
   el fichero y el motivo.
-- Ningún aplicativo puede sobrescribir el snippet de otro por llamarse igual.
+- Cuando dos aplicativos del mismo sitio ya tienen cada uno su snippet con el
+  mismo nombre, ninguno toca el del otro.
 
 ### Negativas
 
 - Un aplicativo que hoy tenga dos snippets con el mismo nombre deja de
   sincronizar ese fichero hasta que borre uno. Es lo que se busca, pero el
   primer `sync-snippets` tras migrar puede fallar donde hoy no fallaba.
-- Dos aplicativos del mismo sitio no pueden tener un snippet con el mismo
-  nombre, aunque sus etiquetas sean distintas. Hoy tampoco funcionaría, pero en
-  silencio.
+- Mientras solo exista uno de los dos, el otro aplicativo lo adopta y lo
+  sobrescribe, como hoy, porque un único snippet con ese nombre se toma por el
+  suyo. Lo que lo evita es que cada aplicativo empiece sus nombres por su
+  prefijo, que es también lo que mira la comprobación de R-6.9.
+- Dos aplicativos del mismo sitio no pueden tener cada uno un snippet con el
+  mismo nombre, aunque sus etiquetas sean distintas.
 
 ### Neutras
 
