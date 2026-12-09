@@ -11,15 +11,10 @@
 Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
-> **Estado: en construcción.** Están el andamiaje, las puertas de calidad, el
-> esquema del manifiesto y el empaquetador como biblioteca, comparado byte a
-> byte con los bundles de los cuatro aplicativos públicos y con la reescritura
-> del namespace del kit, la sincronización con Code Snippets, probada contra
-> el plugin real en sus versiones 3.9.6 y 4.2.0, la CLI, `vendor/bin/snippet-app`,
-> el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit, el workflow
-> reutilizable, las skills de agentes, las plantillas y `snippet-app init`
-> (hito 11 de 11, en curso). La publicación y la guía de migración llegan en
-> el mismo hito de [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
+> **Estado: 1.0.0 preparada, sin publicar.** Están los once hitos de
+> [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos), y la entrada `1.0.0` del
+> [CHANGELOG](CHANGELOG.md) dice qué trae. Falta que quien mantiene el kit
+> cree la etiqueta `v1.0.0`; hasta entonces, `^1.0` no se puede instalar.
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -59,6 +54,9 @@ copiar las skills con `vendor/bin/snippet-app skills:sync`.
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
+
+Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
+`init`: [`docs/MIGRATION.md`](docs/MIGRATION.md) lo lleva al kit paso a paso.
 
 ## CI de un aplicativo
 
@@ -108,6 +106,8 @@ una skill del aplicativo.
 
 ## Documentación
 
+- [`docs/MIGRATION.md`](docs/MIGRATION.md): cómo se lleva al kit un aplicativo
+  que ya existe, paso a paso.
 - [`REQUIREMENTS.md`](REQUIREMENTS.md): qué tiene que cumplir el kit y qué test
   lo comprueba.
 - [`docs/inventario-empaquetadores.md`](docs/inventario-empaquetadores.md): qué

@@ -33,6 +33,7 @@ Lo que lleva un hito entre paréntesis llega en ese hito de la §17 de
 ```
 REQUIREMENTS.md       El contrato: requisitos R-x.y.z y el test de cada uno.
 docs/adr/             Decisiones de arquitectura.
+docs/MIGRATION.md     Cómo se lleva al kit un aplicativo que ya existe, probada en el piloto (R-12.3).
 docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los aplicativos.
 docs/dependencias.md  Por qué está cada dependencia de desarrollo (R-2.2.2).
 src/Build/            Empaquetador: Packer lo orquesta y NamespaceRewriter lleva el

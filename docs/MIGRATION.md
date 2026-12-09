@@ -1,0 +1,289 @@
+# Migrar un aplicativo al kit
+
+Esta guía lleva al kit un aplicativo que ya existe, con su propio
+empaquetador, su `Makefile` y su CI. Un aplicativo nuevo no la necesita:
+empieza con `snippet-app init`, como cuenta el README. El piloto fue
+`wp-psicologia-educativa`, y cada paso dice qué pasó en él. Se probó en seco
+en una rama local del piloto, sin empujarla, con `make check` y `make up` en
+verde al final.
+
+La migración es un solo PR en el aplicativo. Lo único que llega a producción
+es el bundle, y el paso 4 enseña a revisar sus diferencias.
+
+## 0. Antes de empezar
+
+- Parta de `main` con `make check` en verde, para poder comparar después.
+- Guarde los bundles versionados de hoy, por ejemplo con
+  `cp -r snippets /tmp/snippets-antes`.
+- Necesita Composer 2 y PHP 8.3, 8.4 u 8.5. Con PHP 8.6, PHPMD 3.0.0 falla
+  por un aviso de pdepend («Corrupt worker stream»). En ese caso, corra
+  `make phpmd` en un contenedor con PHP 8.3; el CI ya usa 8.3.
+
+## 1. PHP 8.3 en cinco sitios
+
+El kit exige PHP 8.3, y en los runners de GitHub `app-ci.yml` pasa `php -l`
+a cada bundle con el `php` del manifiesto (ADR-0006). Hay que alinear cinco valores, para que todos digan lo
+mismo que producción. Con `config.platform.php` en 8.1, Composer no instala el
+kit; el esquema del manifiesto no admite un `php` anterior a 8.3; y un
+blueprint en 8.1 no podría ejecutar un bundle que use sintaxis de 8.2 u 8.3.
+
+| Dónde | Clave | Valor |
+|---|---|---|
+| `composer.json` | `require.php` | `>=8.3` |
+| `composer.json` | `config.platform.php` | `8.3.0` |
+| `.phpcs.xml.dist` | `testVersion` | `8.3-` |
+| `snippet-app.json` (paso 3) | `php` | `8.3` |
+| `blueprint*.json` | `preferredVersions.php` | `8.3` |
+
+Tras el paso 6 manda el `testVersion` del preset del kit, que es `8.3-`, pero
+conviene que el del aplicativo no diga otra cosa. Busque también otros
+`8.1` que queden en el repositorio (`git grep -n '8\.1'`). En el piloto, los
+dos de `composer.json` estaban en 8.1 y `testVersion` en `8.1-`, y los
+blueprints ya iban en 8.3. Además quedaban la cabecera `Requires PHP` del
+envoltorio de Plugin Check y la documentación para quien empieza.
+
+## 2. Instalar el kit
+
+Copie en el `composer.json` del aplicativo lo que trae
+`templates/consumer/composer.json` del kit: el repositorio `vcs`, el kit en
+`require-dev` con `^1.0` y las versiones de las herramientas que corre el CI.
+No hace falta Packagist (ADR-0002).
+
+```sh
+composer config repositories.kit vcs https://github.com/ateeducacion/wp-snippet-app-kit
+composer require --dev 'ateeducacion/wp-snippet-app-kit:^1.0'
+```
+
+Composer pregunta a la API de GitHub por las etiquetas, y sin token puede
+llegar al límite de peticiones. `composer config --global github-oauth.github.com <token>`
+lo evita en local; en CI ya va el del job.
+
+Ponga las herramientas en las versiones del fragmento: el piloto las tenía en
+`*`, y `app-ci.yml` se prueba con las del fragmento. Las que el fragmento no
+trae y el aplicativo usa, como `wp-phpunit/wp-phpunit` en el piloto, pueden
+quedarse.
+
+## 3. El manifiesto, `snippet-app.json`
+
+Todo lo que el kit sabe del aplicativo sale de aquí (§3 de `REQUIREMENTS.md`).
+Hay dos formas de empezarlo:
+
+- Con `init` en un directorio vacío, que valida el resultado contra el
+  esquema, y copiando de ahí `snippet-app.json`:
+
+  ```sh
+  mkdir /tmp/plantilla && cd /tmp/plantilla
+  /ruta/al/aplicativo/vendor/bin/snippet-app init --name='Mi aplicativo' --slug=mi-aplicativo --prefix=mia --namespace=Mia
+  ```
+
+  En el propio aplicativo, `init` se niega si ya existe alguno de sus
+  ficheros, como `.github/dependabot.yml`, porque no sobrescribe nada. Lo que
+  escribe en el directorio vacío sirve también para los pasos 5 y 7.
+- A mano, con `"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json"`
+  para que el editor lo valide.
+
+Después, rellénelo con lo que hoy hace el empaquetador propio:
+
+- `source`, la carpeta de `src/` con el código, y `bundles`, uno por cada
+  fichero que genera. Cada bundle lleva la cabecera de Code Snippets
+  (`header`), el arranque (`boot`), lo que no entra (`ignore`) y los assets.
+- `snippets`, la carpeta de los snippets sueltos y su etiqueta en Code
+  Snippets.
+- `wp_env`, el montaje del repositorio en wp-env y sus dos puertos. Tienen que
+  ser los de `.wp-env.json`, y `snippet-app check` lo comprueba.
+- `provision`, los scripts que `make provision` ejecuta en orden con
+  `wp eval-file`, después de sincronizar los snippets.
+- `check`, lo que tiene que existir tras cargar los snippets: clases,
+  funciones, constantes, tipos de contenido o taxonomías.
+
+El repositorio del kit guarda un manifiesto de cada aplicativo público en
+`tests/fixtures/consumers/<aplicativo>/snippet-app.json` (el del piloto, en
+`psicologia-educativa/`). No están en `vendor/`, porque el zip de una versión
+no lleva `tests/`. Sirven de punto de partida, pero se hicieron solo para
+generar el bundle: llevan `provision`
+vacío y la descripción antigua del bundle. En el piloto, `provision` quedó con
+`scripts/provision-roles.php` y `scripts/seed-demo.php`, los dos pasos que su
+`make provision` hacía después de los snippets. La descripción dejó de pedir
+`php build/pack-snippet.php` y pasó a decir `make bundle`.
+
+## 4. Generar los bundles con el kit
+
+```sh
+vendor/bin/snippet-app bundle
+git diff --stat snippets/
+```
+
+El bundle del kit no es byte a byte el de un empaquetador propio. Revise el
+`git diff` de `snippets/`. Las diferencias que el kit espera en cada
+aplicativo público están en `tests/fixtures/consumers/<aplicativo>/expected.diff`,
+en el repositorio del kit, y cualquier otra hay
+que entenderla antes de seguir. En el piloto, con la misma cabecera,
+cambiaron tres líneas, las dos diferencias de su `expected.diff`: sobra una
+línea en blanco antes de la guarda de doble carga, y un espacio al final de
+una línea. Al actualizar la descripción cambió una línea más. En Code
+Snippets solo cambió el código del bundle; el nombre, el ámbito, la
+prioridad, las etiquetas y el estado quedaron igual.
+
+Si `bundle` falla, cada diagnóstico dice fichero, línea y qué hacer. Lo más
+habitual es algo que el empaquetador propio dejaba pasar sin avisar (R-4.1.3).
+
+Cuando los bundles cuadren, borre el empaquetador propio (en el piloto,
+`build/pack-snippet.php`) y busque quién lo nombra (`git grep -n pack-snippet`):
+en el piloto quedaban comentarios en `src/`, una ADR y `AGENTS.md`.
+
+## 5. El `Makefile`
+
+Los objetivos comunes vienen del kit. El `Makefile` del aplicativo empieza
+como `templates/consumer/Makefile` y conserva después del `include` solo lo
+que es suyo:
+
+```make
+SNIPPET_APP_OVERRIDES =
+SNIPPET_APP_CHECK = check-public check-provision test-js
+
+include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
+```
+
+- Un objetivo que el kit ya tiene y el aplicativo hace igual se borra:
+  `help`, `install`, `bundle`, `up`, `down`, `provision`, `sync-snippets`,
+  `check-snippets`, `test`, `coverage`, `lint`, `fix`, `phpmd`,
+  `check-bundles`, `check`, `playground`, `skills-sync` y `check-skills`.
+- Uno que el aplicativo hace distinto se nombra en `SNIPPET_APP_OVERRIDES` y
+  se escribe después del `include`.
+- Las comprobaciones propias que `make check` debe correr antes de los tests
+  van en `SNIPPET_APP_CHECK`.
+- Lo que `make up` imprimía de más va en un objetivo `up-info::`, con dos
+  puntos dobles, que el `up` del kit llama al final.
+- `APP_URL` sustituye a la variable propia de la dirección de un subsitio, que
+  en el piloto era `PSE_URL`.
+
+En el piloto quedaron como propios `clean`, `destroy`, `logs`, `shell`,
+`seed-demo`, `release`, `test-js`, `check-public`, `check-provision` y
+`check-plugin`. Su `snippet-check` es ahora el `check-snippets` del kit, y
+hubo que cambiar ese nombre en la documentación.
+
+Los scripts que ahora hace la CLI del kit se borran, después de buscar quién
+más los usa. En el piloto, `scripts/snippet-check.php` solo lo usaba el
+`Makefile`. `scripts/sync-snippets.php` lo usaban también los dos blueprints
+de Playground, que cambian como dice el paso 7. Con él se fueron
+`scripts/lib/snippet-sync.php`, su test y sus dos entradas en
+`phpmd.baseline.xml`.
+
+Las comprobaciones propias que leen lo que esta migración cambia también hay
+que repasarlas. En el piloto, `check-provision.mjs` seguía pasando con el
+`provision` del kit, que respeta el orden y se para en el primer fallo. Pero
+leía `.github/workflows/phpmd.yml` y exigía un bloque `script: |` en los
+workflows, y los dos desaparecen en el paso 7: hubo que quitar esas dos
+comprobaciones.
+
+## 6. PHPCS, PHPMD y PHPUnit
+
+- **`.phpcs.xml.dist`** conserva sus `<file>` y sus capacidades, y en lugar
+  de las reglas de WordPress y de PHPCompatibility referencia
+  `vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml`. Las capacidades
+  propias van con `extend="true"`, como muestra el comentario de ese fichero.
+- **`phpmd.xml`** conserva sus `exclude-pattern` y referencia
+  `vendor/ateeducacion/wp-snippet-app-kit/config/phpmd.xml`. Una
+  `phpmd.baseline.xml` sigue valiendo: en el piloto, sin ella salían sus tres
+  avisos de siempre.
+- **`phpunit.xml.dist`** es una copia de `config/phpunit.xml.dist` del kit,
+  porque PHPUnit no hereda configuraciones. Su `bootstrap` es el del kit, que
+  carga el código y los snippets sueltos que dice el manifiesto. Si el
+  bootstrap del aplicativo no hacía más que eso, como en el piloto, se borra;
+  si hacía algo más, requiere primero el del kit. En el piloto, los tests
+  dieron lo mismo antes y después: 113, con uno omitido.
+
+## 7. CI, Dependabot, zizmor y Playground
+
+**CI.** El `ci.yml` de la plantilla llama a `app-ci.yml` del kit por la
+etiqueta de su versión, `@vX.Y.Z` (R-10.4, ADR-0014), que no puede ser
+posterior a la que instala Composer (R-10.5). Cópielo del directorio del
+paso 3 o cambie `{{kit_version}}` por esa etiqueta.
+
+`app-ci.yml` corre `composer validate`, PHPCS, PHPMD, `php -l`,
+`snippet-app bundle --check` y los tests con cobertura en wp-env (R-10.2).
+No corre `make check` ni nada de `SNIPPET_APP_CHECK`. Lo que el CI antiguo
+hacía de más va en un job propio del mismo `ci.yml`, junto al job `ci`. En el
+piloto eran los tests de JavaScript, `check-provision`, Plugin Check y los dos
+informes a Codecov. Si el aplicativo elige runner con una variable, pásela:
+`with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`.
+
+Un workflow aparte para PHPMD sobra, porque `app-ci.yml` corre `make phpmd`.
+Se pierde su informe SARIF para code scanning, si lo subía.
+
+**Dependabot.** `dependabot.yml` se fusiona con el del aplicativo, no lo
+sustituye. De la plantilla salen las entradas de Composer y de las acciones,
+con la espera de siete días que no se aplica al kit. Del aplicativo se quedan
+las suyas, como npm con sus grupos y sus `ignore` en el piloto.
+`dependabot-auto-merge.yml` se copia tal cual: mezcla sola una versión de
+parche del kit cuando su CI pasa.
+
+**zizmor.** `.github/zizmor.yml` admite la etiqueta solo para `app-ci.yml`
+del kit.
+
+**Playground.** Un blueprint que sincronizaba los snippets con el script
+propio pasa a usar el del kit, `src/Dev/load.php`, que se carga con un solo
+`require` y sin Composer (R-6.1). Lo que cambia es de dónde sale el kit:
+
+- En `blueprint-local.json`, el de `make playground`, el repositorio está
+  montado, y el kit es el de `vendor/`, en la versión que fija `composer.lock`:
+
+  ```php
+  <?php require_once '/wordpress/wp-load.php';
+  $plugin = require '/wordpress/wp-content/pse-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';
+  [ $lines, $failed ] = \SnippetAppKit\Dev\Report::of( \SnippetAppKit\Dev\Sync::run( $plugin, '/wordpress/wp-content/pse-dev/snippets', 'pse' ) );
+  if ( $failed ) { throw new Exception( implode( "\n", $lines ) ); }
+  ```
+
+- En `blueprint.json`, el de la vista previa, el aplicativo llega desde git,
+  sin `vendor/`. El kit hay que traerlo con un paso `unzip` del zip de su
+  etiqueta, y el `require` de arriba pasa a ser
+  `require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];`:
+
+  ```json
+  {
+    "step": "unzip",
+    "zipFile": { "resource": "url", "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip" },
+    "extractToPath": "/wordpress/wp-content/snippet-app-kit"
+  }
+  ```
+
+  `git:directory` no sirve aquí, porque Playground no lee un repositorio con
+  SHA-256 como el del kit («Git ref not found»). Dependabot no sube esta
+  etiqueta: hay que subirla a mano con la de `ci.yml`.
+
+Los dos se probaron en el piloto con `npx @wp-playground/cli run-blueprint`,
+con un paso final que comprueba que los snippets del aplicativo quedan
+activos. Los workflows que no tienen que ver con el kit, como
+`cancelar-al-cerrar.yml` y `playground-preview.yml` en el piloto, se quedan.
+
+## 8. Skills
+
+```sh
+vendor/bin/snippet-app skills:sync
+```
+
+Copia las skills de terceros que trae el kit en `.agents/skills/` y
+`.claude/skills/` (R-11). Cada `SKILL.md` dice de dónde viene, y las licencias
+están en `skills/README.md` del kit. Necesita el manifiesto, como los demás
+subcomandos salvo `init` y `help`. Si el aplicativo tenía
+su propio workflow para actualizar skills, como `update-agent-skills.yml` en
+el piloto, sobra para las que trae el kit. Una de terceros que el kit no trae
+deja de actualizarse sola: en el piloto, `wp-plugin-security`. Las skills
+propias, como `changelog` en el piloto, se quedan como estaban. Revise
+también el `README.md` de las skills, si nombra el workflow que se borra.
+
+## 9. Comprobar
+
+```sh
+vendor/bin/snippet-app check   # manifiesto, bundles al día, .wp-env.json y skills
+make check                     # lint, phpmd, check-bundles, check-skills, lo propio y los tests
+make up                        # el sitio local, con los snippets sincronizados
+```
+
+En el piloto, `snippet-app check` dijo «Todo en orden: el manifiesto, los
+bundles, .wp-env.json y las skills», `make check` pasó entero, y `make up`
+actualizó el bundle, dejó igual el otro snippet y ejecutó los dos scripts de
+`provision`. Para cerrar, añada la entrada al `CHANGELOG.md` del aplicativo:
+cambia cómo se desarrolla, no lo que llega a producción, salvo las
+diferencias del bundle del paso 4.
