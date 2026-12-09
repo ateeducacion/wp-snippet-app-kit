@@ -31,7 +31,9 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   enums, `use function` (también dentro de un `use` agrupado),
   `class_exists()` o `function_exists()` sin un nombre entre comillas, que
   hace que Code Snippets tome la guarda siguiente por ese nombre (se arregla
-  escribiendo `\class_exists()`), clases
+  escribiendo `\class_exists()`), un `return` fuera de una función, que en
+  el bundle acabaría el snippet entero y no solo su unidad, HTML entre `?>` y
+  `<?php` fuera de una función, clases
   anónimas con un nombre sin cualificar entre `class` y `{`, código antes del
   `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR
   (también en la página `html` y en los assets) y el namespace `<Ns>\Kit`.

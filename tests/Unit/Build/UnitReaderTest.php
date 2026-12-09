@@ -54,6 +54,8 @@ final class UnitReaderTest extends TestCase {
 			'exists() at the end'            => array( "<?php\nnamespace Evt;\nfunction_exists;\n", $p . '3: llama a `function_exists` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\function_exists`, que no interpreta' ),
 			'the kit, twice on one line'     => array( "<?php\nnamespace Evt;\nuse SnippetAppKit\\Build\\Packer;\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
 			'the kit through another alias'  => array( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n", $p . '4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			'a return outside a function'    => array( "<?php\nnamespace Evt;\nif ( ! class_exists( 'W' ) ) {\n\treturn;\n}\n", $p . '4: tiene un `return` fuera de una función: sola, la unidad acaba ahí, pero en el bundle acabaría el snippet entero y lo que va detrás no cargaría; meta lo que sigue en un `if`' ),
+			'HTML between ?> and <?php'      => array( "<?php\nnamespace Evt;\n?>\nHELLO\n<?php\n\$a = 1;\n", $p . '4: tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet' ),
 			'use function (G-09)'            => array( "<?php\nnamespace Evt;\nuse function strlen;\n", $p . '3: usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			'anonymous class arguments'      => array( "<?php\nnamespace Evt;\n\$a = new class( LIMIT ) {};\n", $p . '3: la clase anónima lleva `LIMIT` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			'anonymous class extends (G-09)' => array( "<?php\nnamespace Evt;\n\$a = new class( \\foo() ) extends Base {};\n", $p . '3: la clase anónima lleva `Base` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
@@ -90,10 +92,10 @@ final class UnitReaderTest extends TestCase {
 		return array(
 			'exists() with a quoted name, or qualified' => array( "<?php\nnamespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );\n", "namespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );" ),
 			'a name that ends in SnippetAppKit'         => array( "<?php\nnamespace Evt;\n\\MySnippetAppKit\\Dev\\x();\n", "namespace Evt;\n\\MySnippetAppKit\\Dev\\x();" ),
+			'return and HTML inside a function'         => array( "<?php\nnamespace Evt;\nfunction f() { return 1; }\nfunction g() { ?>\n<p>x</p>\n<?php }\n\$c = function () { return 2; };\n", "namespace Evt;\nfunction f() { return 1; }\nfunction g() { ?>\n<p>x</p>\n<?php }\n\$c = function () { return 2; };" ),
 			'plain unit'                                => array( "<?php\n\nnamespace Evt;\n\nfinal class A {}\n\n", "namespace Evt;\n\nfinal class A {}" ),
 			'R-4.1.4 final ?> and whitespace'           => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n\n", "namespace Evt;\n\$a = 1;" ),
 			'R-4.1.4 final ?> alone'                    => array( "<?php\nnamespace Evt;\n\$a = 1; ?>", "namespace Evt;\n\$a = 1;" ),
-			'HTML in the middle'                        => array( "<?php\nnamespace Evt;\n?>\n<p>x</p>\n<?php\n\$a = 1;\n", "namespace Evt;\n?>\n<p>x</p>\n<?php\n\$a = 1;" ),
 			'empty unit'                                => array( "<?php\n// Nothing yet.\n", '// Nothing yet.' ),
 			'empty file'                                => array( '', '' ),
 			'interpolation without braces'              => array( "<?php\nnamespace Evt;\n\$a = \"x \$b \$c->d\";\n", "namespace Evt;\n\$a = \"x \$b \$c->d\";" ),
@@ -184,6 +186,7 @@ final class UnitReaderTest extends TestCase {
 			array(
 				array(
 					'src/Evt/Unit.php:1: no empieza por `<?php`: lo que vaya delante, también `<?=`, saldría como HTML al cargar el snippet',
+					'src/Evt/Unit.php:1: tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet',
 					'src/Evt/Unit.php:1: no declara `namespace` y heredaría el de la unidad anterior',
 				),
 				'',

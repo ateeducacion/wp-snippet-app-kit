@@ -147,4 +147,32 @@ final class Scopes {
 			array_filter( explode( ' , ', array_reverse( $halves )[0] ), static fn ( string $item ): bool => 1 !== preg_match( '/^(?:function|const) /', $item ) )
 		);
 	}
+
+	/**
+	 * The tokens inside the body of a function, a method or a closure, which
+	 * run only when it is called.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return list<int> Their indices.
+	 */
+	public static function functions( array $tokens ): array {
+		return array_merge(
+			array(),
+			...array_map(
+				static fn ( int $i ): array => self::inside( $tokens, Tokens::find( $tokens, Tokens::close( $tokens, Tokens::find( $tokens, $i, '(' ) ), array( '{', ';' ) ) ),
+				array_diff( Tokens::indices( $tokens, T_FUNCTION ), self::imports( $tokens ) )
+			)
+		);
+	}
+
+	/**
+	 * The tokens of a body, or none for an abstract or interface method.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $brace  Index of its `{`, or of the `;` of a method without one.
+	 * @return list<int> Their indices.
+	 */
+	private static function inside( array $tokens, int $brace ): array {
+		return $tokens[ $brace ]->is( '{' ) ? range( $brace, Tokens::close( $tokens, $brace ) ) : array();
+	}
 }

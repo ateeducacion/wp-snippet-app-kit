@@ -55,6 +55,7 @@ final class UnitReader {
 			self::broken( $parses, $start, $tokens ),
 			self::kit( $tokens ),
 			self::forbidden( $tokens ),
+			self::top_level( $tokens ),
 			self::namespaces( $tokens, $start, $app_namespace ),
 			self::class_likes( $tokens )
 		);
@@ -114,6 +115,22 @@ final class UnitReader {
 			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token ): bool => self::names_kit( $token, $aliases ) ) )
 		);
 		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
+	}
+
+	/**
+	 * What runs as the unit loads and would do more in the bundle: a
+	 * `return`, which would end every unit after it too, and HTML between
+	 * `?>` and `<?php`, which would be printed on every request.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return array<int, array{int, string}> Line and message of each.
+	 */
+	private static function top_level( array $tokens ): array {
+		$html = array_filter( Tokens::indices( $tokens, T_INLINE_HTML ), static fn ( int $i ): bool => 0 < $i && true === ( $tokens[ $i + 1 ] ?? null )?->is( array( T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO ) ) );
+		return array_map(
+			static fn ( int $i ): array => array( $tokens[ $i ]->line, $tokens[ $i ]->is( T_RETURN ) ? 'tiene un `return` fuera de una función: sola, la unidad acaba ahí, pero en el bundle acabaría el snippet entero y lo que va detrás no cargaría; meta lo que sigue en un `if`' : 'tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet' ),
+			array_diff( array_merge( Tokens::indices( $tokens, T_RETURN ), $html ), Scopes::functions( $tokens ) )
+		);
 	}
 
 	/**
