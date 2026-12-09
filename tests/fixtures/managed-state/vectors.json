@@ -1,0 +1,305 @@
+{
+	"source": "Calculados con evt_parse_snippet_header(), evt_snippet_managed_state() y evt_snippet_fingerprint() de scripts/lib/snippet-sync.php de wp-eventos en el commit 8912227992b9505338613d98f87c8e083b237a6f, el de tests/fixtures/consumers/eventos, con wp_json_encode() de WordPress 7.1.5 (R-6.3).",
+	"vectors": {
+		"with header": {
+			"input": {
+				"code": "<?php\n/**\n * Snippet Name: EVT — Roles\n * Description: Roles y perfiles.\n * Scope: global\n * Priority: 5\n */\n\nadd_action( 'init', 'evt_roles' );\n",
+				"desc": "Roles y perfiles.",
+				"scope": "global",
+				"priority": 5,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "/**\n * Snippet Name: EVT — Roles\n * Description: Roles y perfiles.\n * Scope: global\n * Priority: 5\n */\n\nadd_action( 'init', 'evt_roles' );\n",
+				"desc": "Roles y perfiles.",
+				"scope": "global",
+				"priority": 5,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "610955d9c01444f9beaec032d6bbf129b3f6ebcb2d440b138db63f5975f03236",
+			"header": {
+				"name": "EVT — Roles",
+				"desc": "Roles y perfiles.",
+				"scope": "global",
+				"priority": 5
+			}
+		},
+		"close tag and blanks": {
+			"input": {
+				"code": "  \n<?php echo 1;\n\n?>\n\n",
+				"desc": "",
+				"scope": "admin",
+				"priority": 10,
+				"tags": []
+			},
+			"state": {
+				"code": "echo 1;\n",
+				"desc": "",
+				"scope": "admin",
+				"priority": 10,
+				"tags": []
+			},
+			"fingerprint": "1937e2b17f27de3554425e1342631a511e328017edf7e81f7c71699261b9d20a",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"tags out of order and repeated": {
+			"input": {
+				"code": "echo 2;",
+				"desc": "x",
+				"scope": "front-end",
+				"priority": 1,
+				"tags": [
+					"evt",
+					"b",
+					"evt",
+					"a",
+					"10"
+				]
+			},
+			"state": {
+				"code": "echo 2;\n",
+				"desc": "x",
+				"scope": "front-end",
+				"priority": 1,
+				"tags": [
+					"10",
+					"a",
+					"b",
+					"evt"
+				]
+			},
+			"fingerprint": "a96c56fa4ad41980e8d42485edb5c54265a20316630e0477252dedef19dd1831",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"slashes and unicode": {
+			"input": {
+				"code": "<?php\n$u = 'https://ejemplo.org/a/b'; // «señal» café ñ — €\n",
+				"desc": "Café — «x» / y",
+				"scope": "global",
+				"priority": 15,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "$u = 'https://ejemplo.org/a/b'; // «señal» café ñ — €\n",
+				"desc": "Café — «x» / y",
+				"scope": "global",
+				"priority": 15,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "bc232b923d11172e70ebb389cbd9880b3ebffa906ddf2d6369ee48d746c144e9",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"empty code": {
+			"input": {
+				"code": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 0,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 0,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "f4bbdfbf034a0fd39bd8f0ee319f93672813aa37e65a7fe5f1a5621564bac8bb",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"no header": {
+			"input": {
+				"code": "<?php\nfunction f() {}\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "function f() {}\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "cdc2b4a13006b08ad11329b84109fb1bc6fb2c491a1e57ae75cd0a01ea02980a",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"header variants": {
+			"input": {
+				"code": "<?php\n# snippet name:   Lower case name  \n// Scope:\n@Priority: 7abc\n * Description: First\n * Description: Second\n",
+				"desc": "First",
+				"scope": "",
+				"priority": 7,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "# snippet name:   Lower case name  \n// Scope:\n@Priority: 7abc\n * Description: First\n * Description: Second\n",
+				"desc": "First",
+				"scope": "",
+				"priority": 7,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "5545f542df506e5f114cd0158de3a0f3af0766fd3f5acc674f86902d7e0cca5d",
+			"header": {
+				"name": "Lower case name",
+				"desc": "First",
+				"scope": "@Priority: 7abc",
+				"priority": 7
+			}
+		},
+		"escapes and quotes": {
+			"input": {
+				"code": "<?php\n$a = \"tab\\t\\\"q\\\" \\\\ back\";\n$b = '</script>';\n",
+				"desc": "Comillas \"dobles\" y \\ barra",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "$a = \"tab\\t\\\"q\\\" \\\\ back\";\n$b = '</script>';\n",
+				"desc": "Comillas \"dobles\" y \\ barra",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "57de3395c11b5aa3a26d3b9f5e35860976cbe7110e2f59e29434947ddd50da5f",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"crlf and tabs": {
+			"input": {
+				"code": "<?php\r\n\tif ( true ) {\r\n\t\techo 3;\r\n\t}\r\n",
+				"desc": "\t",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "if ( true ) {\r\n\t\techo 3;\r\n\t}\n",
+				"desc": "\t",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "1429857b6cccee99158918626f26dd5705001a3e2284753acfb6205296d70676",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		},
+		"crlf header": {
+			"input": {
+				"code": "<?php\r\n/**\r\n * Snippet Name: EVT — Con CRLF\r\n * Priority: 20\r\n */\r\necho 4;\r\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 20,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "/**\r\n * Snippet Name: EVT — Con CRLF\r\n * Priority: 20\r\n */\r\necho 4;\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 20,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "49c157a6aff5e7b04da3555f22af8c7f99823ff1e1e443358ae91ae155ec2cff",
+			"header": {
+				"name": "EVT — Con CRLF",
+				"desc": "",
+				"scope": "global",
+				"priority": 20
+			}
+		},
+		"blank scope": {
+			"input": {
+				"code": "<?php\n// Scope: \t\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"state": {
+				"code": "// Scope:\n",
+				"desc": "",
+				"scope": "global",
+				"priority": 10,
+				"tags": [
+					"evt"
+				]
+			},
+			"fingerprint": "be3aa2e256457d3a729659ba101edd05e070a72af153bf032bc83eb92fedebea",
+			"header": {
+				"name": "",
+				"desc": "",
+				"scope": "global",
+				"priority": 10
+			}
+		}
+	}
+}

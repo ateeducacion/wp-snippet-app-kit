@@ -1,0 +1,50 @@
+<?php
+/**
+ * Tests for loading the sync without Composer (R-6.1).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Unit\Dev;
+
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Process;
+
+/**
+ * One `require` loads every class of src/Dev, without the autoload.
+ */
+final class LoadTest extends TestCase {
+
+	/**
+	 * Every class and interface of src/Dev, from its files.
+	 *
+	 * @return list<string> Their full names.
+	 */
+	private static function declared(): array {
+		$files = glob( __DIR__ . '/../../../src/Dev/*.php' );
+		$names = array_map( static fn ( string $file ): string => 'SnippetAppKit\\Dev\\' . basename( $file, '.php' ), false === $files ? array() : $files );
+		return array_values( array_diff( $names, array( 'SnippetAppKit\\Dev\\load' ) ) );
+	}
+
+	/**
+	 * R-6.1: in a PHP without the autoload, the one `require` declares them all.
+	 */
+	public function test_without_autoload(): void {
+		$names = self::declared();
+		$code  = 'require $argv[1]; foreach ( array_slice( $argv, 2 ) as $name ) { echo $name, " ", (int) ( class_exists( $name, false ) || interface_exists( $name, false ) ), "\n"; }';
+		$run   = Process::run( array( PHP_BINARY, '-n', '-r', $code, __DIR__ . '/../../../src/Dev/load.php', ...$names ) );
+		$this->assertSame( '', $run['stderr'] );
+		$this->assertSame( implode( '', array_map( static fn ( string $name ): string => "{$name} 1\n", $names ) ), $run['stdout'] );
+		$this->assertCount( 6, $names );
+	}
+
+	/**
+	 * Loading it again, where the autoload got there first, changes nothing.
+	 */
+	public function test_after_autoload(): void {
+		require __DIR__ . '/../../../src/Dev/load.php';
+		foreach ( self::declared() as $name ) {
+			$this->assertTrue( class_exists( $name ) || interface_exists( $name ), $name );
+		}
+	}
+}

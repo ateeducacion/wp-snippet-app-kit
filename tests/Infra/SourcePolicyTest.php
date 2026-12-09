@@ -9,6 +9,7 @@ namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\PhpOnly;
 use SnippetAppKit\Tests\Support\Tokens;
 
 /**
@@ -121,6 +122,24 @@ final class SourcePolicyTest extends TestCase {
 		$this->assertSame( array(), $problems );
 	}
 
+	/**
+	 * R-6.1, R-6.11: src/Dev does not use WP-CLI, and only the adapter calls
+	 * functions that PHP does not bring, which are those of WordPress and
+	 * Code Snippets.
+	 */
+	public function test_dev_calls_only_php(): void {
+		$this->assertSame(
+			array( '3: WP_Post', '5: WP_CLI', '5: \\WP_CLI', '6: WP_CLI', '7: WP_CLI', '8: \\WP_Query', '8: \\ABSPATH', '7: add_action()', '7: wp_cli_run()' ),
+			PhpOnly::uses( "<?php\nnamespace A;\nuse WP_Post;\nuse SnippetAppKit\\Dev\\Sync;\n\\WP_CLI::log( 'a' );\nif ( defined( 'WP_CLI' ) ) {}\nadd_action( strlen( 'a' ) ); wp_cli_run(); // WP_CLI\n\$q = new \\WP_Query( \\PHP_EOL, \\ArrayObject::class, \\ABSPATH, \\strlen( 'a' ), static fn () => 1 );\n", true )
+		);
+		$problems = array();
+		foreach ( self::files( 'src/Dev' ) as $path => $code ) {
+			foreach ( PhpOnly::uses( $code, 'src/Dev/CodeSnippets.php' !== $path ) as $use ) {
+				$problems[] = "{$path}:{$use}";
+			}
+		}
+		$this->assertSame( array(), $problems );
+	}
 
 	/**
 	 * R-4.1.2: every unit is tokenized with TOKEN_PARSE, by `token_get_all()`
