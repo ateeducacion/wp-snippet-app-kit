@@ -82,7 +82,11 @@ manifiesto propio el job solo dice «sin snippet-app.json».
 - **La comparación** es `cmp -s` de cada bundle contra una copia del
   versionado, y el resumen solo da cuántos son iguales.
 - **El aplicativo privado.** Su repositorio y su token vienen de dos secretos,
-  `CONSUMERS_PRIVATE_REPO` y `CONSUMERS_TOKEN`. Sin el token, el paso de clonar
+  `CONSUMERS_PRIVATE_REPO` y `CONSUMERS_TOKEN`. El token solo llega al paso que
+  clona. El entorno del job solo dice si existe, porque el paso siguiente
+  ejecuta código de cada aplicativo (los scripts de Composer y el autoload) y,
+  si el token estuviera en él, cualquiera que pudiera cambiar el `main` de un
+  aplicativo público podría leer el privado. Sin el token, el paso de clonar
   se salta: así pasa en los PR desde forks y en los de Dependabot, que no
   reciben secretos, y hasta que alguien los cree (pregunta abierta 9). Su
   salida va a `/dev/null` y sus diagnósticos no se imprimen. En el resumen

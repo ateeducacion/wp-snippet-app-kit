@@ -206,21 +206,24 @@ jobs:
         app: [eventos, formacion, procedimientos, psicologia-educativa, privado]
     env:
       APP: ${{ matrix.app }}
-      # `secrets` cannot be read in an `if`. Pull requests from forks and
-      # Dependabot get no secrets, so they skip the private app (R-14.3).
-      PRIVATE_TOKEN: ${{ secrets.CONSUMERS_TOKEN }}
+      # `secrets` cannot be read in an `if`, so only whether the token
+      # exists goes into the environment: the token itself reaches no step
+      # but the clone, not even the ones that run an app's own code. Pull
+      # requests from forks and Dependabot get no secrets, so they skip the
+      # private app (R-14.3).
+      HAS_PRIVATE_TOKEN: ${{ secrets.CONSUMERS_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: kit
           persist-credentials: false
       - id: clone
-        if: matrix.app != 'privado' || env.PRIVATE_TOKEN != ''
+        if: matrix.app != 'privado' || env.HAS_PRIVATE_TOKEN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The name of the private app is a secret too (R-4.7.3).
           repository: ${{ matrix.app == 'privado' && secrets.CONSUMERS_PRIVATE_REPO || format('ateeducacion/wp-{0}', matrix.app) }}
-          token: ${{ matrix.app == 'privado' && env.PRIVATE_TOKEN || github.token }}
+          token: ${{ matrix.app == 'privado' && secrets.CONSUMERS_TOKEN || github.token }}
           ref: main
           path: app
           persist-credentials: false

@@ -163,12 +163,14 @@ final class WorkflowPolicyTest extends TestCase {
 		foreach ( array( 'eventos', 'formacion', 'procedimientos', 'psicologia-educativa' ) as $app ) {
 			$this->assertFileExists( __DIR__ . "/../fixtures/consumers/{$app}/snippet-app.json", "consumers: {$app} sin manifiesto de reserva" );
 		}
-		foreach ( array( "format('ateeducacion/wp-{0}', matrix.app)", 'ref: main', 'composer config platform.php 8.3.0', '\'{"type": "path", "url": "../kit"', "composer require --dev --no-interaction --no-progress 'ateeducacion/wp-snippet-app-kit:*@dev'", 'vendor/bin/snippet-app bundle', 'cmp -s', '[ "$migrated" = no ] || [ "$code" = 0 ]', 'GITHUB_STEP_SUMMARY' ) as $step ) {
+		foreach ( array( "format('ateeducacion/wp-{0}', matrix.app)", 'ref: main', 'composer config platform.php 8.3.0', '\'{"type": "path", "url": "../kit"', 'cmp -s', '[ "$migrated" = no ] || [ "$code" = 0 ]', 'GITHUB_STEP_SUMMARY' ) as $step ) {
 			$this->assertStringContainsString( $step, $job, "consumers: {$step}" );
 		}
-		foreach ( array( 'PRIVATE_TOKEN: ${{ secrets.CONSUMERS_TOKEN }}', "if: matrix.app != 'privado' || env.PRIVATE_TOKEN != ''", "matrix.app == 'privado' && secrets.CONSUMERS_PRIVATE_REPO", "if [ \"\$APP\" = privado ]; then\n            log=/dev/null", "if [ \"\$APP\" != privado ]; then\n            cat \"\$RUNNER_TEMP/diagnostics\"" ) as $private ) {
+		foreach ( array( "HAS_PRIVATE_TOKEN: \${{ secrets.CONSUMERS_TOKEN != '' }}", "if: matrix.app != 'privado' || env.HAS_PRIVATE_TOKEN == 'true'", "token: \${{ matrix.app == 'privado' && secrets.CONSUMERS_TOKEN || github.token }}", "matrix.app == 'privado' && secrets.CONSUMERS_PRIVATE_REPO", "if [ \"\$APP\" = privado ]; then\n            log=/dev/null", "composer require --dev --no-interaction --no-progress 'ateeducacion/wp-snippet-app-kit:*@dev' > \"\$log\" 2>&1", 'vendor/bin/snippet-app bundle > "$log" 2> "$RUNNER_TEMP/diagnostics"', "if [ \"\$APP\" != privado ]; then\n            cat \"\$RUNNER_TEMP/diagnostics\"" ) as $private ) {
 			$this->assertStringContainsString( $private, $job, "consumers, aplicativo privado: {$private}" );
 		}
+		$this->assertSame( 2, substr_count( $job, 'secrets.CONSUMERS_TOKEN' ), 'el token solo llega al paso que clona' );
+		$this->assertDoesNotMatchRegularExpression( '/^ +[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$/m', $job, 'ningún secreto entra entero en el entorno' );
 		$this->assertDoesNotMatchRegularExpression( '/\bdiff\b/', $job, 'consumers no imprime diferencias (R-4.7.3)' );
 		$this->assertStringNotContainsString( 'pull_request_target', $ci, 'los PR desde forks no reciben secretos' );
 	}
