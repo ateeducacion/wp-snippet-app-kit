@@ -36,6 +36,30 @@ jobs:
         run: find src scripts tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
       - run: vendor/bin/phpunit --testsuite=unit
 
+  golden:
+    name: golden PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      # The same bytes as the versioned bundles on each PHP, and php -l with it
+      # (R-2.1.2, R-2.4.1, R-4.7.1).
+      - run: vendor/bin/phpunit --testsuite=golden
+
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -44,6 +68,9 @@ jobs:
     env:
       # `secrets` cannot be read in an `if`, so the token goes through `env`.
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # A new seed for each run of the property suite, printed so that a
+      # failure can be repeated (R-13.3.1).
+      SNIPPET_APP_FUZZ_SEED: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,7 +142,7 @@ jobs:
 
   summary:
     if: always()
-    needs: [matrix, verify, workflows]
+    needs: [matrix, golden, verify, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -123,6 +150,7 @@ jobs:
       - name: Resumen
         env:
           MATRIX: ${{ needs.matrix.result }}
+          GOLDEN: ${{ needs.golden.result }}
           VERIFY: ${{ needs.verify.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
         run: |
@@ -130,9 +158,10 @@ jobs:
             echo '| Job | Resultado |'
             echo '|---|---|'
             echo "| matrix | $MATRIX |"
+            echo "| golden | $GOLDEN |"
             echo "| verify | $VERIFY |"
             echo "| workflows | $WORKFLOWS |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$MATRIX" "$VERIFY" "$WORKFLOWS"; do
+          for result in "$MATRIX" "$GOLDEN" "$VERIFY" "$WORKFLOWS"; do
             [ "$result" = success ] || exit 1
           done

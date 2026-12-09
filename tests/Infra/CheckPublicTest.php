@@ -32,11 +32,11 @@ final class CheckPublicTest extends TestCase {
 	protected function setUp(): void {
 		$this->root = TempDir::create();
 		Process::run( array( 'git', 'init', '-q' ), $this->root );
-		TempDir::write( $this->root . '/README.md', "Nada que ver aquí.\nEscribe a x@example.org.\n" );
+		TempDir::write( $this->root . '/README.md', "Nada que ver aquí.\nEscribe a x@example.org o a ana.perez@ejemplo.org.\n" );
 		TempDir::write(
 			$this->root . '/docs/notas.md',
 			"Primera línea.\nEn /Us" . "ers/alguien/proyecto.\nCorreo: persona@" . "dominio.es\nEl cliente ACME.\n" .
-			'En /ho' . "me/Ana/x.\nEn C:\\Us" . "ers\\ana\\x.\nLA CONSEJERÍA.\n"
+			'En /ho' . "me/Ana/x.\nEn C:\\Us" . "ers\\ana\\x.\nLA CONSEJERÍA.\nY a xana.perez@" . "ejemplo.org.\n"
 		);
 		TempDir::write( $this->root . '/.gitignore', "ignorado.md\nvendor/\n" );
 		TempDir::write( $this->root . '/ignorado.md', '/ho' . "me/alguien\n" );
@@ -91,7 +91,8 @@ final class CheckPublicTest extends TestCase {
 		$path = 'ruta local de quien desarrolla — Una ruta absoluta de un portátil no le sirve a nadie y dice quién eres: usa una relativa a la raíz.';
 		$this->assertSame(
 			"docs/notas.md:2: {$path}\ndocs/notas.md:5: {$path}\ndocs/notas.md:6: {$path}\n" .
-			"docs/notas.md:3: dirección de correo — Un correo personal no se versiona. En ejemplos, usa example.org.\n",
+			"docs/notas.md:3: dirección de correo — Un correo personal no se versiona. En ejemplos, usa example.org.\n" .
+			"docs/notas.md:8: dirección de correo — Un correo personal no se versiona. En ejemplos, usa example.org.\n",
 			$result['stderr']
 		);
 		$this->assertStringNotContainsString( 'alguien', $result['stdout'] . $result['stderr'] );

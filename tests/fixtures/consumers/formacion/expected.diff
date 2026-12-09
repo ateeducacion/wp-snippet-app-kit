@@ -1,0 +1,79 @@
+--- snippets/fmc-formacion-app.bundle.php
++++ snippets/fmc-formacion-app.bundle.php
+@@ -32 +31,0 @@ D-04
+-
+@@ -1463 +1462 @@ D-03
+-		$query = (string) parse_url( $url, PHP_URL_QUERY ); 
++		$query = (string) parse_url( $url, PHP_URL_QUERY );
+@@ -2053 +2052 @@ D-03
+-				'meta_query' => array( 
++				'meta_query' => array(
+@@ -4438 +4437 @@ D-03
+-				file_put_contents( $root . '/' . $name, $contents ); 
++				file_put_contents( $root . '/' . $name, $contents );
+@@ -4552 +4551 @@ D-03
+-			$bytes = file_get_contents( $path ); 
++			$bytes = file_get_contents( $path );
+@@ -4557 +4556 @@ D-03
+-		$lock = fopen( self::root() . '/.lock', 'c' ); 
++		$lock = fopen( self::root() . '/.lock', 'c' );
+@@ -4564 +4563 @@ D-03
+-				fclose( $lock ); 
++				fclose( $lock );
+@@ -4575 +4574 @@ D-03
+-			$bytes = file_get_contents( $path ); 
++			$bytes = file_get_contents( $path );
+@@ -4582 +4581 @@ D-03
+-			fclose( $lock ); 
++			fclose( $lock );
+@@ -5217 +5216 @@ D-03
+-		echo $answer['body']; 
++		echo $answer['body'];
+@@ -5315 +5314 @@ D-03
+-			$join .= $wpdb->prepare( " LEFT JOIN $wpdb->postmeta AS m_$alias ON ( m_$alias.post_id = p.ID AND m_$alias.meta_key = %s )", $key ); 
++			$join .= $wpdb->prepare( " LEFT JOIN $wpdb->postmeta AS m_$alias ON ( m_$alias.post_id = p.ID AND m_$alias.meta_key = %s )", $key );
+@@ -5588 +5587 @@ D-03
+-					'meta_key'       => $key, 
++					'meta_key'       => $key,
+@@ -5969,2 +5968,2 @@ D-03
+-			'meta_query'     => array(), 
+-			'tax_query'      => array(), 
++			'meta_query'     => array(),
++			'tax_query'      => array(),
+@@ -6026,2 +6025,2 @@ D-03
+-							'meta_key'       => D::TYPE, 
+-							'meta_value'     => self::arg( 'fmc_type' ), 
++							'meta_key'       => D::TYPE,
++							'meta_value'     => self::arg( 'fmc_type' ),
+@@ -6442 +6441 @@ D-03
+-							'meta_query' => array_merge( 
++							'meta_query' => array_merge(
+@@ -6950 +6949 @@ D-03
+-		$args['posts_per_page'] = 5000; 
++		$args['posts_per_page'] = 5000;
+@@ -6964 +6963 @@ D-03
+-			$args['meta_query'] = array_values( array_filter( $args['meta_query'], static fn( $c ) => ( $c['key'] ?? '' ) !== A::START ) ); 
++			$args['meta_query'] = array_values( array_filter( $args['meta_query'], static fn( $c ) => ( $c['key'] ?? '' ) !== A::START ) );
+@@ -6981,2 +6980,2 @@ D-03
+-		$out = fopen( 'php://output', 'w' ); 
+-		fwrite( $out, "\xEF\xBB\xBF" ); 
++		$out = fopen( 'php://output', 'w' );
++		fwrite( $out, "\xEF\xBB\xBF" );
+@@ -7001 +7000 @@ D-03
+-		fclose( $out ); 
++		fclose( $out );
+@@ -7448 +7447 @@ D-03
+-		return gmdate( 'Y-m-d', (int) current_time( 'timestamp' ) ); 
++		return gmdate( 'Y-m-d', (int) current_time( 'timestamp' ) );
+@@ -7521 +7520 @@ D-03
+-		$args['posts_per_page'] = -1; 
++		$args['posts_per_page'] = -1;
+@@ -10161 +10160 @@ D-03
+-			'post__not_in'   => array_merge( array( $id ), $others ), 
++			'post__not_in'   => array_merge( array( $id ), $others ),
+@@ -10166 +10165 @@ D-03
+-			$args['meta_query'] = array( 
++			$args['meta_query'] = array(
+@@ -10563 +10562 @@ D-03
+-			self::delete( absint( $_POST['fmc_delete'] ) ); 
++			self::delete( absint( $_POST['fmc_delete'] ) );

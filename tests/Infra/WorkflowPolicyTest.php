@@ -112,15 +112,17 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-14.2: the CI jobs of this milestone, the PHP matrix and the summary.
+	 * R-14.2, R-2.1.2: the CI jobs of this milestone, the PHP matrices and the summary.
 	 */
 	public function test_ci_runs_the_gates(): void {
 		$ci   = self::workflows()['ci.yml'] ?? '';
 		$jobs = self::jobs( $ci );
-		foreach ( array( 'matrix', 'verify', 'workflows', 'summary' ) as $job ) {
+		foreach ( array( 'matrix', 'golden', 'verify', 'workflows', 'summary' ) as $job ) {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
+		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['golden'] );
+		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=golden', $jobs['golden'] );
 		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {
 			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
 		}

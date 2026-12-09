@@ -38,9 +38,12 @@ function generic_rules(): array {
 			'pattern' => '~/(?:Users|home)/[A-Za-z]|[A-Za-z]:\\\\Users\\\\~',
 			'advice'  => 'Una ruta absoluta de un portátil no le sirve a nadie y dice quién eres: usa una relativa a la raíz.',
 		),
+		// The golden copies of the public apps (R-4.7.2) carry two sample
+		// addresses at ejemplo.*, which is a real domain: those two pass, and
+		// any other address there does not.
 		array(
 			'name'    => 'dirección de correo',
-			'pattern' => '~[A-Za-z0-9._%+-]+@(?!example\.|users\.noreply\.github\.com)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]{2,}~',
+			'pattern' => '~(?<![A-Za-z0-9._%+-])(?!(?:ana\.perez@ejemplo\.org|jos@ejemplo\.es)\b)[A-Za-z0-9._%+-]+@(?!example\.|users\.noreply\.github\.com)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]{2,}~',
 			'advice'  => 'Un correo personal no se versiona. En ejemplos, usa example.org.',
 			'skip'    => '~(^|/)composer\.lock$~',
 		),

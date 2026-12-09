@@ -1,0 +1,261 @@
+<!--
+	La ayuda del aplicativo. Se edita aquí y `make bundle` la convierte en el
+	snippet «FMC — Ayuda», con las capturas dentro. Las capturas no se hacen a
+	mano: `make capturas` las rehace todas desde los datos de demostración.
+	Sin llaves en el texto: Code Snippets no dejaría guardar el snippet.
+-->
+<nav class="fmc-help-toc card" aria-label="Contenido de la ayuda">
+	<div class="card-body">
+		<p class="fmc-help-toc-title">En esta página</p>
+		<ol>
+			<li><a href="#ayuda-empezar">Para empezar: diseños y acciones</a></li>
+			<li><a href="#ayuda-perfiles">Quién hace qué</a></li>
+			<li><a href="#ayuda-calendario">Consultar la planificación</a></li>
+			<li><a href="#ayuda-disenos">Consultar los diseños</a></li>
+			<li><a href="#ayuda-diseno-nuevo">Escribir un diseño</a></li>
+			<li><a href="#ayuda-agendar">Agendar una acción formativa</a></li>
+			<li><a href="#ayuda-ponentes">Ponentes</a></li>
+			<li><a href="#ayuda-incidencia">Pedir un cambio: las incidencias</a></li>
+			<li><a href="#ayuda-servicio">Servicio de perfeccionamiento: el expediente</a></li>
+			<li><a href="#ayuda-catalogo">El catálogo público</a></li>
+			<li><a href="#ayuda-preguntas">Preguntas frecuentes</a></li>
+		</ol>
+	</div>
+</nav>
+
+<div class="fmc-help-body">
+
+<section id="ayuda-empezar" class="fmc-help-section">
+	<h2>Para empezar: diseños y acciones</h2>
+	<p>El planificador separa dos cosas que antes iban juntas:</p>
+	<ul>
+		<li><strong>El diseño</strong> es el curso tal y como se ha pensado: título, tipo, modalidad, horas, objetivos, contenidos y documentos. Se escribe una vez y forma el catálogo.</li>
+		<li><strong>La acción formativa</strong> es una vez que ese diseño se imparte: en qué fechas, en qué ámbito y centro, con qué ponentes y quién la paga. Un mismo diseño puede tener muchas acciones.</li>
+	</ul>
+	<p>Arriba están siempre tu nombre y tu perfil, y debajo las pestañas. Cada uno ve solo las pestañas de lo que puede hacer.</p>
+	<figure>
+		<img src="img/cabecera.webp" alt="Cabecera del planificador con el nombre y el perfil, y las pestañas Planificación, Diseño, Ponentes, Incidencias y Ayuda." width="1280" height="330">
+		<figcaption>La cabecera y las pestañas, con el perfil de coordinación.</figcaption>
+	</figure>
+	<p>Las fichas se abren en un <strong>panel a la derecha</strong>, sin perder de vista la lista. Con «Abrir en la página entera» se ve en grande, y con la <strong>×</strong> o la tecla Esc se cierra.</p>
+</section>
+
+<section id="ayuda-perfiles" class="fmc-help-section">
+	<h2>Quién hace qué</h2>
+	<div class="table-responsive">
+		<table class="table table-sm align-middle">
+			<thead>
+				<tr><th scope="col">Perfil</th><th scope="col">Qué hace</th></tr>
+			</thead>
+			<tbody>
+				<tr><th scope="row">Coordinación de formación</th><td>Escribe los diseños, los da por finalizados y los pasa a histórico. Ve y corrige todo.</td></tr>
+				<tr><th scope="row">Asesoría</th><td>Consulta los diseños finalizados, agenda acciones, mantiene el directorio de ponentes y abre incidencias sobre sus acciones.</td></tr>
+				<tr><th scope="row">Servicio de perfeccionamiento</th><td>Consulta las acciones y las incidencias, y pone el número de expediente.</td></tr>
+			</tbody>
+		</table>
+	</div>
+	<p>Los nombres de los perfiles pueden ser otros en tu instalación; lo que hace cada uno, no.</p>
+</section>
+
+<section id="ayuda-calendario" class="fmc-help-section">
+	<h2>Consultar la planificación</h2>
+	<p>La pestaña <strong>Planificación de acciones formativas</strong> se abre en el calendario del mes. Al servicio de perfeccionamiento se le abre en la vista <strong>Lista</strong>.</p>
+	<ol>
+		<li>Cambia de vista con <strong>Mes</strong>, <strong>Semana</strong>, <strong>Día</strong> o <strong>Lista</strong>. Con las flechas pasas de mes y con <strong>Hoy</strong> vuelves al actual.</li>
+		<li>El color de cada acción dice cómo va: impartiéndose, realizada, aplazada o cancelada; una cancelada sale además tachada, y un borrador, en amarillo rayado y con el contorno a trazos. El punto de color dice quién la paga, y la cinta <strong>!</strong> marca la que está entregada y espera el expediente de perfeccionamiento. La leyenda está encima del calendario: pulsa una situación, «Borrador» o «Sin expediente», y ves solo esas; púlsala otra vez y vuelven todas.</li>
+		<li>Si eres asesoría, con <strong>Las mías</strong> ves solo las acciones de las que eres responsable, y con <strong>Las de mi centro</strong>, las que gestiona tu centro de referencia. Otro clic y vuelven todas.</li>
+		<li>Para buscar, escribe en <strong>Buscar</strong> el título o cualquiera de los dos expedientes y pulsa Intro o la lupa. La situación, el curso escolar y los demás filtros se aplican solos al elegirlos, sin pulsar nada más. En <strong>Más filtros</strong> están los que se usan menos, y <strong>Quitar filtros</strong> lo deja como al entrar. Los filtros se mantienen al cambiar de vista o de mes.</li>
+		<li>Pulsa una acción para abrir su ficha.</li>
+	</ol>
+	<figure>
+		<img src="img/calendario.webp" alt="Calendario del mes con los botones de vista, los filtros, la leyenda de colores y las acciones en sus días, cada sesión con su horario." width="1280" height="1180">
+		<figcaption>El calendario del mes, con su leyenda.</figcaption>
+	</figure>
+	<p>La vista <strong>Lista</strong> es la misma información en una tabla: con los contadores de arriba ves cuántas hay en cada situación, y con <strong>Exportar CSV</strong> te llevas a una hoja de cálculo lo que estás viendo, con sus filtros. Las canceladas no van en la hoja, porque no se han impartido: para sacarlas, filtra por «Cancelada».</p>
+	<p>En la columna <strong>Estado</strong>, una acción está en <strong>borrador</strong> —la fila sale en amarillo—, <strong>entregada</strong> —espera el expediente de perfeccionamiento— o <strong>completada</strong>, cuando ya lo tiene.</p>
+	<figure>
+		<img src="img/acciones-lista.webp" alt="Vista de lista de las acciones con contadores por situación, filtros y una tabla con fechas, título, ámbito, ponentes, horas y estado." width="1280" height="700">
+		<figcaption>La vista de lista. Debajo del título van los expedientes de la acción y, si tiene alguna incidencia, qué se pidió.</figcaption>
+	</figure>
+</section>
+
+<section id="ayuda-disenos" class="fmc-help-section">
+	<h2>Consultar los diseños</h2>
+	<p>La pestaña <strong>Diseño de acciones formativas</strong> es el catálogo de trabajo. La asesoría ve aquí los diseños <strong>finalizados</strong>; la coordinación ve también los borradores y el histórico, con un contador para cada estado. La lista sale por código, del último al primero, y se ordena también por título, por tipo o por horas pulsando la cabecera. Un ojo junto al título dice que el diseño está visible en el catálogo público; tachado, que está finalizado pero fuera.</p>
+	<ol>
+		<li>Busca por el título, o elige el tipo: la lista se filtra sola al elegirlo.</li>
+		<li>Pulsa el título, o el ojo de la derecha, para ver la ficha completa con sus documentos.</li>
+	</ol>
+	<figure>
+		<img src="img/disenos-asesoria.webp" alt="Listado de diseños finalizados con código, tipo, horas, temática y programas." width="1280" height="520">
+		<figcaption>Los diseños, vistos por una asesoría: solo los finalizados.</figcaption>
+	</figure>
+	<figure>
+		<img src="img/disenos.webp" alt="Listado de diseños visto por la coordinación, con el código en la primera columna y contadores de vigentes, borrador, finalizado e histórico." width="1280" height="580">
+		<figcaption>Los mismos diseños, vistos por la coordinación: con todos sus estados.</figcaption>
+	</figure>
+</section>
+
+<section id="ayuda-diseno-nuevo" class="fmc-help-section">
+	<h2>Escribir un diseño <span class="badge text-bg-light fmc-help-who">Coordinación</span></h2>
+	<ol>
+		<li>En <strong>Diseño de acciones formativas</strong>, pulsa <strong>+ Añadir diseño</strong>.</li>
+		<li>Rellena el <strong>título</strong>, el <strong>tipo de formación</strong> y la <strong>modalidad</strong>. Las horas que se piden dependen de la modalidad. El código lo pone el aplicativo al guardar por primera vez. Si solo quieres reservar el código, escribe el título y pulsa <strong>Guardar borrador</strong>: lo demás se pide al darlo por finalizado.</li>
+		<li>En <strong>Clasificación</strong>, elige los programas que lo cubren y su temática. Solo se ofrecen los programas vigentes.</li>
+		<li>En <strong>Contenido del diseño</strong>, escribe la descripción, los destinatarios, los objetivos y los contenidos: esos cuatro salen en el catálogo público.</li>
+		<li>En <strong>Documentos</strong>, sube la imagen que sale en el catálogo, el diseño, la escaleta y las presentaciones en editable, y los recursos en PDF. El de <strong>Diseño del curso</strong> es el fichero maestro y la ficha técnica que se descarga desde el catálogo público: siempre la versión vigente, en editable y, si quiere, también en PDF. Va uno por formato: al subir otro del mismo formato, sustituye al que había. Cada documento tiene su botón <strong>Descargar</strong>.</li>
+		<li>Abajo eliges qué hacer con él:
+			<ul>
+				<li><strong>Guardar borrador</strong>: lo sigues otro día; la asesoría todavía no lo ve.</li>
+				<li><strong>Marcar como finalizado</strong>: ya se puede agendar y sale en el catálogo público.</li>
+			</ul>
+		</li>
+	</ol>
+	<figure>
+		<img src="img/diseno-nuevo.webp" alt="Panel lateral Nuevo diseño de acción formativa con los datos generales y los botones Guardar borrador y Marcar como finalizado." width="1280" height="800">
+		<figcaption>Un diseño nuevo se escribe en el panel lateral; los botones están siempre abajo.</figcaption>
+	</figure>
+	<p>Un diseño que <strong>ya no se imparte no se borra</strong>: se pasa a histórico. Así se conservan sus acciones pasadas, pero ya no se puede elegir para una nueva. Si un diseño nuevo sustituye a otro, indícalo en «Sustituye a»: al finalizarlo, el antiguo pasa solo a histórico.</p>
+</section>
+
+<section id="ayuda-agendar" class="fmc-help-section">
+	<h2>Agendar una acción formativa <span class="badge text-bg-light fmc-help-who">Asesoría</span></h2>
+	<p>Hay dos caminos: desde la ficha del diseño, con <strong>Agendar una acción con este diseño</strong>, que ya trae el diseño elegido; o desde la planificación, con <strong>+ Agendar acción formativa</strong>.</p>
+	<figure>
+		<img src="img/diseno-ficha.webp" alt="Ficha de un diseño finalizado, de solo lectura, con el botón Agendar una acción con este diseño." width="1280" height="800">
+		<figcaption>Desde la ficha de un diseño finalizado se agenda directamente.</figcaption>
+	</figure>
+	<ol>
+		<li>Elige el <strong>diseño</strong>. Solo salen los finalizados, y debajo ves el tipo, la modalidad y las horas del elegido, con un enlace a su ficha: así se distinguen dos diseños de título parecido. El título, la modalidad y las horas son los del diseño, y no se cambian: dos ediciones del mismo curso se distinguen por su expediente.</li>
+		<li>Indica la <strong>asesoría responsable</strong>, el <strong>ámbito</strong> que la gestiona y el <strong>centro donde se imparte</strong>, o marca «Por videoconferencia».</li>
+		<li>Añade los <strong>ponentes</strong>: escribe parte del nombre y elígelo. Al lado de cada nombre ves su documento de identidad con tres asteriscos —para no confundir a dos que se llaman igual—, su isla o zona y lo que ya ha impartido; la ★ marca a quien se recomienda para ese diseño.</li>
+		<li>En <strong>Financiación</strong>, elige quién la asume. El programa solo cuenta si la asume el servicio de perfeccionamiento, y entonces lo pone el aplicativo. Si la acción está en un plan de formación o en un seminario, pon su expediente, o déjalo en blanco si aún no está definido.</li>
+		<li>Pon la <strong>fecha de inicio</strong> y, si la sabes, la de fin. En <strong>Sesiones</strong>, una fila por sesión con su día y su horario; con <strong>+ Añadir sesión</strong> sale otra, y la <strong>×</strong> la quita. Debajo ves el total de horas, y el calendario pinta cada sesión en su día.</li>
+		<li>Pulsa <strong>Guardar borrador</strong> si te falta algo, o <strong>Entregar</strong> cuando esté completa.</li>
+	</ol>
+	<figure>
+		<img src="img/accion-nueva.webp" alt="Panel lateral Nueva acción formativa con los dos expedientes, el diseño, la asesoría, el ámbito, el centro y los botones Guardar borrador y Entregar." width="1280" height="800">
+		<figcaption>La ficha de una acción nueva. El expediente interno lo pone el aplicativo al guardarla: es el que se da al servicio de perfeccionamiento. El otro lo rellena el servicio.</figcaption>
+	</figure>
+	<figure>
+		<img src="img/accion-sesiones.webp" alt="Sección Fechas y horas de una acción, con la lista de sesiones: día, hora de inicio y de fin de cada una, el botón Añadir sesión y el total de horas." width="1280" height="800">
+		<figcaption>Las sesiones: una fila por sesión, y el total de horas debajo. En un curso mixto, las horas en línea vienen del diseño y se suman solas: no se apuntan como sesión.</figcaption>
+	</figure>
+	<div class="alert alert-warning">Una acción <strong>entregada se puede seguir cambiando hasta que el servicio de perfeccionamiento le pone el expediente</strong>. Desde entonces, si algo cambia —las fechas, un ponente—, se deja en una incidencia.</div>
+	<p>Un <strong>borrador que ya no se va a impartir</strong> se quita con la papelera roja, a la derecha de «Guardar borrador» y «Entregar»: pide confirmación y deja de verse en el calendario. Una acción entregada no se borra: se cancela con una incidencia.</p>
+</section>
+
+<section id="ayuda-ponentes" class="fmc-help-section">
+	<h2>Ponentes</h2>
+	<p>Los ponentes son un <strong>directorio compartido</strong>: cualquier asesoría puede dar de alta a alguien y poner al día cualquier ficha.</p>
+	<ol>
+		<li>En <strong>Ponentes</strong>, busca por el nombre o filtra por isla o zona antes de dar de alta a nadie: puede que ya esté.</li>
+		<li>Si no está, pulsa <strong>+ Añadir ponente</strong>, rellena su ficha —el nombre, los apellidos, el correo y el <strong>documento de identidad</strong> son obligatorios— y guarda. Ya se puede elegir al agendar.</li>
+		<li>En «Ha impartido» ves cuántas acciones y horas lleva; en «Recomendado para», los diseños para los que se le propone.</li>
+		<li>Si alguien no puede dar formación por un tiempo, marca «No disponible» en su ficha: sigue en el directorio, pero sale en gris al elegir.</li>
+	</ol>
+	<figure>
+		<img src="img/ponentes.webp" alt="Directorio de ponentes con su contacto, isla o zona, lo que han impartido y para qué diseños se les recomienda." width="1280" height="560">
+		<figcaption>El directorio de ponentes. El bocadillo junto a un nombre indica que tiene observaciones.</figcaption>
+	</figure>
+	<p>Los datos de los ponentes son datos personales: no se exportan y solo los ve quien trabaja con ellos.</p>
+</section>
+
+<section id="ayuda-incidencia" class="fmc-help-section">
+	<h2>Comunicar un cambio: las incidencias <span class="badge text-bg-light fmc-help-who">Asesoría</span></h2>
+	<ol>
+		<li>Busca la acción en la vista <strong>Lista</strong> y pulsa el triángulo <strong>⚠</strong> de su fila. También puedes abrir la ficha de la acción y pulsar <strong>Abrir una incidencia</strong>.</li>
+		<li>Elige el <strong>tipo de incidencia</strong>: cambio de fechas, cambio de ponente, cancelación u otro cambio. Si cambian las fechas, indica las nuevas si ya las sabes.</li>
+		<li>Escribe la <strong>justificación</strong>.</li>
+		<li>Pulsa <strong>Enviar la incidencia</strong>. Sale un aviso: una vez enviada no se puede modificar, y una cancelación o un cambio de fechas se aplican en el momento. También te recuerda el trámite que hay que hacer fuera del planificador: léelo antes de confirmar.</li>
+	</ol>
+	<figure>
+		<img src="img/incidencia-nueva.webp" alt="Panel lateral Nueva incidencia sobre una acción, con el tipo de incidencia y la justificación." width="1280" height="800">
+		<figcaption>Una incidencia nueva, abierta desde la fila de su acción.</figcaption>
+	</figure>
+	<p>La incidencia <strong>deja constancia</strong> de lo que cambia; no hay que esperar a que nadie la apruebe. En cuanto se envía:</p>
+	<ul>
+		<li>una <strong>cancelación</strong> deja la acción cancelada: sale tachada y no cuenta en lo impartido;</li>
+		<li>un <strong>cambio de fechas</strong> con las fechas nuevas mueve la acción en el calendario, y sus sesiones los mismos días; sin fechas, la acción queda aplazada hasta que se sepan;</li>
+		<li>un <strong>cambio de ponente</strong> u otro cambio queda apuntado en la acción.</li>
+	</ul>
+	<p>Una incidencia enviada <strong>no se puede cambiar</strong>: si hay que corregirla, se abre otra. En la pestaña <strong>Incidencias</strong> están todas, y se filtran por su tipo.</p>
+</section>
+
+<section id="ayuda-servicio" class="fmc-help-section">
+	<h2>Servicio de perfeccionamiento: el expediente <span class="badge text-bg-light fmc-help-who">Servicio</span></h2>
+	<p>La planificación se te abre en la vista <strong>Lista</strong>, con los dos expedientes en las primeras columnas: el <strong>interno</strong>, que es el que te da la asesoría, y el de <strong>perfeccionamiento</strong>, que pones tú.</p>
+	<figure>
+		<img src="img/acciones-servicio.webp" alt="Lista de acciones vista por el servicio, con el expediente interno y el de perfeccionamiento en las dos primeras columnas y el contador Sin expediente." width="1280" height="700">
+		<figcaption>La lista del servicio. El contador «Sin expediente» son las que esperan el suyo.</figcaption>
+	</figure>
+	<ol>
+		<li>Pulsa el contador <strong>Sin expediente</strong> para ver solo las acciones entregadas que esperan el tuyo.</li>
+		<li>Busca la acción por su expediente interno y ábrela.</li>
+		<li>Cuando la hayas dado de alta en el sistema de gestión del servicio, escribe su número en <strong>Expediente de perfeccionamiento</strong> y guarda. La acción pasa de «Entregada» a «Completada».</li>
+	</ol>
+	<p>En la pestaña <strong>Incidencias</strong> ves lo que ha cambiado en cada acción: no hay nada que aprobar. Cuando se abre una, llega además un correo con el tipo de incidencia y los dos expedientes.</p>
+	<figure>
+		<img src="img/incidencias-servicio.webp" alt="Pestaña Incidencias vista por el servicio, con los contadores por tipo de incidencia y, de cada una, el tipo, los expedientes de su acción y la justificación." width="1280" height="560">
+		<figcaption>Las incidencias, con su tipo y los expedientes de su acción.</figcaption>
+	</figure>
+</section>
+
+<section id="ayuda-catalogo" class="fmc-help-section">
+	<h2>El catálogo público</h2>
+	<p>Todos los diseños finalizados se ven <strong>sin entrar</strong>, en el catálogo, cada uno con su imagen: se puede compartir su enlace con el profesorado. Un diseño que no deba verse ahí se deja en borrador o se pasa al histórico. Se llega desde <strong>Ver el catálogo público</strong>, en la pestaña de diseños.</p>
+	<figure>
+		<img src="img/catalogo.webp" alt="Catálogo público de formación con buscador, filtros por tipo, modalidad, temática y programa, y la tarjeta de un curso." width="1280" height="640">
+		<figcaption>El catálogo, tal y como lo ve cualquiera.</figcaption>
+	</figure>
+</section>
+
+<section id="ayuda-preguntas" class="fmc-help-section">
+	<h2>Preguntas frecuentes</h2>
+	<details>
+		<summary>¿Dónde pongo los plazos de matrícula, el enlace de inscripción o las listas de admitidos?</summary>
+		<p>En ningún sitio de aquí. La matrícula la lleva el sistema de gestión del servicio de perfeccionamiento, con sus plazos, su enlace y sus listas. En el planificador se registra la acción: sus fechas y sus sesiones.</p>
+	</details>
+	<details>
+		<summary>Entregué una acción y ahora tengo que cambiarla. ¿Cómo lo hago?</summary>
+		<p>Mientras el servicio de perfeccionamiento no le ponga el expediente, ábrela y cámbiala como un borrador. Si ya lo tiene, con una incidencia sobre esa acción: <a href="#ayuda-incidencia">pedir un cambio</a>.</p>
+	</details>
+	<details>
+		<summary>Al agendar no encuentro el diseño que busco.</summary>
+		<p>Solo se pueden agendar los diseños <strong>finalizados</strong>. Si está en borrador o en el histórico, no sale. Pregunta a la coordinación de formación en qué estado está.</p>
+	</details>
+	<details>
+		<summary>¿Por qué no puedo cambiar el título de la acción?</summary>
+		<p>Porque es el del diseño, y así todas las ediciones de un curso se llaman igual. Cada edición tiene su propio expediente, y por él se distinguen.</p>
+	</details>
+	<details>
+		<summary>Un programa ya no sale en la lista.</summary>
+		<p>Solo se ofrecen los programas vigentes. El que dejó de estarlo se queda en los diseños y acciones que ya lo tenían, pero no se puede elegir para uno nuevo.</p>
+	</details>
+	<details>
+		<summary>El centro donde se imparte no aparece.</summary>
+		<p>La lista sale del catálogo de centros, que se pone al día solo. Busca por el código o por parte del nombre. Si sigue sin salir, avisa a la administración del planificador.</p>
+	</details>
+	<details>
+		<summary>Un ponente no está en la lista al agendar.</summary>
+		<p>Dalo de alta en la pestaña <a href="#ayuda-ponentes">Ponentes</a> y vuelve a abrir la ficha de la acción: ya saldrá. Antes, búscalo por el apellido por si ya existe con otro orden en el nombre.</p>
+	</details>
+	<details>
+		<summary>Mi acción tiene «Días y horas» escrito a mano y no lo puedo cambiar.</summary>
+		<p>Es lo que se escribió antes de que hubiera sesiones, y se conserva tal cual para no perderlo. Si la acción sigue viva, añade sus sesiones en la lista de arriba: desde entonces, el calendario la pinta en cada día.</p>
+	</details>
+	<details>
+		<summary>¿De qué curso escolar es una acción?</summary>
+		<p>Lo deduce el aplicativo de la fecha de inicio. No hay que indicarlo.</p>
+	</details>
+	<details>
+		<summary>¿Qué significa la marca «!» de una acción en el calendario?</summary>
+		<p>Que a la acción le falta el diseño, las plazas o la modalidad. Ábrela y complétala.</p>
+	</details>
+	<details>
+		<summary>Algo no funciona o no sé cómo hacerlo.</summary>
+		<p>Escribe a la coordinación de formación contando qué intentabas hacer y en qué pantalla estabas; si puedes, con una captura. Las dudas que se repitan acabarán en esta página.</p>
+	</details>
+</section>
+
+</div>

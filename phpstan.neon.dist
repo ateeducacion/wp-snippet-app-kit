@@ -11,5 +11,8 @@ parameters:
 		- tests/Support/PhpToken.stub
 	excludePaths:
 		- tests/Support/PhpToken.stub
-		# Fixtures are data: apps' code and third-party files.
-		- tests/fixtures
+		# Fixtures are data: apps' code and third-party files. The script
+		# that refreshes the golden ones is code, and it is analysed.
+		- tests/fixtures/apps
+		- tests/fixtures/consumers
+		- tests/fixtures/fuzz

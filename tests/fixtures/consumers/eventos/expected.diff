@@ -1,0 +1,829 @@
+--- snippets/evt-eventos-app.bundle.php
++++ snippets/evt-eventos-app.bundle.php
+@@ -52,0 +53 @@ D-01
++if ( ! class_exists( 'Evt\Meta\EventMetaKeys', false ) ) {
+@@ -584,0 +586 @@ D-01
++}
+@@ -604,0 +607 @@ D-01
++if ( ! class_exists( 'Evt\Meta\EventMetaRegistration', false ) ) {
+@@ -1082,0 +1086 @@ D-01
++}
+@@ -1104,0 +1109 @@ D-01
++if ( ! class_exists( 'Evt\Meta\ProgrammeMetaKeys', false ) ) {
+@@ -1245,0 +1251 @@ D-01
++}
+@@ -1268,0 +1275 @@ D-01
++if ( ! class_exists( 'Evt\Meta\ProgrammeMetaRegistration', false ) ) {
+@@ -1443,0 +1451 @@ D-01
++}
+@@ -1468,0 +1477 @@ D-01
++if ( ! class_exists( 'Evt\Meta\RegistrationMetaKeys', false ) ) {
+@@ -1733,0 +1743 @@ D-01
++}
+@@ -1764,0 +1775 @@ D-01
++if ( ! class_exists( 'Evt\Domain\DateRange', false ) ) {
+@@ -1853,0 +1865 @@ D-01
++}
+@@ -1871,0 +1884 @@ D-01
++if ( ! class_exists( 'Evt\Domain\ActivityInput', false ) ) {
+@@ -2059,0 +2073 @@ D-01
++}
+@@ -2089,0 +2104 @@ D-01
++if ( ! class_exists( 'Evt\Domain\SignupQuestions', false ) ) {
+@@ -2375,0 +2391 @@ D-01
++}
+@@ -2396,0 +2413 @@ D-01
++if ( ! class_exists( 'Evt\Domain\RegistrationInput', false ) ) {
+@@ -2605,0 +2623 @@ D-01
++}
+@@ -2635,0 +2654 @@ D-01
++if ( ! class_exists( 'Evt\Domain\WorkshopChoice', false ) ) {
+@@ -2854,0 +2874 @@ D-01
++}
+@@ -2871,0 +2892 @@ D-01
++if ( ! class_exists( 'Evt\Domain\EventInput', false ) ) {
+@@ -2945,0 +2967 @@ D-01
++}
+@@ -2968,0 +2991 @@ D-01
++if ( ! class_exists( 'Evt\Domain\EventState', false ) ) {
+@@ -3009,0 +3033 @@ D-01
++}
+@@ -3034,0 +3059 @@ D-01
++if ( ! class_exists( 'Evt\Access\EventAccess', false ) ) {
+@@ -3919,0 +3945 @@ D-01
++}
+@@ -3938,0 +3965 @@ D-01
++if ( ! class_exists( 'Evt\PostType\EventPostType', false ) ) {
+@@ -4602,0 +4630 @@ D-01
++}
+@@ -4621,0 +4650 @@ D-01
++if ( ! class_exists( 'Evt\PostType\SpeakerPostType', false ) ) {
+@@ -4677,0 +4707 @@ D-01
++}
+@@ -4696,0 +4727 @@ D-01
++if ( ! class_exists( 'Evt\PostType\ActivityPostType', false ) ) {
+@@ -4751,0 +4783 @@ D-01
++}
+@@ -4779,0 +4812 @@ D-01
++if ( ! class_exists( 'Evt\PostType\RegistrationPostType', false ) ) {
+@@ -4826,0 +4860 @@ D-01
++}
+@@ -4841,0 +4876 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\ExitSignal', false ) ) {
+@@ -4860,0 +4896 @@ D-01
++}
+@@ -4877,0 +4914 @@ D-01
++if ( ! class_exists( 'Evt\Centre\CentreCatalogue', false ) ) {
+@@ -5002,0 +5040 @@ D-01
++}
+@@ -5022,0 +5061 @@ D-01
++if ( ! class_exists( 'Evt\Centre\CentreCatalogueSync', false ) ) {
+@@ -5419,0 +5459 @@ D-01
++}
+@@ -5436,0 +5477 @@ D-01
++if ( ! class_exists( 'Evt\Centre\CentreCatalog', false ) ) {
+@@ -5461,0 +5503 @@ D-01
++}
+@@ -5487,0 +5530 @@ D-01
++if ( ! class_exists( 'Evt\Meta\RegistrationMetaRegistration', false ) ) {
+@@ -5852,0 +5896 @@ D-01
++}
+@@ -5878,0 +5923 @@ D-01
++if ( ! class_exists( 'Evt\Taxonomy\EventTaxonomies', false ) ) {
+@@ -6238,0 +6284 @@ D-01
++}
+@@ -6256,0 +6303 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Assets', false ) ) {
+@@ -6443,0 +6491 @@ D-01
++}
+@@ -6467,0 +6516 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Fonts', false ) ) {
+@@ -6631,0 +6681 @@ D-01
++}
+@@ -6658,0 +6709 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Shell', false ) ) {
+@@ -6801 +6852 @@ D-03
+-		echo apply_filters( 'the_content', $post->post_content ); 
++		echo apply_filters( 'the_content', $post->post_content );
+@@ -6807 +6858 @@ D-03
+-		echo ob_get_clean(); 
++		echo ob_get_clean();
+@@ -7267 +7318 @@ D-03
+-			<?php echo $body; ?>
++			<?php echo $body;?>
+@@ -7297 +7348 @@ D-03
+-						<small><?php echo implode( '<br />', array_map( 'esc_html', self::lines( $rotulo ) ) ); ?></small>
++						<small><?php echo implode( '<br />', array_map( 'esc_html', self::lines( $rotulo ) ) );?></small>
+@@ -7301 +7352 @@ D-03
+-				<?php echo self::account( $inicio ); ?>
++				<?php echo self::account( $inicio );?>
+@@ -7480 +7531 @@ D-03
+-				<?php echo self::ADMIN_SHIELD; ?>
++				<?php echo self::ADMIN_SHIELD;?>
+@@ -7488 +7539 @@ D-03
+-				<?php echo $cuerpo; ?>
++				<?php echo $cuerpo;?>
+@@ -7544 +7595 @@ D-03
+-			throw new ExitSignal( $url ); 
++			throw new ExitSignal( $url );
+@@ -7606,0 +7658 @@ D-01
++}
+@@ -7628,0 +7681 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\SectionIcons', false ) ) {
+@@ -7712,0 +7766 @@ D-01
++}
+@@ -7750,0 +7805 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\EditLock', false ) ) {
+@@ -8053,0 +8109 @@ D-01
++}
+@@ -8081,0 +8138 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\CodeEditor', false ) ) {
+@@ -8201,0 +8259 @@ D-01
++}
+@@ -8256,0 +8315 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\CustomCode', false ) ) {
+@@ -8388,0 +8448 @@ D-01
++}
+@@ -8420,0 +8481 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\EventList', false ) ) {
+@@ -9175 +9236 @@ D-03
+-					'tax_query' => array( 
++					'tax_query' => array(
+@@ -9418 +9479 @@ D-03
+-				'posts_per_page'      => 500, 
++				'posts_per_page'      => 500,
+@@ -9526,0 +9588 @@ D-01
++}
+@@ -9545,0 +9608 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventListView', false ) ) {
+@@ -9561 +9624 @@ D-03
+-		<?php echo Shell::notice( (string) $m['notice']['type'], (string) $m['notice']['text'] ); ?>
++		<?php echo Shell::notice( (string) $m['notice']['type'], (string) $m['notice']['text'] );?>
+@@ -9770 +9833 @@ D-03
+-					<?php echo self::poster( (array) $row, 'evt-ficha__cartel' ); ?>
++					<?php echo self::poster( (array) $row, 'evt-ficha__cartel' );?>
+@@ -9772 +9835 @@ D-03
+-						<div class="evt-ficha__chapas"><?php echo self::badges( (array) $row, false ); ?></div>
++						<div class="evt-ficha__chapas"><?php echo self::badges( (array) $row, false );?></div>
+@@ -9783 +9846 @@ D-03
+-							<?php echo self::restore_form( (int) $row['id'] ); ?>
++							<?php echo self::restore_form( (int) $row['id'] );?>
+@@ -9787 +9850 @@ D-03
+-									<?php echo self::publish_switch( (array) $row ); ?>
++									<?php echo self::publish_switch( (array) $row );?>
+@@ -9791 +9854 @@ D-03
+-								<?php echo self::row_icons( (array) $row ); ?>
++								<?php echo self::row_icons( (array) $row );?>
+@@ -9858 +9921 @@ D-03
+-							<td class="evt-tabla__cartel"><?php echo self::poster( (array) $row, 'evt-mini-cartel' ); ?></td>
++							<td class="evt-tabla__cartel"><?php echo self::poster( (array) $row, 'evt-mini-cartel' );?></td>
+@@ -9865 +9928 @@ D-03
+-								<div class="evt-ficha__chapas"><?php echo self::badges( (array) $row ); ?></div>
++								<div class="evt-ficha__chapas"><?php echo self::badges( (array) $row );?></div>
+@@ -9875 +9938 @@ D-03
+-									<?php echo self::publish_switch( (array) $row ); ?>
++									<?php echo self::publish_switch( (array) $row );?>
+@@ -9881 +9944 @@ D-03
+-									<?php echo self::restore_form( (int) $row['id'] ); ?>
++									<?php echo self::restore_form( (int) $row['id'] );?>
+@@ -9883 +9946 @@ D-03
+-									<?php echo self::row_icons( (array) $row ); ?>
++									<?php echo self::row_icons( (array) $row );?>
+@@ -10015,0 +10079 @@ D-01
++}
+@@ -10044,0 +10109 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Programme', false ) ) {
+@@ -10517,0 +10583 @@ D-01
++}
+@@ -10547,0 +10614 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Participants', false ) ) {
+@@ -10873,0 +10941 @@ D-01
++}
+@@ -10902,0 +10971 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Registrations', false ) ) {
+@@ -11850,0 +11920 @@ D-01
++}
+@@ -11889,0 +11960 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\RegistrationFiles', false ) ) {
+@@ -12535 +12606 @@ D-03
+-		echo $bytes; 
++		echo $bytes;
+@@ -12618,0 +12690 @@ D-01
++}
+@@ -12641,0 +12714 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Captcha', false ) ) {
+@@ -12781 +12854 @@ D-03
+-		$datos = json_decode( (string) base64_decode( $payload, true ), true ); 
++		$datos = json_decode( (string) base64_decode( $payload, true ), true );
+@@ -12878,0 +12952 @@ D-01
++}
+@@ -12913,0 +12988 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\SignupForm', false ) ) {
+@@ -13281,2 +13356,2 @@ D-03
+-				'meta_key'         => \Evt\Meta\EventMetaKeys::SECTION_TYPE, 
+-				'meta_value'       => 'inscripcion', 
++				'meta_key'         => \Evt\Meta\EventMetaKeys::SECTION_TYPE,
++				'meta_value'       => 'inscripcion',
+@@ -13440,0 +13516 @@ D-01
++}
+@@ -13472,0 +13549 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\SignupMail', false ) ) {
+@@ -13640,0 +13718 @@ D-01
++}
+@@ -13671,0 +13750 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Attendance', false ) ) {
+@@ -14217 +14296 @@ D-03
+-		echo self::sheet( $event_id, $taller ); 
++		echo self::sheet( $event_id, $taller );
+@@ -14303 +14382 @@ D-03
+-		wp_enqueue_script( 'evt-qrcode', self::VENDOR['evt-qrcode']['url'], array(), null, true ); 
++		wp_enqueue_script( 'evt-qrcode', self::VENDOR['evt-qrcode']['url'], array(), null, true );
+@@ -14344,0 +14424 @@ D-01
++}
+@@ -14387,0 +14468 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\EventWorkspace', false ) ) {
+@@ -15519 +15600 @@ D-03
+-		echo $cuerpo; 
++		echo $cuerpo;
+@@ -17097,0 +17179 @@ D-01
++}
+@@ -17120,0 +17203 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\PanelParts', false ) ) {
+@@ -17177 +17260 @@ D-03
+-					<?php echo Shell::notice( 'error', (string) $flash['texto'] ); ?>
++					<?php echo Shell::notice( 'error', (string) $flash['texto'] );?>
+@@ -17179 +17262 @@ D-03
+-				<?php echo $cuerpo; ?>
++				<?php echo $cuerpo;?>
+@@ -17230 +17313 @@ D-03
+-		<form class="evt-accion" method="post" action=""<?php echo $pregunta; ?>>
++		<form class="evt-accion" method="post" action=""<?php echo $pregunta;?>>
+@@ -17330 +17413 @@ D-03
+-				<?php echo self::switch_face( $publicado, 'Borrador', 'Publicado', ' data-evt-switch' ); ?>
++				<?php echo self::switch_face( $publicado, 'Borrador', 'Publicado', ' data-evt-switch' );?>
+@@ -17378 +17461 @@ D-03
+-									echo $boton; 
++									echo $boton;
+@@ -17503,2 +17586,2 @@ D-03
+-				<?php echo self::media_card( $f ); ?>
+-				<?php echo self::media_empty( $f ); ?>
++				<?php echo self::media_card( $f );?>
++				<?php echo self::media_empty( $f );?>
+@@ -17520 +17603 @@ D-03
+-			<?php echo self::media_fallback( $f ); ?>
++			<?php echo self::media_fallback( $f );?>
+@@ -17688,0 +17772 @@ D-01
++}
+@@ -17711,0 +17796 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventSpeakersPanel', false ) ) {
+@@ -17736 +17821 @@ D-03
+-		<?php echo PanelParts::trash_link( $m, EventWorkspace::PANEL_SPEAKERS ); ?>
++		<?php echo PanelParts::trash_link( $m, EventWorkspace::PANEL_SPEAKERS );?>
+@@ -17748 +17833 @@ D-03
+-		echo $cajon; 
++		echo $cajon;
+@@ -17770 +17855 @@ D-03
+-							<?php echo self::row( $m, (array) $fila, (int) $indice + 1 ); ?>
++							<?php echo self::row( $m, (array) $fila, (int) $indice + 1 );?>
+@@ -17831 +17916 @@ D-03
+-			<?php echo self::photo( $m, $valores ); ?>
++			<?php echo self::photo( $m, $valores );?>
+@@ -17926 +18011 @@ D-03
+-					echo $editar; 
++					echo $editar;
+@@ -17928,3 +18013,3 @@ D-03
+-					<?php echo $subir; ?>
+-					<?php echo $bajar; ?>
+-					<?php echo $borrar; ?>
++					<?php echo $subir;?>
++					<?php echo $bajar;?>
++					<?php echo $borrar;?>
+@@ -17937,0 +18023 @@ D-01
++}
+@@ -17963,0 +18050 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventProgrammePanel', false ) ) {
+@@ -18002 +18089 @@ D-03
+-		<?php echo PanelParts::trash_link( $m, EventWorkspace::PANEL_PROGRAMME ); ?>
++		<?php echo PanelParts::trash_link( $m, EventWorkspace::PANEL_PROGRAMME );?>
+@@ -18014 +18101 @@ D-03
+-		echo $cajon; 
++		echo $cajon;
+@@ -18023 +18110 @@ D-03
+-				<?php echo self::day( $m, (array) $dia ); ?>
++				<?php echo self::day( $m, (array) $dia );?>
+@@ -18117 +18204 @@ D-03
+-								<?php echo self::row( $m, (array) $fila ); ?>
++								<?php echo self::row( $m, (array) $fila );?>
+@@ -18158 +18245 @@ D-03
+-				<?php echo self::occupancy( (array) ( $m['workshop_seats'][ $id ] ?? array() ) ); ?>
++				<?php echo self::occupancy( (array) ( $m['workshop_seats'][ $id ] ?? array() ) );?>
+@@ -18172 +18259 @@ D-03
+-					echo $editar; 
++					echo $editar;
+@@ -18174 +18261 @@ D-03
+-					<?php echo $borrar; ?>
++					<?php echo $borrar;?>
+@@ -18297 +18384 @@ D-03
+-			<?php echo self::speakers( $m, $suyos ); ?>
++			<?php echo self::speakers( $m, $suyos );?>
+@@ -18367,0 +18455 @@ D-01
++}
+@@ -18397,0 +18486 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventParticipantsPanel', false ) ) {
+@@ -18430 +18519 @@ D-03
+-		</div><?php echo self::add_button( $m ); ?></div>
++		</div><?php echo self::add_button( $m );?></div>
+@@ -18432,3 +18521,3 @@ D-03
+-		<?php echo $cajon; ?>
+-		<?php echo self::counters( $m, $filas ); ?>
+-		<?php echo EventWorkspaceView::outside_read_only( $m, self::filter( $m ) ); ?>
++		<?php echo $cajon;?>
++		<?php echo self::counters( $m, $filas );?>
++		<?php echo EventWorkspaceView::outside_read_only( $m, self::filter( $m ) );?>
+@@ -18455 +18544 @@ D-03
+-								<td data-rotulo="Acciones"><?php echo self::actions( $m, $fila ); ?></td>
++								<td data-rotulo="Acciones"><?php echo self::actions( $m, $fila );?></td>
+@@ -18459 +18548 @@ D-03
+-											<?php echo self::downloads( $fila ); ?>
++											<?php echo self::downloads( $fila );?>
+@@ -18519,2 +18608,2 @@ D-03
+-			<?php echo PanelParts::icon_link( EventWorkspace::url( (int) $m['event_id'], EventWorkspace::PANEL_PEOPLE, array( EventWorkspace::ARG_ROW => $id ) ), 'lapiz', 'Corregir la inscripción' ); ?>
+-			<?php echo self::delete_form( $m, $id, $nombre, (string) $fila['email'], true ); ?>
++			<?php echo PanelParts::icon_link( EventWorkspace::url( (int) $m['event_id'], EventWorkspace::PANEL_PEOPLE, array( EventWorkspace::ARG_ROW => $id ) ), 'lapiz', 'Corregir la inscripción' );?>
++			<?php echo self::delete_form( $m, $id, $nombre, (string) $fila['email'], true );?>
+@@ -18601 +18690 @@ D-03
+-					<label for="evt-rg-<?php echo esc_attr( $clave ); ?>"><?php echo esc_html( $campo[0] ); ?><?php echo 'phone' === $clave ? ' <span class="evt-opcional">(opcional)</span>' : ''; ?></label>
++					<label for="evt-rg-<?php echo esc_attr( $clave ); ?>"><?php echo esc_html( $campo[0] ); ?><?php echo 'phone' === $clave ? ' <span class="evt-opcional">(opcional)</span>' : '';?></label>
+@@ -18624 +18713 @@ D-03
+-				<?php echo self::question( $pregunta, $respuesta[ $pregunta['id'] ] ?? null ); ?>
++				<?php echo self::question( $pregunta, $respuesta[ $pregunta['id'] ] ?? null );?>
+@@ -18670 +18759 @@ D-03
+-				<?php echo self::delete_form( $m, $id, trim( (string) $v['name'] . ' ' . (string) $v['surname'] ), (string) $v['email'], false ); ?>
++				<?php echo self::delete_form( $m, $id, trim( (string) $v['name'] . ' ' . (string) $v['surname'] ), (string) $v['email'], false );?>
+@@ -18860 +18949 @@ D-03
+-		<?php echo self::add_button( $m ); ?>
++		<?php echo self::add_button( $m );?>
+@@ -18888,0 +18978 @@ D-01
++}
+@@ -18923,0 +19014 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventSignupPanel', false ) ) {
+@@ -19294,0 +19386 @@ D-01
++}
+@@ -19317,0 +19410 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventAttendancePanel', false ) ) {
+@@ -19600,0 +19694 @@ D-01
++}
+@@ -19626,0 +19721 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventSectionsPanel', false ) ) {
+@@ -19654 +19749 @@ D-03
+-				<?php echo PanelParts::switch_face( $publicada, $publicada ? 'Borrador' : (string) $fila['status_label'], 'Publicada', ' data-evt-switch' ); ?>
++				<?php echo PanelParts::switch_face( $publicada, $publicada ? 'Borrador' : (string) $fila['status_label'], 'Publicada', ' data-evt-switch' );?>
+@@ -19689,2 +19784,2 @@ D-03
+-		<?php echo self::trash_link( $m ); ?>
+-		<?php echo self::add_form( $m ); ?>
++		<?php echo self::trash_link( $m );?>
++		<?php echo self::add_form( $m );?>
+@@ -19711 +19806 @@ D-03
+-							<?php echo self::row( $m, (array) $fila ); ?>
++							<?php echo self::row( $m, (array) $fila );?>
+@@ -19792 +19887 @@ D-03
+-										echo $boton; 
++										echo $boton;
+@@ -19915 +20010 @@ D-03
+-					<?php echo $estado; ?>
++					<?php echo $estado;?>
+@@ -19932 +20027 @@ D-03
+-					echo $acciones; 
++					echo $acciones;
+@@ -19934,3 +20029,3 @@ D-03
+-					<?php echo $subir; ?>
+-					<?php echo $bajar; ?>
+-					<?php echo $borrar; ?>
++					<?php echo $subir;?>
++					<?php echo $bajar;?>
++					<?php echo $borrar;?>
+@@ -19972,0 +20068 @@ D-01
++}
+@@ -19998,0 +20095 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventDataPanel', false ) ) {
+@@ -20116,3 +20213,3 @@ D-03
+-					<div><?php echo $sel_area; ?></div>
+-					<div><?php echo $sel_tipo; ?></div>
+-					<div><?php echo $sel_curso; ?></div>
++					<div><?php echo $sel_area;?></div>
++					<div><?php echo $sel_tipo;?></div>
++					<div><?php echo $sel_curso;?></div>
+@@ -20122 +20219 @@ D-03
+-			<?php echo PanelParts::save_bar( $nuevo ? 'Crear el evento' : 'Guardar los datos' ); ?>
++			<?php echo PanelParts::save_bar( $nuevo ? 'Crear el evento' : 'Guardar los datos' );?>
+@@ -20154 +20251 @@ D-03
+-			<?php echo self::area_tree( $nombre, $terminos, $ids ); ?>
++			<?php echo self::area_tree( $nombre, $terminos, $ids );?>
+@@ -20156 +20253 @@ D-03
+-				<?php echo Shell::admin_note( 'Puede asignar cualquier ámbito, no solo los de su subárbol.' ); ?>
++				<?php echo Shell::admin_note( 'Puede asignar cualquier ámbito, no solo los de su subárbol.' );?>
+@@ -20258,0 +20356 @@ D-01
++}
+@@ -20285,0 +20384 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventAppearancePanel', false ) ) {
+@@ -20476 +20575 @@ D-03
+-		<?php echo self::own_look_notice( (array) ( $m['sections'] ?? array() ) ); ?>
++		<?php echo self::own_look_notice( (array) ( $m['sections'] ?? array() ) );?>
+@@ -20488,2 +20587,2 @@ D-03
+-					<div><?php echo $color_bg; ?></div>
+-					<div><?php echo $color_txt; ?></div>
++					<div><?php echo $color_bg;?></div>
++					<div><?php echo $color_txt;?></div>
+@@ -20492 +20591 @@ D-03
+-					<div><?php echo $color_acento; ?>
++					<div><?php echo $color_acento;?>
+@@ -20503,2 +20602,2 @@ D-03
+-					<div><?php echo $sel_titulo; ?></div>
+-					<div><?php echo $sel_cuerpo; ?></div>
++					<div><?php echo $sel_titulo;?></div>
++					<div><?php echo $sel_cuerpo;?></div>
+@@ -20507,2 +20606,2 @@ D-03
+-					<div><?php echo $sel_forma; ?></div>
+-					<div><?php echo $sel_sep; ?></div>
++					<div><?php echo $sel_forma;?></div>
++					<div><?php echo $sel_sep;?></div>
+@@ -20511 +20610 @@ D-03
+-					<div><?php echo $sel_programa; ?></div>
++					<div><?php echo $sel_programa;?></div>
+@@ -20530,5 +20629,5 @@ D-03
+-					<?php echo $img_cartel; ?>
+-					<?php echo $img_logo; ?>
+-					<?php echo $img_banner; ?>
+-					<?php echo $img_fondo; ?>
+-					<?php echo $img_destacada; ?>
++					<?php echo $img_cartel;?>
++					<?php echo $img_logo;?>
++					<?php echo $img_banner;?>
++					<?php echo $img_fondo;?>
++					<?php echo $img_destacada;?>
+@@ -20541 +20640 @@ D-03
+-					<?php echo $pdf_programa; ?>
++					<?php echo $pdf_programa;?>
+@@ -20544 +20643 @@ D-03
+-				<?php echo $logos; ?>
++				<?php echo $logos;?>
+@@ -20548 +20647 @@ D-03
+-				<?php echo $vista; ?>
++				<?php echo $vista;?>
+@@ -20552 +20651 @@ D-03
+-			<?php echo PanelParts::save_bar( 'Guardar la apariencia' ); ?>
++			<?php echo PanelParts::save_bar( 'Guardar la apariencia' );?>
+@@ -20584 +20683 @@ D-03
+-					echo $campo; 
++					echo $campo;
+@@ -20802,0 +20902 @@ D-01
++}
+@@ -20834,0 +20935 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventCodePanel', false ) ) {
+@@ -20866,2 +20967,2 @@ D-03
+-			<?php echo $bloque_css; ?>
+-			<?php echo $bloque_js; ?>
++			<?php echo $bloque_css;?>
++			<?php echo $bloque_js;?>
+@@ -20870 +20971 @@ D-03
+-				<?php echo PanelParts::save_bar( 'Guardar el código' ); ?>
++				<?php echo PanelParts::save_bar( 'Guardar el código' );?>
+@@ -20906 +21007 @@ D-03
+-			<?php echo $campo; ?>
++			<?php echo $campo;?>
+@@ -20988,0 +21090 @@ D-01
++}
+@@ -21010,0 +21113 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventWorkspaceView', false ) ) {
+@@ -21064 +21167 @@ D-03
+-		echo self::head( $m ); 
++		echo self::head( $m );
+@@ -21066 +21169 @@ D-03
+-		echo self::menu( $m ); 
++		echo self::menu( $m );
+@@ -21071 +21174 @@ D-03
+-			echo Shell::notice( (string) $flash['tipo'], (string) $flash['texto'] ); 
++			echo Shell::notice( (string) $flash['tipo'], (string) $flash['texto'] );
+@@ -21074 +21177 @@ D-03
+-		echo self::archived_notice( $m ); 
++		echo self::archived_notice( $m );
+@@ -21083 +21186 @@ D-03
+-			echo self::READ_ONLY_OPEN; 
++			echo self::READ_ONLY_OPEN;
+@@ -21087 +21190 @@ D-03
+-			echo EventSpeakersPanel::html( $m ); 
++			echo EventSpeakersPanel::html( $m );
+@@ -21089 +21192 @@ D-03
+-			echo EventProgrammePanel::html( $m ); 
++			echo EventProgrammePanel::html( $m );
+@@ -21091 +21194 @@ D-03
+-			echo EventSignupPanel::html( $m ); 
++			echo EventSignupPanel::html( $m );
+@@ -21093 +21196 @@ D-03
+-			echo EventParticipantsPanel::html( $m ); 
++			echo EventParticipantsPanel::html( $m );
+@@ -21095 +21198 @@ D-03
+-			echo EventAttendancePanel::html( $m ); 
++			echo EventAttendancePanel::html( $m );
+@@ -21097,2 +21200,2 @@ D-03
+-			echo self::publication( $m ); 
+-			echo EventDataPanel::html( $m ); 
++			echo self::publication( $m );
++			echo EventDataPanel::html( $m );
+@@ -21100 +21203 @@ D-03
+-			echo EventAppearancePanel::html( $m ); 
++			echo EventAppearancePanel::html( $m );
+@@ -21104 +21207 @@ D-03
+-			echo EventCodePanel::html( $m ); 
++			echo EventCodePanel::html( $m );
+@@ -21106 +21209 @@ D-03
+-			echo EventSectionsPanel::html( $m ); 
++			echo EventSectionsPanel::html( $m );
+@@ -21117 +21220 @@ D-03
+-			echo self::archive_switch( $m ); 
++			echo self::archive_switch( $m );
+@@ -21147 +21250 @@ D-03
+-			echo Shell::notice( (string) $flash['tipo'], (string) $flash['texto'] ); 
++			echo Shell::notice( (string) $flash['tipo'], (string) $flash['texto'] );
+@@ -21149 +21252 @@ D-03
+-		echo EventDataPanel::html( $m ); 
++		echo EventDataPanel::html( $m );
+@@ -21207 +21310 @@ D-03
+-				<?php echo self::archive_form( $m, true ); ?>
++				<?php echo self::archive_form( $m, true );?>
+@@ -21248 +21351 @@ D-03
+-			<?php echo $estado; ?>
++			<?php echo $estado;?>
+@@ -21396,0 +21500 @@ D-01
++}
+@@ -21441,0 +21546 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\PageForm', false ) ) {
+@@ -22287,0 +22393 @@ D-01
++}
+@@ -22307,0 +22414 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\PageFormView', false ) ) {
+@@ -22361,2 +22468,2 @@ D-03
+-		echo Shell::notice( (string) ( $m['hecho_tono'] ?? 'ok' ), (string) $m['hecho'] ); 
+-		echo Shell::notice( 'error', (string) $m['error'] ); 
++		echo Shell::notice( (string) ( $m['hecho_tono'] ?? 'ok' ), (string) $m['hecho'] );
++		echo Shell::notice( 'error', (string) $m['error'] );
+@@ -22434 +22541 @@ D-03
+-			<?php echo self::showcase( $valores, ! empty( $m['can_upload'] ) ); ?>
++			<?php echo self::showcase( $valores, ! empty( $m['can_upload'] ) );?>
+@@ -22454 +22561 @@ D-03
+-				<?php echo self::contact( (array) ( $valores['contact'] ?? array() ), (array) ( $valores['points'] ?? array() ), in_array( 'points', $errores, true ) ); ?>
++				<?php echo self::contact( (array) ( $valores['contact'] ?? array() ), (array) ( $valores['points'] ?? array() ), in_array( 'points', $errores, true ) );?>
+@@ -22457 +22564 @@ D-03
+-			<?php echo self::look( (array) $valores['look'] ); ?>
++			<?php echo self::look( (array) $valores['look'] );?>
+@@ -22459 +22566 @@ D-03
+-			<?php echo self::code( (array) $m['code'], (array) $valores['code'] ); ?>
++			<?php echo self::code( (array) $m['code'], (array) $valores['code'] );?>
+@@ -22535 +22642 @@ D-03
+-			<?php echo $imagen; ?>
++			<?php echo $imagen;?>
+@@ -22579 +22686 @@ D-03
+-			<?php echo self::map_points( $puntos, $mal ); ?>
++			<?php echo self::map_points( $puntos, $mal );?>
+@@ -22693,2 +22800,2 @@ D-03
+-				echo self::color_field( EventMetaKeys::HEADER_BG, 'Color de fondo de la cabecera', (string) ( $look[ EventMetaKeys::HEADER_BG ] ?? '' ) );    
+-				echo self::color_field( EventMetaKeys::HEADER_TEXT, 'Color del texto de la cabecera', (string) ( $look[ EventMetaKeys::HEADER_TEXT ] ?? '' ) ); 
++				echo self::color_field( EventMetaKeys::HEADER_BG, 'Color de fondo de la cabecera', (string) ( $look[ EventMetaKeys::HEADER_BG ] ?? '' ) );
++				echo self::color_field( EventMetaKeys::HEADER_TEXT, 'Color del texto de la cabecera', (string) ( $look[ EventMetaKeys::HEADER_TEXT ] ?? '' ) );
+@@ -22700,2 +22807,2 @@ D-03
+-				echo self::select_field( EventMetaKeys::TITLE_FONT, 'Tipografía de los títulos', EventMetaKeys::fonts(), (string) ( $look[ EventMetaKeys::TITLE_FONT ] ?? '' ) ); 
+-				echo self::select_field( EventMetaKeys::BODY_FONT, 'Tipografía del cuerpo', EventMetaKeys::fonts(), (string) ( $look[ EventMetaKeys::BODY_FONT ] ?? '' ) );      
++				echo self::select_field( EventMetaKeys::TITLE_FONT, 'Tipografía de los títulos', EventMetaKeys::fonts(), (string) ( $look[ EventMetaKeys::TITLE_FONT ] ?? '' ) );
++				echo self::select_field( EventMetaKeys::BODY_FONT, 'Tipografía del cuerpo', EventMetaKeys::fonts(), (string) ( $look[ EventMetaKeys::BODY_FONT ] ?? '' ) );
+@@ -22707,2 +22814,2 @@ D-03
+-				echo self::select_field( EventMetaKeys::IMAGE_SHAPE, 'Forma de las imágenes de personas', EventMetaKeys::image_shapes(), (string) ( $look[ EventMetaKeys::IMAGE_SHAPE ] ?? '' ), 'Sin elegir' ); 
+-				echo self::select_field( EventMetaKeys::SEPARATOR, 'Separador al pie de la cabecera', EventMetaKeys::separators(), (string) ( $look[ EventMetaKeys::SEPARATOR ] ?? '' ) );                       
++				echo self::select_field( EventMetaKeys::IMAGE_SHAPE, 'Forma de las imágenes de personas', EventMetaKeys::image_shapes(), (string) ( $look[ EventMetaKeys::IMAGE_SHAPE ] ?? '' ), 'Sin elegir' );
++				echo self::select_field( EventMetaKeys::SEPARATOR, 'Separador al pie de la cabecera', EventMetaKeys::separators(), (string) ( $look[ EventMetaKeys::SEPARATOR ] ?? '' ) );
+@@ -22712 +22819 @@ D-03
+-			<?php echo self::logo_field( (int) ( $look[ EventMetaKeys::LOGO_ID ] ?? 0 ) ); ?>
++			<?php echo self::logo_field( (int) ( $look[ EventMetaKeys::LOGO_ID ] ?? 0 ) );?>
+@@ -22756 +22863 @@ D-03
+-				<?php echo $campo; ?>
++				<?php echo $campo;?>
+@@ -22905,0 +23013 @@ D-01
++}
+@@ -22933,0 +23042 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\ContentBlock', false ) ) {
+@@ -23021,0 +23131 @@ D-01
++}
+@@ -23045,0 +23156 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\PosterBlock', false ) ) {
+@@ -23096,0 +23208 @@ D-01
++}
+@@ -23134,0 +23247 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\ProgrammeBlock', false ) ) {
+@@ -23231,2 +23344,2 @@ D-03
+-					<?php echo self::photo( (int) $ponente->ID, $url ); ?>
+-					<h3><?php echo self::link( get_the_title( $ponente ), $url ); ?></h3>
++					<?php echo self::photo( (int) $ponente->ID, $url );?>
++					<h3><?php echo self::link( get_the_title( $ponente ), $url );?></h3>
+@@ -23263 +23376 @@ D-03
+-					<?php echo self::photo( (int) $fila['id'], $url ); ?>
++					<?php echo self::photo( (int) $fila['id'], $url );?>
+@@ -23265,2 +23378,2 @@ D-03
+-						<h3><?php echo self::link( (string) $fila['name'], $url ); ?></h3>
+-						<?php echo self::role( $fila ); ?>
++						<h3><?php echo self::link( (string) $fila['name'], $url );?></h3>
++						<?php echo self::role( $fila );?>
+@@ -23302 +23415 @@ D-03
+-			<?php echo self::photo( $id, '' ); ?>
++			<?php echo self::photo( $id, '' );?>
+@@ -23305 +23418 @@ D-03
+-				<?php echo self::role( $fila ); ?>
++				<?php echo self::role( $fila );?>
+@@ -23312,2 +23425,2 @@ D-03
+-								<?php echo self::link( (string) $actividad['title'], $programa > 0 ? EventPostType::entry_url( $programa, (int) $actividad['id'] ) : '' ); ?>
+-								<?php echo self::when( $actividad ); ?>
++								<?php echo self::link( (string) $actividad['title'], $programa > 0 ? EventPostType::entry_url( $programa, (int) $actividad['id'] ) : '' );?>
++								<?php echo self::when( $actividad );?>
+@@ -23381,2 +23494,2 @@ D-03
+-								<h3><?php echo self::link( (string) $fila['title'], $fichas > 0 ? EventPostType::entry_url( $fichas, (int) $fila['id'] ) : '' ); ?></h3>
+-								<?php echo self::people( $evento, $fila, false ); ?>
++								<h3><?php echo self::link( (string) $fila['title'], $fichas > 0 ? EventPostType::entry_url( $fichas, (int) $fila['id'] ) : '' );?></h3>
++								<?php echo self::people( $evento, $fila, false );?>
+@@ -23508 +23621 @@ D-03
+-					<h3><?php echo self::link( (string) $fila['title'], $url ); ?></h3>
++					<h3><?php echo self::link( (string) $fila['title'], $url );?></h3>
+@@ -23510 +23623 @@ D-03
+-						<?php echo self::video( (string) $fila['video'] ); ?>
++						<?php echo self::video( (string) $fila['video'] );?>
+@@ -23514,2 +23627,2 @@ D-03
+-					<?php echo self::people( $evento, $fila, true ); ?>
+-					<?php echo self::when( $fila ); ?>
++					<?php echo self::people( $evento, $fila, true );?>
++					<?php echo self::when( $fila );?>
+@@ -23540,2 +23653,2 @@ D-03
+-				<?php echo self::when( $fila ); ?>
+-				<?php echo self::video( (string) $fila['video'] ); ?>
++				<?php echo self::when( $fila );?>
++				<?php echo self::video( (string) $fila['video'] );?>
+@@ -23543 +23656 @@ D-03
+-				<?php echo self::people( $evento, $fila, true ); ?>
++				<?php echo self::people( $evento, $fila, true );?>
+@@ -23798,0 +23912 @@ D-01
++}
+@@ -23828,0 +23943 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\SectionsBlock', false ) ) {
+@@ -23875,0 +23991 @@ D-01
++}
+@@ -23908,0 +24025 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\SignupBlock', false ) ) {
+@@ -24457,0 +24575 @@ D-01
++}
+@@ -24479,0 +24598 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Block\SponsorsBlock', false ) ) {
+@@ -24519,0 +24639 @@ D-01
++}
+@@ -24582,0 +24703 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\EventLayout', false ) ) {
+@@ -24728 +24849 @@ D-03
+-		echo self::meta( $m ); 
++		echo self::meta( $m );
+@@ -24733 +24854 @@ D-03
+-		echo EventChrome::consent(); 
++		echo EventChrome::consent();
+@@ -24740 +24861 @@ D-03
+-		echo EventChrome::header( $m ); 
++		echo EventChrome::header( $m );
+@@ -24743 +24864 @@ D-03
+-		<?php echo self::body( $m ); ?>
++		<?php echo self::body( $m );?>
+@@ -24746 +24867 @@ D-03
+-		echo EventChrome::footer(); 
++		echo EventChrome::footer();
+@@ -24748 +24869 @@ D-03
+-		echo EventChrome::analytics(); 
++		echo EventChrome::analytics();
+@@ -24854,0 +24976 @@ D-01
++}
+@@ -24919,0 +25042 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\EventView', false ) ) {
+@@ -25100 +25223 @@ D-03
+-		echo EventLayout::render( self::current_model() ); 
++		echo EventLayout::render( self::current_model() );
+@@ -25143 +25266 @@ D-03
+-		echo EventLayout::tokens( self::current_model() ); 
++		echo EventLayout::tokens( self::current_model() );
+@@ -25751,0 +25875 @@ D-01
++}
+@@ -25783,0 +25908 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\DraftNotice', false ) ) {
+@@ -25823 +25948 @@ D-03
+-		echo self::document( $id ); 
++		echo self::document( $id );
+@@ -25942,0 +26068 @@ D-01
++}
+@@ -25967,0 +26094 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\ContactMap', false ) ) {
+@@ -26169,2 +26296,2 @@ D-03
+-		wp_enqueue_style( 'evt-leaflet-css', self::VENDOR['evt-leaflet-css']['url'], array(), null ); 
+-		wp_enqueue_script( 'evt-leaflet', self::VENDOR['evt-leaflet']['url'], array(), null, true ); 
++		wp_enqueue_style( 'evt-leaflet-css', self::VENDOR['evt-leaflet-css']['url'], array(), null );
++		wp_enqueue_script( 'evt-leaflet', self::VENDOR['evt-leaflet']['url'], array(), null, true );
+@@ -26192,0 +26320 @@ D-01
++}
+@@ -26228,0 +26357 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\EventChrome', false ) ) {
+@@ -26386 +26515 @@ D-03
+-					<nav class="evt-ev__nav" aria-label="Secciones del evento"><?php echo $lista; ?></nav>
++					<nav class="evt-ev__nav" aria-label="Secciones del evento"><?php echo $lista;?></nav>
+@@ -26388 +26517 @@ D-03
+-				<?php echo self::account(); ?>
++				<?php echo self::account();?>
+@@ -26393 +26522 @@ D-03
+-						<nav aria-label="Secciones del evento"><?php echo $lista; ?></nav>
++						<nav aria-label="Secciones del evento"><?php echo $lista;?></nav>
+@@ -26526 +26655 @@ D-03
+-			<?php echo self::separator( (string) $look['separator'] ); ?>
++			<?php echo self::separator( (string) $look['separator'] );?>
+@@ -26753,0 +26883 @@ D-01
++}
+@@ -26773,0 +26904 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Home', false ) ) {
+@@ -26908,0 +27040 @@ D-01
++}
+@@ -26923,0 +27056 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\View\TimelineView', false ) ) {
+@@ -26950 +27083 @@ D-03
+-		echo EventChrome::consent(); 
++		echo EventChrome::consent();
+@@ -26957 +27090 @@ D-03
+-		echo '<header class="evt-ev__cabecera">' . EventChrome::nav( array() ) . '</header>'; 
++		echo '<header class="evt-ev__cabecera">' . EventChrome::nav( array() ) . '</header>';
+@@ -26964 +27097 @@ D-03
+-			<?php echo self::filter( $m ); ?>
++			<?php echo self::filter( $m );?>
+@@ -26966 +27099 @@ D-03
+-		<?php echo self::html( $m ); ?>
++		<?php echo self::html( $m );?>
+@@ -26969 +27102 @@ D-03
+-		echo EventChrome::footer(); 
++		echo EventChrome::footer();
+@@ -26971 +27104 @@ D-03
+-		echo EventChrome::analytics(); 
++		echo EventChrome::analytics();
+@@ -27060 +27193 @@ D-03
+-						<?php echo self::month( (array) $mes ); ?>
++						<?php echo self::month( (array) $mes );?>
+@@ -27108 +27241 @@ D-03
+-						<?php echo self::event( (array) $ev ); ?>
++						<?php echo self::event( (array) $ev );?>
+@@ -27152,0 +27286 @@ D-01
++}
+@@ -27185,0 +27320 @@ D-01
++if ( ! class_exists( 'Evt\PublicFront\Timeline', false ) ) {
+@@ -27246 +27381 @@ D-03
+-		echo TimelineView::document( (string) $post->post_title, self::model( '', self::filters() ) ); 
++		echo TimelineView::document( (string) $post->post_title, self::model( '', self::filters() ) );
+@@ -27264 +27399 @@ D-03
+-			echo '<style id="evt-evento-css">' . $hoja . "</style>\n"; 
++			echo '<style id="evt-evento-css">' . $hoja . "</style>\n";
+@@ -27268 +27403 @@ D-03
+-		echo EventLayout::tokens( array( 'appearance' => $vacia ) ); 
++		echo EventLayout::tokens( array( 'appearance' => $vacia ) );
+@@ -27428 +27563 @@ D-03
+-				'meta_query' => array( 
++				'meta_query' => array(
+@@ -27460 +27595 @@ D-03
+-			$extra['tax_query'] = array( 
++			$extra['tax_query'] = array(
+@@ -27474 +27609 @@ D-03
+-				'meta_key'               => EventMetaKeys::START_DATE, 
++				'meta_key'               => EventMetaKeys::START_DATE,
+@@ -27596,0 +27732 @@ D-01
++}
+@@ -27623,0 +27760 @@ D-01
++if ( ! class_exists( 'Evt\Admin\EventAdmin', false ) ) {
+@@ -27844,0 +27982 @@ D-01
++}
+@@ -27871,0 +28010 @@ D-01
++if ( ! class_exists( 'Evt\Admin\Settings', false ) ) {
+@@ -28007,2 +28146,2 @@ D-03
+-			$rotulos = isset( $_POST['evt_footer_label'] ) && is_array( $_POST['evt_footer_label'] ) ? wp_unslash( $_POST['evt_footer_label'] ) : array(); 
+-			$urls    = isset( $_POST['evt_footer_url'] ) && is_array( $_POST['evt_footer_url'] ) ? wp_unslash( $_POST['evt_footer_url'] ) : array(); 
++			$rotulos = isset( $_POST['evt_footer_label'] ) && is_array( $_POST['evt_footer_label'] ) ? wp_unslash( $_POST['evt_footer_label'] ) : array();
++			$urls    = isset( $_POST['evt_footer_url'] ) && is_array( $_POST['evt_footer_url'] ) ? wp_unslash( $_POST['evt_footer_url'] ) : array();
+@@ -28117 +28256 @@ D-03
+-				'meta_query'       => array( 
++				'meta_query'       => array(
+@@ -28178,4 +28317,4 @@ D-03
+-			<?php if ( isset( $_GET['updated'] ) && 'synced' === $_GET['updated'] && ! empty( $_GET['msg'] ) ) : ?>
+-				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( (string) $_GET['msg'] ) ) ); ?></p></div>
+-			<?php elseif ( isset( $_GET['error'] ) && ! empty( $_GET['error'] ) ) : ?>
+-				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( (string) $_GET['error'] ) ) ); ?></p></div>
++			<?php if ( isset( $_GET['updated'] ) && 'synced' === $_GET['updated'] && ! empty( $_GET['msg'] ) ) :?>
++				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( (string) $_GET['msg'] ) ) );?></p></div>
++			<?php elseif ( isset( $_GET['error'] ) && ! empty( $_GET['error'] ) ) :?>
++				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( (string) $_GET['error'] ) ) );?></p></div>
+@@ -28454,0 +28594 @@ D-01
++}
+@@ -28502,0 +28643 @@ D-01
++if ( ! class_exists( 'Evt\App', false ) ) {
+@@ -28602,0 +28744 @@ D-01
++}
