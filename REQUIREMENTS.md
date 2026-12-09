@@ -1074,8 +1074,10 @@ preparada y la etiqueta **sin crear**.
    2026-12-08 en el `readme.txt` público del plugin y en el feed). wp-env
    instala la última estable, hoy 4.2.0. Se mantiene la matriz de R-6.7 con las
    dos versiones: 3.9.6 es la de producción y 4.2.0, la que llegará al
-   actualizar. Propuesta nueva: que la plantilla de `.wp-env.json` fije 3.9.6,
-   para que se desarrolle contra lo que hay en producción.
+   actualizar. *Decidido* en el PR #14: el `.wp-env.json` del kit fija Code
+   Snippets 3.9.6, y con ella WordPress 6.9.5 (ADR-0008), hasta que producción
+   se actualice. La plantilla no lleva `.wp-env.json` (R-12.1); la versión que
+   fija cada aplicativo queda para su PR de migración.
 2. **Interpolaciones en eventos, procedimientos y el aplicativo privado (D-02).** Con el arreglo
    de formación, esos tres no pueden generar su bundle sin tocar antes su
    código (6, 7 y 4 casos). Propuesta: el golden las declara como diagnósticos
