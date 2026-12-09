@@ -161,7 +161,7 @@ final class HtmlBundle {
 	 * @return string The type, or an empty string if it is not webp, png or jpg.
 	 */
 	private static function type( string $path ): string {
-		return self::TYPES[ pathinfo( $path, PATHINFO_EXTENSION ) ] ?? '';
+		return self::TYPES[ strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ] ?? '';
 	}
 
 	/**

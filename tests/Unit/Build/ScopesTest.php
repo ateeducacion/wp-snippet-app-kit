@@ -23,17 +23,19 @@ final class ScopesTest extends TestCase {
 	public function test_aliases(): void {
 		$tokens = Tokens::parse(
 			"<?php\nnamespace Evt;\nuse Evt\\Core\\{Base, Other as O, function f, const C};\nuse \\Evt\\X;\nuse Y as Z, W\\V;\nuse function g;\nuse Far\\Myfunction as F;\n"
-			. "use \\Grp\\{Last};\nclass K {\n\tuse T {}\n}\n\$c = function () use ( \$a ) {};\n"
+			. "use \\Grp\\{Last};\nuse Up\\Base AS P;\nuse Tr\\{Comma,};\nuse Kw\\{FUNCTION h, CONST D};\nclass K {\n\tuse T {}\n}\n\$c = function () use ( \$a ) {};\n"
 		);
 		$this->assertSame(
 			array(
-				'base' => 'Evt\\Core\\Base',
-				'o'    => 'Evt\\Core\\Other',
-				'x'    => 'Evt\\X',
-				'z'    => 'Y',
-				'v'    => 'W\\V',
-				'f'    => 'Far\\Myfunction',
-				'last' => 'Grp\\Last',
+				'base'  => 'evt\\core\\base',
+				'o'     => 'evt\\core\\other',
+				'x'     => 'evt\\x',
+				'z'     => 'y',
+				'v'     => 'w\\v',
+				'f'     => 'far\\myfunction',
+				'last'  => 'grp\\last',
+				'p'     => 'up\\base',
+				'comma' => 'tr\\comma',
 			),
 			Scopes::aliases( $tokens )
 		);

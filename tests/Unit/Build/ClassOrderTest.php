@@ -21,6 +21,7 @@ final class ClassOrderTest extends TestCase {
 	 * before, even if again later, outside the bundle or by an anonymous
 	 * class is no problem, and neither is a class declared inside a
 	 * function, a method or a closure, which exists only once it runs.
+	 * An import with `AS` or in a group with a trailing comma resolves too.
 	 */
 	public function test_late(): void {
 		$units = array(
@@ -29,6 +30,7 @@ final class ClassOrderTest extends TestCase {
 				. "class Child extends Base {}\nclass Kid extends CoreBase {}\nclass Page extends Admin\\Page {}\nclass Fq extends \\Evt\\Late {}\n"
 				. "class Rel extends namespace\\Late {}\nclass Wp extends \\WP_List_Table {}\nclass Early extends Done {}\nclass Upper extends BASE {}\n"
 				. "\$x = new class extends Base {};\n",
+			'src/Evt/Alias.php'      => "<?php\nnamespace Evt;\nuse Evt\\Core\\Base AS P;\nuse Evt\\Admin\\{Page,};\nclass X extends P {}\nclass Y extends Page {}\n",
 			'src/Evt/Base.php'       => "<?php\nnamespace Evt;\nclass Base {}\nclass Late {}\nclass Done {}\n",
 			'src/Evt/Core/Base.php'  => "<?php\nnamespace Evt\\Core;\nclass Base {}\n",
 			'src/Evt/Admin/Page.php' => "<?php\nnamespace Evt\\Admin;\nclass Page {}\n",
@@ -44,6 +46,8 @@ final class ClassOrderTest extends TestCase {
 				'src/Evt/Child.php:9: la clase `Fq` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Base.php:4; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Child.php:10: la clase `Rel` extiende `namespace\\Late`, que el bundle declara más abajo, en src/Evt/Base.php:4; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `namespace\\Late` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Child.php:13: la clase `Upper` extiende `BASE`, que el bundle declara más abajo, en src/Evt/Base.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `BASE` tiene que ir antes, en load-order.php o en su unidad',
+				'src/Evt/Alias.php:5: la clase `X` extiende `P`, que el bundle declara más abajo, en src/Evt/Core/Base.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `P` tiene que ir antes, en load-order.php o en su unidad',
+				'src/Evt/Alias.php:6: la clase `Y` extiende `Page`, que el bundle declara más abajo, en src/Evt/Admin/Page.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `Page` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Global.php:2: la clase `G` extiende `H`, que el bundle declara más abajo, en src/Evt/Global.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `H` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Inner.php:6: la clase `Top` extiende `Later`, que el bundle declara más abajo, en src/Evt/Inner.php:7; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `Later` tiene que ir antes, en load-order.php o en su unidad',
 			),

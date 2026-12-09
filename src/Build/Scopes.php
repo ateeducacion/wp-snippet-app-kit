@@ -51,7 +51,7 @@ final class Scopes {
 	 * All the `use` of the unit count, whatever namespace they are in.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens.
-	 * @return array<string, string> Full name of each, by its alias in lower case.
+	 * @return array<string, string> Full name of each, by its alias, both in lower case.
 	 */
 	public static function aliases( array $tokens ): array {
 		return array_column( array_merge( array(), ...self::statements( $tokens ) ), 1, 0 );
@@ -134,15 +134,15 @@ final class Scopes {
 	 *
 	 * @param string $text Its tokens between `use` and `;`, joined by spaces:
 	 *                     `A\B as C , D` or `A \ { B , function f }`.
-	 * @return array<int, array{string, string}> Alias in lower case and full name of each.
+	 * @return array<int, array{string, string}> Alias and full name of each, in lower case.
 	 */
 	private static function imported( string $text ): array {
-		$halves = explode( ' \\ { ', rtrim( $text, ' }' ) );
+		$halves = explode( ' \\ { ', rtrim( strtolower( $text ), ' },' ) );
 		$prefix = implode( '', array_slice( $halves, 0, -1 ) );
 		return array_map(
 			static function ( string $item ) use ( $prefix ): array {
 				$parts = explode( ' as ', $item );
-				return array( strtolower( array_reverse( explode( '\\', array_reverse( $parts )[0] ) )[0] ), ltrim( $prefix . '\\' . $parts[0], '\\' ) );
+				return array( array_reverse( explode( '\\', array_reverse( $parts )[0] ) )[0], ltrim( $prefix . '\\' . $parts[0], '\\' ) );
 			},
 			array_filter( explode( ' , ', array_reverse( $halves )[0] ), static fn ( string $item ): bool => 1 !== preg_match( '/^(?:function|const) /', $item ) )
 		);

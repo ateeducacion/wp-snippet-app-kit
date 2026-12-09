@@ -164,19 +164,27 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
-	 * Files listed in `ignore` are not units, whatever their name, and
-	 * `load-order.php` never is one, even when `ignore` leaves it out.
+	 * Files listed in `ignore` are not units, whatever their name and however
+	 * the entry is written, and `load-order.php` never is one, even when
+	 * `ignore` leaves it out. A `.PHP` file is a unit too.
 	 */
 	public function test_ignore(): void {
 		$this->assertSame(
-			array( array(), array( 'src/Evt/bootstrap.php:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle' ) ),
+			array(
+				array(),
+				array(
+					'src/Evt/Upper.PHP:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle',
+					'src/Evt/bootstrap.php:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle',
+				),
+			),
 			self::read(
 				array(
 					'load-order.php' => "<?php\nreturn array();\n",
 					'bootstrap.php'  => '<?php',
 					'dev/Seed.php'   => '<?php',
+					'Upper.PHP'      => '<?php',
 				),
-				array( 'dev/Seed.php' )
+				array( './dev//Seed.php' )
 			)
 		);
 	}

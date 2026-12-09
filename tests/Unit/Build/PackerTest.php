@@ -253,6 +253,7 @@ final class PackerTest extends TestCase {
 		$this->assertSame(
 			array(
 				'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro',
+				'snippet-app.json:/bundles/1/type: es otro bundle `src`, con las mismas unidades y la misma guarda, `EVT_BUNDLE_LOADED`, que /bundles/0, y el que cargue después no haría nada; deje uno',
 				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
 				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
 				'src/Evt/Sub/A.php:3: la clase `A` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Late.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',

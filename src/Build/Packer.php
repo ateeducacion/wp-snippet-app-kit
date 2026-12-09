@@ -43,7 +43,7 @@ final class Packer {
 		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			self::unique( array_merge( $problems, self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
+			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
 		);
 	}
 
@@ -118,6 +118,22 @@ final class Packer {
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
 			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
+		);
+	}
+
+	/**
+	 * The problems of a second `src` bundle: both would carry the same units
+	 * behind the same guard, and the one that loads later would do nothing.
+	 *
+	 * @param array<mixed> $types    `type` of each bundle.
+	 * @param string       $constant The guard, `<PREFIX>_BUNDLE_LOADED`.
+	 * @return list<Diagnostic> One for each `src` bundle after the first.
+	 */
+	private static function sources( array $types, string $constant ): array {
+		$sources = array_keys( $types, 'src', true );
+		return array_map(
+			static fn ( int $i ): Diagnostic => new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i, 'type' ), 'es otro bundle `src`, con las mismas unidades y la misma guarda, `' . $constant . '`, que ' . Diagnostic::pointer( '', 'bundles', $sources[0] ) . ', y el que cargue después no haría nada; deje uno' ),
+			array_slice( $sources, 1 )
 		);
 	}
 

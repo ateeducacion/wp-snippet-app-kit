@@ -118,7 +118,7 @@ final class UnitReader {
 
 	/**
 	 * Whether a token names the kit's development code: as written, or for a
-	 * qualified name, through what the unit imports.
+	 * qualified name also through what the unit imports.
 	 *
 	 * @param \PhpToken             $token   The token.
 	 * @param array<string, string> $aliases What the unit imports, by alias.
@@ -127,7 +127,7 @@ final class UnitReader {
 	private static function names_kit( \PhpToken $token, array $aliases ): bool {
 		return match ( true ) {
 			$token->is( array( T_COMMENT, T_DOC_COMMENT ) ) => false,
-			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, Scopes::resolve( $token->text, '', $aliases ) ),
+			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text . ' ' . Scopes::resolve( $token->text, '', $aliases ) ),
 			default => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ),
 		};
 	}

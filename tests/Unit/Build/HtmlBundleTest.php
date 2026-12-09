@@ -52,13 +52,15 @@ final class HtmlBundleTest extends TestCase {
 
 	/**
 	 * R-4.6.2: the images may sit next to the page, also at the root of the
-	 * project; only images count as unused, and a name is only an image's
-	 * at the start of a path or a word.
+	 * project; only images, with their extension in any case, count as
+	 * unused, and a name is only an image's at the start of a path or a word.
 	 */
 	public function test_images_next_to_the_page(): void {
 		$root = TempDir::project(
 			array(
-				'page.html'       => "<img src=\"a.png\">\n<img src=\"./mia.png\"> mia.png\n<p>a_png</p>\n",
+				'page.html'       => "<img src=\"a.png\">\n<img src=\"./mia.png\"> mia.png\n<p>a_png</p>\n<img src=\"C.PNG\">\n",
+				'C.PNG'           => 'c',
+				'D.JPG'           => 'd',
 				'a.png'           => 'a',
 				'mia.png'         => 'm',
 				'b.webp'          => 'b',
@@ -69,6 +71,7 @@ final class HtmlBundleTest extends TestCase {
 		);
 		$this->assertSame(
 			array(
+				'D.JPG:1: ninguna imagen de page.html la usa',
 				'b.webp:1: ninguna imagen de page.html la usa',
 				'page.html:2: nombra `mia.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
 			),

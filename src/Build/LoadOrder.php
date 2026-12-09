@@ -48,7 +48,7 @@ final class LoadOrder {
 					),
 					array_map(
 						static fn ( string $unit ): Diagnostic => new Diagnostic( $source . '/' . $unit, 1, 'no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle' ),
-						array_diff( self::units( $root . '/' . $source ), $paths, $ignore, array( 'load-order.php' ) )
+						array_diff( self::units( $root . '/' . $source ), $paths, array_map( static fn ( string $path ): string => Files::normal( $path ), $ignore ), array( 'load-order.php' ) )
 					)
 				)
 			),
@@ -137,6 +137,6 @@ final class LoadOrder {
 			array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) )
 		);
 		// Hidden files and directories are left out, as Files::names() leaves them out.
-		return array_filter( $files, static fn ( string $file ): bool => str_ends_with( $file, '.php' ) && ! str_contains( '/' . $file, '/.' ) );
+		return array_filter( $files, static fn ( string $file ): bool => str_ends_with( strtolower( $file ), '.php' ) && ! str_contains( '/' . $file, '/.' ) );
 	}
 }
