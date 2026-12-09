@@ -141,6 +141,33 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   aplicativo (job `consumers`, ADR-0010). Mientras un aplicativo no tenga su
   `snippet-app.json`, el resultado solo se informa en el resumen. Cuando lo
   tenga, un cambio del kit que impida generar sus bundles no se podrá mezclar.
+- `make/common.mk`, el `Makefile` que cada aplicativo incluye con los
+  objetivos de hoy: `help`, `install`, `bundle`, `up`, `down`, `provision`,
+  `sync-snippets`, `test`, `coverage`, `lint`, `fix`, `phpmd`, `check`,
+  `playground`, `skills-sync` y `check-skills`. El montaje y los puertos de
+  wp-env salen de `snippet-app.json`, y la URL de un subsitio se pasa con
+  `APP_URL=` en lugar de `EVT_URL=` y los demás. Diferencias con los de hoy:
+  - `sync-snippets` comprueba los snippets en una petición aparte, así que
+    `make provision` se para si alguno no sobrevive al guardado.
+  - `provision` ejecuta los scripts de `provision[]` del manifiesto.
+  - `check` también comprueba que los bundles están al día
+    (`check-bundles`).
+  - Las comprobaciones propias del aplicativo van en `SNIPPET_APP_CHECK`, y las
+    líneas propias de `make up` en una regla `up-info::`.
+  - Un objetivo nombrado en `SNIPPET_APP_OVERRIDES` lo define el aplicativo,
+    sin avisos de `make`.
+
+  `templates/consumer/Makefile` es el de un aplicativo nuevo, y desde un clon
+  sin `vendor/` instala las dependencias antes de seguir (ADR-0011).
+- Presets en `config/`:
+  - `phpcs.xml`: WPCS 3 y PHPCompatibilityWP con PHP 8.3 como suelo.
+  - `phpmd.xml`: los umbrales de los aplicativos.
+  - `phpunit.xml.dist`: la plantilla, con un bootstrap que carga el código y los
+    snippets sueltos, sin los bundles del manifiesto.
+
+  Un aplicativo referencia los dos primeros desde los suyos. Las rutas de
+  `<file>` y las exclusiones de PHPMD se quedan en el aplicativo, porque se
+  resuelven desde el fichero que las nombra.
 
 ### Limitaciones conocidas
 

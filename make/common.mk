@@ -1,0 +1,235 @@
+# The targets every app shares (R-8.1). The app's Makefile includes this file;
+# a target named in SNIPPET_APP_OVERRIDES before the include is left to the app,
+# which then defines it without make warning about a second recipe (R-8.2).
+# Written for GNU Make 3.81, the one macOS ships, and later.
+
+# The mount and the ports of wp-env come from the manifest and nowhere else
+# (R-8.4). PHP reads it, because every app already needs PHP, and only once:
+# the mount, the ports and the source, with "-" for a missing one, and then
+# the provision scripts.
+SNIPPET_APP_MANIFEST := $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo implode(" ", array_merge(array($$m["wp_env"]["mount"] ?? "-", $$m["wp_env"]["port"] ?? "-", $$m["wp_env"]["tests_port"] ?? "-", $$m["source"] ?? "-"), (array) ($$m["provision"] ?? array())));')
+
+APP_MOUNT := $(filter-out -,$(word 1,$(SNIPPET_APP_MANIFEST)))
+APP_PORT := $(filter-out -,$(word 2,$(SNIPPET_APP_MANIFEST)))
+APP_TESTS_PORT := $(filter-out -,$(word 3,$(SNIPPET_APP_MANIFEST)))
+APP_SOURCE := $(filter-out -,$(word 4,$(SNIPPET_APP_MANIFEST)))
+APP_PROVISION := $(wordlist 5,$(words $(SNIPPET_APP_MANIFEST)),$(SNIPPET_APP_MANIFEST))
+
+# The package by its real name: the bare `wp-env` makes npx fetch an unrelated
+# package when the dependency is not installed.
+WP_ENV ?= npx @wordpress/env
+SNIPPET_APP ?= vendor/bin/snippet-app
+PHPMD_FORMAT ?= text
+PHPMD_EXTRA ?=
+
+# On a multisite network WP-CLI acts on the main site unless told otherwise:
+#   make provision APP_URL=http://localhost:8888/subsitio
+APP_URL ?=
+WP_URL = $(if $(APP_URL),--url=$(APP_URL),)
+
+# The app's own checks, which `check` runs before the tests. Set it before the
+# include, because make reads prerequisites as it reads the rule:
+#   SNIPPET_APP_CHECK = check-public check-provision test-js
+SNIPPET_APP_CHECK ?=
+
+# A subcommand of the CLI inside WordPress, from the app's mount (R-7.4).
+snippet_app_wp = $(WP_ENV) run cli --env-cwd=$(APP_MOUNT) wp $(WP_URL) eval-file $(SNIPPET_APP)
+
+.DEFAULT_GOAL := help
+
+# ─── Ayuda ────────────────────────────────────────────────────────────────────
+
+# The app's Makefile comes first in MAKEFILE_LIST, so its description of a
+# target it redefines wins.
+ifeq ($(filter help,$(SNIPPET_APP_OVERRIDES)),)
+help: ## Muestra esta ayuda
+	@echo "Comandos disponibles:"
+	@echo ""
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; !seen[$$1]++ {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+endif
+
+# ─── Instalación y entorno (Docker, wp-env) ───────────────────────────────────
+
+ifeq ($(filter install,$(SNIPPET_APP_OVERRIDES)),)
+install: ## Instala las dependencias de Composer y npm en el host
+	composer install
+	[ ! -f package.json ] || npm install
+endif
+
+ifeq ($(filter bundle,$(SNIPPET_APP_OVERRIDES)),)
+bundle: ## Genera los bundles de snippet-app.json
+	$(SNIPPET_APP) bundle
+endif
+
+ifeq ($(filter check-docker,$(SNIPPET_APP_OVERRIDES)),)
+check-docker:
+	@docker version > /dev/null || (echo "" && echo "Error: Docker no está en marcha. Arranca Docker e inténtalo de nuevo." && echo "" && exit 1)
+endif
+
+ifeq ($(filter start-if-not-running,$(SNIPPET_APP_OVERRIDES)),)
+start-if-not-running: check-docker
+	@if [ "$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$(APP_PORT))" = "000" ]; then \
+		echo "El entorno no está en marcha. Arrancando wp-env..."; \
+		$(WP_ENV) start --update; \
+	else \
+		echo "El entorno ya está en marcha en el puerto $(APP_PORT); no se arranca de nuevo."; \
+	fi
+endif
+
+# The app adds its own lines, such as its screens and demo users, with a
+# double-colon rule of its own, which make runs after this one:
+#   up-info::
+#   	@echo "  Aplicativo:       http://localhost:$(APP_PORT)/gestion/"
+up-info::
+	@:
+
+ifeq ($(filter up,$(SNIPPET_APP_OVERRIDES)),)
+up: check-docker start-if-not-running ## Arranca el entorno de desarrollo y lo provisiona
+	@$(MAKE) provision
+	@echo ""
+	@echo "Entorno listo:"
+	@echo "  Sitio:            http://localhost:$(APP_PORT)"
+	@echo "  Administración:   http://localhost:$(APP_PORT)/wp-admin/"
+	@echo "  Entorno de tests: http://localhost:$(APP_TESTS_PORT)"
+	@echo "  Credenciales:     admin / password"
+	@$(MAKE) --no-print-directory up-info
+endif
+
+ifeq ($(filter down,$(SNIPPET_APP_OVERRIDES)),)
+down: ## Para el entorno de desarrollo
+	$(WP_ENV) stop
+endif
+
+# ─── Provisión y snippets ─────────────────────────────────────────────────────
+
+# Only the language may fail: a script of `provision` that fails stops it.
+ifeq ($(filter provision,$(SNIPPET_APP_OVERRIDES)),)
+provision: ## Provisiona: idioma, bundles, snippets y los scripts de provision
+	@echo "Instalando el idioma es_ES..."
+	@$(WP_ENV) run cli wp $(WP_URL) language core install es_ES --activate || echo "AVISO: no se pudo instalar o activar es_ES; se continúa con el idioma disponible."
+	@$(MAKE) bundle
+	@$(MAKE) sync-snippets
+	@for script in $(APP_PROVISION); do \
+		echo "Ejecutando $$script..."; \
+		$(WP_ENV) run cli wp $(WP_URL) eval-file $(APP_MOUNT)/$$script || exit 1; \
+	done
+endif
+
+# The check runs in a request of its own: in the one that synced, the code
+# just saved has not run yet (R-6.9).
+ifeq ($(filter sync-snippets,$(SNIPPET_APP_OVERRIDES)),)
+sync-snippets: ## Sincroniza los snippets con Code Snippets y comprueba que sobreviven
+	@echo "Sincronizando snippets..."
+	@$(snippet_app_wp) sync-snippets
+	@$(snippet_app_wp) check-snippets
+endif
+
+ifeq ($(filter check-snippets,$(SNIPPET_APP_OVERRIDES)),)
+check-snippets: start-if-not-running ## Comprueba que los snippets cargan y sobreviven al guardado
+	@$(snippet_app_wp) check-snippets
+endif
+
+# ─── Tests ────────────────────────────────────────────────────────────────────
+
+# PHPUnit does not load a loose file whose name is not its class, so FILE=
+# becomes a filter on the class it declares; FILTER= narrows it to a method.
+ifeq ($(filter test,$(SNIPPET_APP_OVERRIDES)),)
+test: start-if-not-running ## Ejecuta los tests de PHPUnit (admite FILE=... y FILTER=...)
+	@CMD="./vendor/bin/phpunit"; PATRON="$(FILTER)"; \
+	if [ -n "$(FILE)" ]; then \
+		CLASE=$$(grep -m1 -oE '^class +[A-Za-z0-9_]+' "$(FILE)" | awk '{print $$2}'); \
+		test -n "$$CLASE" || { echo "No encuentro la clase de test en $(FILE)"; exit 1; }; \
+		PATRON="^$$CLASE::.*$(FILTER)"; \
+	fi; \
+	if [ -n "$$PATRON" ]; then CMD="$$CMD --filter $$PATRON"; fi; \
+	$(WP_ENV) run tests-cli --env-cwd=$(APP_MOUNT) $$CMD --colors=always
+endif
+
+# Xdebug is only in the containers if wp-env started with it, so coverage
+# restarts it with Xdebug and then without, which is faster. CI throws the
+# machine away, so it does not restart.
+ifeq ($(filter coverage,$(SNIPPET_APP_OVERRIDES)),)
+coverage: ## Mide la cobertura del código del aplicativo (reinicia wp-env con Xdebug)
+	@$(WP_ENV) start --xdebug=coverage
+	@$(WP_ENV) run tests-cli --env-cwd=$(APP_MOUNT) ./vendor/bin/phpunit \
+		--coverage-filter $(APP_SOURCE) --coverage-text --coverage-clover coverage.xml; \
+	ESTADO=$$?; \
+	[ -n "$$CI" ] || $(WP_ENV) start > /dev/null; \
+	exit $$ESTADO
+endif
+
+# ─── Lint y calidad de código ─────────────────────────────────────────────────
+
+ifeq ($(filter lint,$(SNIPPET_APP_OVERRIDES)),)
+lint: ## Comprueba el estilo del código con PHPCS
+	./vendor/bin/phpcs
+endif
+
+# phpcbf exits with 1 when it fixed something.
+ifeq ($(filter fix,$(SNIPPET_APP_OVERRIDES)),)
+fix: ## Corrige automáticamente el estilo del código con PHPCBF
+	./vendor/bin/phpcbf || [ $$? -eq 1 ]
+endif
+
+# error_reporting hides PHPMD's own deprecation notices on PHP 8.4 and later.
+# Each --exclude is a pattern anchored between slashes, because PHPMD compares
+# it with the absolute path.
+ifeq ($(filter phpmd,$(SNIPPET_APP_OVERRIDES)),)
+phpmd: ## Ejecuta PHP Mess Detector con las reglas de phpmd.xml
+	@php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd analyze . --format $(PHPMD_FORMAT) --ruleset phpmd.xml --exclude "*/vendor/*" --exclude "*/node_modules/*" --exclude "*/wp/*" --exclude "*/.local/*" $(PHPMD_EXTRA)
+endif
+
+ifeq ($(filter check-bundles,$(SNIPPET_APP_OVERRIDES)),)
+check-bundles: ## Comprueba el manifiesto, que los bundles están al día y .wp-env.json
+	$(SNIPPET_APP) check
+endif
+
+ifeq ($(filter check,$(SNIPPET_APP_OVERRIDES)),)
+check: lint phpmd check-bundles check-skills $(SNIPPET_APP_CHECK) test ## Ejecuta lint, phpmd, check-bundles, check-skills, las comprobaciones del aplicativo y los tests
+endif
+
+# ─── WordPress Playground (local, sin Docker) ─────────────────────────────────
+
+ifeq ($(filter playground,$(SNIPPET_APP_OVERRIDES)),)
+playground: ## Arranca WordPress Playground local (sin Docker) con el repo montado
+	npx @wp-playground/cli@latest server \
+		--blueprint=blueprint-local.json \
+		--mount=.:/wordpress/$(APP_MOUNT) \
+		--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \
+		--login
+endif
+
+# ─── Skills de agentes ────────────────────────────────────────────────────────
+#
+# The canonical ones live in .agents/skills/ and .claude/skills/ holds a copy,
+# not a link: links do not work on Windows without enabling them, and
+# `gh skill` copies too. `make check` checks that the copies match.
+
+ifeq ($(filter skills-sync,$(SNIPPET_APP_OVERRIDES)),)
+skills-sync: ## Iguala .claude/skills/ con las canónicas de .agents/skills/
+	@rm -rf .claude/skills
+	@mkdir -p .claude/skills
+	@for d in .agents/skills/*/; do [ ! -d "$$d" ] || cp -R "$$d" ".claude/skills/$$(basename $$d)"; done
+	@echo "Skills sincronizadas: $$(ls -1 .claude/skills | wc -l | tr -d ' ')"
+endif
+
+ifeq ($(filter check-skills,$(SNIPPET_APP_OVERRIDES)),)
+check-skills: ## Comprueba que las dos copias de las skills son iguales
+	@salida=0; vistas=" "; \
+	for d in .agents/skills/*/ .claude/skills/*/; do \
+		[ -d "$$d" ] || continue; \
+		n=$$(basename "$$d"); \
+		case "$$vistas" in *" $$n "*) continue ;; esac; \
+		vistas="$$vistas$$n "; \
+		if [ ! -d ".agents/skills/$$n" ] || [ ! -d ".claude/skills/$$n" ]; then \
+			echo "Skills: $$n está en una carpeta y no en la otra."; salida=1; \
+		elif ! diff -r ".agents/skills/$$n" ".claude/skills/$$n" > /dev/null 2>&1; then \
+			echo "Skills: $$n no coincide entre .agents/ y .claude/."; salida=1; \
+		fi; \
+	done; \
+	if [ "$$salida" != "0" ]; then echo "Ejecute: make skills-sync"; exit 1; fi; \
+	echo "Skills: las dos copias coinciden."
+endif
+
+.PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check playground skills-sync check-skills

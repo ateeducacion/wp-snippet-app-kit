@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<ruleset name="wp-snippet-app-kit">
+	<description>The PHPCS rules the apps share (R-9.1).</description>
+
+	<!--
+	An app references this file from its own .phpcs.xml.dist and adds what is
+	its own: the files to check, which are relative to the ruleset that names
+	them, and its capabilities, with extend="true" so as not to lose these:
+
+	<file>src</file>
+	<rule ref="vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml"/>
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array" extend="true">
+				<element value="eje_manage_app"/>
+			</property>
+		</properties>
+	</rule>
+	-->
+
+	<!-- The bundles are generated from src/, which is what gets checked. -->
+	<exclude-pattern>/snippets/.*\.bundle\.php$</exclude-pattern>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/wp/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<rule ref="WordPress">
+		<!-- Snippets, eval-file scripts and tests do not follow the class-file naming scheme. -->
+		<exclude name="WordPress.Files.FileName"/>
+		<!-- eval-file scripts run in global scope and assign local working variables. -->
+		<exclude name="WordPress.WP.GlobalVariablesOverride"/>
+	</rule>
+
+	<!-- The tools under build/ run from the command line, outside WordPress, and
+	     the packer serialises with var_export(). -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/build/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DevelopmentFunctions.error_log_var_export">
+		<exclude-pattern>/build/*</exclude-pattern>
+	</rule>
+
+	<!-- WPFront User Role Editor's, which every app checks. -->
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="switch_users"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- PHP 8.3 or later in production (ADR-0006). PHPCompatibility 9.3.5 has no
+	     sniff for PHP 8, so this catches only what earlier versions removed
+	     (open question 16). PHPCS reads this file after the app's, so this
+	     value wins over an app's <config>; `runtime-set testVersion` changes it. -->
+	<config name="testVersion" value="8.3-"/>
+	<rule ref="PHPCompatibilityWP"/>
+</ruleset>

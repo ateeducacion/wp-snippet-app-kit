@@ -3,6 +3,7 @@ parameters:
 	level: max
 	paths:
 		- bin/snippet-app
+		- config
 		- src
 		- scripts
 		- tests

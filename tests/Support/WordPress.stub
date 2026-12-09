@@ -2,7 +2,8 @@
 /**
  * What PHPStan needs to know of WordPress and Code Snippets: only what the
  * adapter and the wordpress suite call, with the types that the plugin's
- * fields have in 3.9.6 and 4.2.0.
+ * fields have in 3.9.6 and 4.2.0, and what config/bootstrap.php calls of the
+ * WordPress test suite and of yoast/wp-test-utils.
  *
  * @package SnippetAppKit
  */
@@ -196,7 +197,30 @@ namespace Code_Snippets\Model {
 	}
 }
 
+namespace Yoast\WPTestUtils\WPIntegration {
+
+	/**
+	 * Where the WordPress test suite is.
+	 *
+	 * @return string|false Its path, with a trailing slash, or false.
+	 */
+	function get_path_to_wp_test_dir(): string|false {}
+
+	/**
+	 * Loads the WordPress test suite and the polyfills.
+	 */
+	function bootstrap_it(): void {}
+}
+
 namespace {
+
+	/**
+	 * Adds a hook before WordPress is loaded.
+	 *
+	 * @param string   $hook     The hook.
+	 * @param callable $callback The callback.
+	 */
+	function tests_add_filter( string $hook, callable $callback ): void {}
 
 	/**
 	 * WordPress's database object.

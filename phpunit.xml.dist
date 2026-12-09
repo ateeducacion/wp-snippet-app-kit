@@ -30,6 +30,9 @@
         <testsuite name="cli">
             <directory>tests/Cli</directory>
         </testsuite>
+        <testsuite name="make">
+            <directory>tests/Make</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

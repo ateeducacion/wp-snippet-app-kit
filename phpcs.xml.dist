@@ -3,6 +3,7 @@
 	<description>WordPress Coding Standards 3 for the kit (R-2.6.1).</description>
 
 	<file>bin/snippet-app</file>
+	<file>config</file>
 	<file>src</file>
 	<file>scripts</file>
 	<file>tests</file>
@@ -23,9 +24,11 @@
 
 	<!--
 	Everything in the kit except src/Dev/ runs from the command line, outside
-	WordPress: there is no WP_Filesystem nor HTML output to escape there.
+	WordPress, or, like config/bootstrap.php, before WordPress loads: there is
+	no WP_Filesystem nor HTML output to escape there.
 	-->
 	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/config/*</exclude-pattern>
 		<exclude-pattern>/src/(Build|Manifest|Cli)/*</exclude-pattern>
 		<exclude-pattern>/scripts/*</exclude-pattern>
 		<exclude-pattern>/tests/*</exclude-pattern>
