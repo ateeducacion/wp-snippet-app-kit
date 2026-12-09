@@ -137,6 +137,10 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   petición que los sincronizó todavía corre el código de antes. Son los
   `sync-snippets` y `snippet-check` de hoy. `skills:sync`, `skills:check` e
   `init` llegarán con las skills y las plantillas.
+- En cada PR del kit, el CI genera con ese kit los bundles del `main` de cada
+  aplicativo (job `consumers`, ADR-0010). Mientras un aplicativo no tenga su
+  `snippet-app.json`, el resultado solo se informa en el resumen. Cuando lo
+  tenga, un cambio del kit que impida generar sus bundles no se podrá mezclar.
 
 ### Limitaciones conocidas
 

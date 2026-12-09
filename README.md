@@ -16,8 +16,8 @@ despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/
 > byte con los bundles de los cuatro aplicativos públicos y con la reescritura
 > del namespace del kit, la sincronización con Code Snippets, probada contra
 > el plugin real en sus versiones 3.9.6 y 4.2.0, y la CLI, `vendor/bin/snippet-app`
-> (hito 7 de 11). Falta el job `consumers` del mismo hito; el `Makefile` común
-> llega en el siguiente de [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
+> (hito 7 de 11). El `Makefile` común llega en el siguiente de
+> [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:

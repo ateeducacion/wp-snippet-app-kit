@@ -1,6 +1,6 @@
 <?php
 /**
- * Policy of the kit's GitHub Actions configuration (R-14.1, R-14.2, R-14.4).
+ * Policy of the kit's GitHub Actions configuration (R-4.7.3, R-14.1 to R-14.4).
  *
  * @package SnippetAppKit
  */
@@ -118,7 +118,7 @@ final class WorkflowPolicyTest extends TestCase {
 	public function test_ci_runs_the_gates(): void {
 		$ci   = self::workflows()['ci.yml'] ?? '';
 		$jobs = self::jobs( $ci );
-		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'workflows', 'summary' ) as $job ) {
+		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'consumers', 'workflows', 'summary' ) as $job ) {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
@@ -148,6 +148,31 @@ final class WorkflowPolicyTest extends TestCase {
 		}
 		$this->assertStringContainsString( 'actions/dependency-review-action', self::workflows()['dependency-review.yml'] ?? '' );
 		$this->assertMatchesRegularExpression( '/^on:\n  pull_request:/m', self::workflows()['dependency-review.yml'] ?? '' );
+	}
+
+	/**
+	 * R-14.3, R-4.7.3: `consumers` generates, with the kit of the checkout,
+	 * the bundles of each app's main; it fails only for an app that has
+	 * migrated; the private app comes from secrets, which forks do not get,
+	 * and prints no content.
+	 */
+	public function test_consumers(): void {
+		$ci  = self::workflows()['ci.yml'] ?? '';
+		$job = self::jobs( $ci )['consumers'] ?? '';
+		$this->assertStringContainsString( 'app: [eventos, formacion, procedimientos, psicologia-educativa, privado]', $job );
+		foreach ( array( 'eventos', 'formacion', 'procedimientos', 'psicologia-educativa' ) as $app ) {
+			$this->assertFileExists( __DIR__ . "/../fixtures/consumers/{$app}/snippet-app.json", "consumers: {$app} sin manifiesto de reserva" );
+		}
+		foreach ( array( "format('ateeducacion/wp-{0}', matrix.app)", 'ref: main', 'composer config platform.php 8.3.0', '\'{"type": "path", "url": "../kit"', 'cmp -s', '[ "$migrated" = no ] || [ "$code" = 0 ]', 'GITHUB_STEP_SUMMARY' ) as $step ) {
+			$this->assertStringContainsString( $step, $job, "consumers: {$step}" );
+		}
+		foreach ( array( "HAS_PRIVATE_TOKEN: \${{ secrets.CONSUMERS_TOKEN != '' }}", "if: matrix.app != 'privado' || env.HAS_PRIVATE_TOKEN == 'true'", "token: \${{ matrix.app == 'privado' && secrets.CONSUMERS_TOKEN || github.token }}", "matrix.app == 'privado' && secrets.CONSUMERS_PRIVATE_REPO", "if [ \"\$APP\" = privado ]; then\n            log=/dev/null", "composer require --dev --no-interaction --no-progress 'ateeducacion/wp-snippet-app-kit:*@dev' > \"\$log\" 2>&1", 'vendor/bin/snippet-app bundle > "$log" 2> "$RUNNER_TEMP/diagnostics"', "if [ \"\$APP\" != privado ]; then\n            cat \"\$RUNNER_TEMP/diagnostics\"" ) as $private ) {
+			$this->assertStringContainsString( $private, $job, "consumers, aplicativo privado: {$private}" );
+		}
+		$this->assertSame( 2, substr_count( $job, 'secrets.CONSUMERS_TOKEN' ), 'el token solo llega al paso que clona' );
+		$this->assertDoesNotMatchRegularExpression( '/^ +[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$/m', $job, 'ningún secreto entra entero en el entorno' );
+		$this->assertDoesNotMatchRegularExpression( '/\bdiff\b/', $job, 'consumers no imprime diferencias (R-4.7.3)' );
+		$this->assertStringNotContainsString( 'pull_request_target', $ci, 'los PR desde forks no reciben secretos' );
 	}
 
 	/**
