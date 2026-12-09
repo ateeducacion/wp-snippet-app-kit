@@ -8,6 +8,8 @@
 namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Process;
+use SnippetAppKit\Tests\Support\TempDir;
 
 /**
  * Workflows pin their actions, limit their permissions and time, and run the gates.
@@ -105,7 +107,13 @@ final class WorkflowPolicyTest extends TestCase {
 			}
 			foreach ( self::jobs( $yaml ) as $job => $block ) {
 				$this->assertMatchesRegularExpression( '/^    permissions:/m', $block, "{$name}: {$job} sin permissions" );
-				$this->assertMatchesRegularExpression( '/^    timeout-minutes: \d+$/m', $block, "{$name}: {$job} sin timeout-minutes" );
+				if ( 1 === preg_match( '/^    uses: /m', $block ) ) {
+					// GitHub takes no timeout-minutes on a job that calls a
+					// reusable workflow: the called jobs have theirs.
+					$this->assertDoesNotMatchRegularExpression( '/^    timeout-minutes:/m', $block, "{$name}: {$job}" );
+				} else {
+					$this->assertMatchesRegularExpression( '/^    timeout-minutes: \d+$/m', $block, "{$name}: {$job} sin timeout-minutes" );
+				}
 				$this->assertSame( substr_count( $block, 'uses: actions/checkout@' ), substr_count( $block, 'persist-credentials: false' ), "{$name}: {$job}: cada checkout lleva persist-credentials: false" );
 			}
 		}
@@ -118,9 +126,10 @@ final class WorkflowPolicyTest extends TestCase {
 	public function test_ci_runs_the_gates(): void {
 		$ci   = self::workflows()['ci.yml'] ?? '';
 		$jobs = self::jobs( $ci );
-		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'consumers', 'workflows', 'summary' ) as $job ) {
+		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'consumers', 'app-ci', 'workflows', 'summary' ) as $job ) {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
+		$this->assertStringContainsString( "    uses: ./.github/workflows/app-ci.yml\n    with:\n      path: tests/fixtures/apps/ci\n", $jobs['app-ci'] );
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
 		$this->assertStringContainsString( 'php -l bin/snippet-app', $jobs['matrix'] );
 		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=unit,cli', $jobs['matrix'] );
@@ -173,6 +182,103 @@ final class WorkflowPolicyTest extends TestCase {
 		$this->assertDoesNotMatchRegularExpression( '/^ +[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$/m', $job, 'ningún secreto entra entero en el entorno' );
 		$this->assertDoesNotMatchRegularExpression( '/\bdiff\b/', $job, 'consumers no imprime diferencias (R-4.7.3)' );
 		$this->assertStringNotContainsString( 'pull_request_target', $ci, 'los PR desde forks no reciben secretos' );
+	}
+
+	/**
+	 * The run script of a step, without its indentation.
+	 *
+	 * @param string $job  Block of the job.
+	 * @param string $step Name of the step.
+	 * @return string The script, or '' if the step has none.
+	 */
+	private static function script( string $job, string $step ): string {
+		preg_match( '/^      - name: ' . preg_quote( $step, '/' ) . '\n        run: \|\n((?:          .*\n)+)/m', $job, $match );
+		return (string) preg_replace( '/^ {10}/m', '', $match[1] ?? '' );
+	}
+
+	/**
+	 * R-10.1 to R-10.4: app-ci.yml is called with three inputs documented in
+	 * the README, has the jobs lint and test, runs every gate of an app with
+	 * the make targets and needs no secrets.
+	 */
+	public function test_app_ci(): void {
+		$yaml   = self::workflows()['app-ci.yml'] ?? '';
+		$readme = (string) file_get_contents( __DIR__ . '/../../README.md' );
+		$this->assertMatchesRegularExpression( '/^on:\n  workflow_call:\n    inputs:\n/m', $yaml );
+		foreach ( array(
+			'php-version' => array( "'8.3'", '8.3' ),
+			'runner'      => array( 'ubuntu-latest', 'ubuntu-latest' ),
+			'path'        => array( "'.'", '.' ),
+		) as $input => list( $yaml_default, $readme_default ) ) {
+			$this->assertMatchesRegularExpression( '/^      ' . $input . ':\n        description: .+\n        type: string\n        default: ' . preg_quote( $yaml_default, '/' ) . '$/m', $yaml, "entrada {$input}" );
+			$this->assertStringContainsString( "| `{$input}` | `string` | `{$readme_default}` |", $readme, "README: entrada {$input}" );
+		}
+		$jobs = self::jobs( $yaml );
+		$this->assertSame( array( 'lint', 'test' ), array_keys( $jobs ), 'los nombres de los jobs son contrato (R-10.3)' );
+		foreach ( $jobs as $job => $block ) {
+			$this->assertStringContainsString( "    name: {$job}\n", $block );
+			$this->assertStringContainsString( "        working-directory: \${{ inputs.path }}\n", $block );
+			$this->assertStringContainsString( "if: runner.environment != 'github-hosted'", $block, "{$job}: Composer en un runner propio" );
+			$this->assertStringContainsString( '= "$(curl -fsS https://composer.github.io/installer.sig)" ] || {', $block, "{$job}: el instalador de Composer se comprueba con su firma" );
+		}
+		foreach ( array( 'composer validate --no-check-publish', 'make lint', 'make phpmd', "-name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l", 'vendor/bin/snippet-app bundle --check', 'php-version: ${{ steps.manifest.outputs.php }}', '"bundles"], "output"', 'php -d display_errors=stderr -l "$bundle"' ) as $step ) {
+			$this->assertStringContainsString( $step, $jobs['lint'], "lint: {$step}" );
+		}
+		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage', 'path: ${{ inputs.path }}/coverage.xml', "if: always()\n        run: make down || true" ) as $step ) {
+			$this->assertStringContainsString( $step, $jobs['test'], "test: {$step}" );
+		}
+		$this->assertDoesNotMatchRegularExpression( '/- if: .*\n        uses: actions\/setup-node@/', $jobs['test'], 'Node 22 también en un runner propio (ADR-0008)' );
+		$this->assertStringNotContainsString( 'secrets.', $yaml, 'app-ci.yml no necesita secretos (R-10.4)' );
+		$this->assertFileEquals( __DIR__ . '/../../templates/consumer/Makefile', __DIR__ . '/../fixtures/apps/ci/Makefile', 'el aplicativo de app-ci usa el Makefile de la plantilla' );
+		$this->assertSame( 2, substr_count( $yaml, "COMPOSER_AUTH: '{\"github-oauth\": {\"github.com\": \"\${{ github.token }}\"}}'" ), 'Composer lee el kit de la API de GitHub con el token del job (ADR-0002)' );
+	}
+
+	/**
+	 * R-10.5: each job starts by comparing the kit Composer installed with the
+	 * workflow's version, fails with what to update when it is older, and lets
+	 * a branch or a path repository through with a notice.
+	 */
+	public function test_app_ci_checks_the_kit_version(): void {
+		$yaml = self::workflows()['app-ci.yml'] ?? '';
+		$jobs = self::jobs( $yaml );
+		$this->assertSame( 1, preg_match( "/^  KIT_WORKFLOW_VERSION: '(\\d+\\.\\d+\\.\\d+)'$/m", $yaml, $version ) );
+		$script = self::script( $jobs['lint'] ?? '', 'Versión del kit' );
+		$this->assertStringContainsString( 'composer show ateeducacion/wp-snippet-app-kit --format=json', $script );
+		$this->assertSame( $script, self::script( $jobs['test'] ?? '', 'Versión del kit' ), 'los dos jobs comprueban lo mismo' );
+		foreach ( $jobs as $job => $block ) {
+			$start = (int) strpos( $block, '- name: Versión del kit' );
+			$this->assertSame( array(), array_filter( array( 'make ', 'snippet-app', 'composer validate' ), static fn ( string $step ): bool => false !== strpos( substr( $block, 0, $start ), $step ) ), "{$job}: la versión se comprueba antes que nada" );
+		}
+		$bin = TempDir::project( array( 'composer' => "#!/bin/sh\nprintf '{\"versions\": [\"%s\"]}' \"\$INSTALLED_KIT\"\n" ) );
+		chmod( $bin . '/composer', 0755 );
+		symlink( PHP_BINARY, $bin . '/php' );
+		$workflow              = $version[1] ?? '';
+		list( $major, $minor ) = array_map( 'intval', explode( '.', $workflow ) );
+		$older                 = 0 === $minor ? ( $major - 1 ) . '.99.0' : "{$major}." . ( $minor - 1 ) . '.0';
+		foreach ( array(
+			$workflow               => '',
+			"v{$workflow}"          => '',
+			( $major + 1 ) . '.0.0' => '',
+			'dev-main'              => '::notice::',
+			'1.0.x-dev'             => '::notice::',
+			"v{$older}"             => '::error::',
+		) as $installed => $annotation ) {
+			$run = Process::run(
+				array( 'bash', '-e', '-c', $script ),
+				null,
+				array(
+					'PATH'                 => $bin . ':/usr/bin:/bin',
+					'KIT_WORKFLOW_VERSION' => $workflow,
+					'INSTALLED_KIT'        => (string) $installed,
+				)
+			);
+			$this->assertSame( '::error::' === $annotation ? 1 : 0, $run['code'], "{$installed}: {$run['stdout']}{$run['stderr']}" );
+			$this->assertSame( $annotation, substr( $run['stdout'], 0, strlen( $annotation ) ), (string) $installed );
+			if ( '' === $annotation ) {
+				$this->assertSame( '', $run['stdout'], (string) $installed );
+			}
+		}
+		$this->assertStringContainsString( "Composer ha instalado la v{$older}. Actualice el kit con composer update ateeducacion/wp-snippet-app-kit", $run['stdout'] );
 	}
 
 	/**

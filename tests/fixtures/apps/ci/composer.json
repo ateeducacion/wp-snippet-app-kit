@@ -1,0 +1,34 @@
+{
+	"name": "ateeducacion/app-ci-fixture",
+	"description": "Aplicativo mínimo con el que el CI del kit prueba app-ci.yml.",
+	"type": "project",
+	"license": "GPL-3.0-or-later",
+	"require": {
+		"php": ">=8.3"
+	},
+	"require-dev": {
+		"ateeducacion/wp-snippet-app-kit": "*@dev",
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"phpmd/phpmd": "^3.0",
+		"phpunit/phpunit": "^9.6",
+		"squizlabs/php_codesniffer": "^3.13",
+		"wp-coding-standards/wpcs": "^3.4",
+		"yoast/phpunit-polyfills": "^1.1",
+		"yoast/wp-test-utils": "^1.2"
+	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../../..",
+			"options": {
+				"symlink": true
+			}
+		}
+	],
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	}
+}

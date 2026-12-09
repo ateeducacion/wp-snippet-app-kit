@@ -65,6 +65,8 @@ tests/Support/        Ayudas de los tests: directorios temporales, procesos, tok
                       y WordPress.stub, lo que PHPStan sabe de WordPress y de Code Snippets.
 tests/fixtures/manifests/  Corpus de manifiestos válidos e inválidos (R-3.4).
 tests/fixtures/apps/eje/   Aplicativo de ejemplo y los bundles que genera (R-4.2.7).
+tests/fixtures/apps/ci/    Aplicativo mínimo sobre el que el job app-ci de ci.yml corre
+                      app-ci.yml con el kit del checkout (R-10.2).
 tests/fixtures/code-snippets/  Copias de los validadores de Code Snippets 3.9.6 y 4.2.0 (R-4.4.1).
 tests/fixtures/consumers/  Copia fijada de cada aplicativo público y sus diferencias declaradas;
                       solo se refresca con update-consumers.php (R-4.7.2).
@@ -73,7 +75,8 @@ tests/fixtures/fuzz/  Entradas que hicieron fallar una propiedad (R-13.3.3).
 tests/pending-requirements.list  Requisitos aún sin cumplir, con su hito (R-16.4).
 scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php, y
                       coverage-rebase.php, que lleva el informe de wp-env a las rutas del checkout.
-.github/              ci.yml, dependency-review.yml y Dependabot (§14).
+.github/              ci.yml, dependency-review.yml y Dependabot (§14), y app-ci.yml, el CI
+                      que llama cada aplicativo (R-10, ADR-0012).
 ```
 
 ---

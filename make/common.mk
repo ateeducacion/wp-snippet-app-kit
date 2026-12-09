@@ -173,11 +173,17 @@ fix: ## Corrige automáticamente el estilo del código con PHPCBF
 endif
 
 # error_reporting hides PHPMD's own deprecation notices on PHP 8.4 and later.
-# Each --exclude is a pattern anchored between slashes, because PHPMD compares
-# it with the absolute path.
+# PHPMD walks every directory it gets, following links, and applies --exclude
+# file by file (PDepend's Engine.php). So it gets the top-level directories
+# and files but vendor/ and the like: walking vendor/ is slow, and never ends
+# when a path repository links back to the app (ADR-0012). Each --exclude is a
+# pattern anchored between slashes, because PHPMD compares it with the
+# absolute path.
+PHPMD_PATHS ?= $(sort $(filter-out vendor/ node_modules/ wp/ .local/,$(wildcard */))) $(sort $(wildcard *.php))
+
 ifeq ($(filter phpmd,$(SNIPPET_APP_OVERRIDES)),)
 phpmd: ## Ejecuta PHP Mess Detector con las reglas de phpmd.xml
-	@php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd analyze . --format $(PHPMD_FORMAT) --ruleset phpmd.xml --exclude "*/vendor/*" --exclude "*/node_modules/*" --exclude "*/wp/*" --exclude "*/.local/*" $(PHPMD_EXTRA)
+	@php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd analyze $(PHPMD_PATHS) --format $(PHPMD_FORMAT) --ruleset phpmd.xml --exclude "*/vendor/*" --exclude "*/node_modules/*" --exclude "*/wp/*" --exclude "*/.local/*" $(PHPMD_EXTRA)
 endif
 
 ifeq ($(filter check-bundles,$(SNIPPET_APP_OVERRIDES)),)

@@ -168,6 +168,13 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   Un aplicativo referencia los dos primeros desde los suyos. Las rutas de
   `<file>` y las exclusiones de PHPMD se quedan en el aplicativo, porque se
   resuelven desde el fichero que las nombra.
+- `.github/workflows/app-ci.yml`, el CI que llama cada aplicativo, con los
+  jobs `lint` y `test` y las entradas `php-version`, `runner` y `path`. Corre
+  los objetivos de `make`, así que un objetivo que el aplicativo redefine
+  también se redefine en CI. No necesita secretos. Las comprobaciones propias
+  y la subida a Codecov se quedan en el `ci.yml` del aplicativo, que recibe
+  `coverage.xml` como artefacto. Si el kit instalado es más viejo que el
+  workflow, falla y dice qué actualizar (ADR-0012).
 
 ### Limitaciones conocidas
 
@@ -190,6 +197,11 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   determinismo de R-2.4.
 
 ### Corregido
+
+- `make phpmd` no terminaba en un aplicativo que instala el kit como
+  repositorio Composer `path`. PHPMD seguía el enlace del kit desde `vendor/`
+  hasta el propio aplicativo. Ahora recibe las carpetas de primer nivel sin
+  `vendor/`, `node_modules/`, `wp/` ni `.local/`.
 
 - `scripts/coverage-gate.php` daba por bueno un informe medido en otro
   directorio si su ruta tenía el mismo número de caracteres que la del

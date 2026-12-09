@@ -156,7 +156,15 @@ final class CommonMkTest extends TestCase {
 	 * the ports and the source from the manifest, and `APP_URL=` as `--url=`.
 	 */
 	public function test_recipes(): void {
-		$root    = self::project( self::include_line() );
+		$root    = self::project(
+			self::include_line(),
+			array(
+				'src/App.php'          => "<?php\n",
+				'app.php'              => "<?php\n",
+				'vendor/autoload.php'  => "<?php\n",
+				'node_modules/a/a.php' => "<?php\n",
+			)
+		);
 		$wp      = 'npx @wordpress/env ' . self::WP_CLI;
 		$recipes = array(
 			array( array( 'install' ), self::lines( 'composer install', '[ ! -f package.json ] || npm install' ) ),
@@ -186,7 +194,7 @@ final class CommonMkTest extends TestCase {
 			),
 			array(
 				array( 'phpmd', 'PHPMD_FORMAT=sarif', 'PHPMD_EXTRA=--reportfile-sarif phpmd-results.sarif' ),
-				self::lines( 'php -d error_reporting=\'E_ALL & ~E_DEPRECATED\' ./vendor/bin/phpmd analyze . --format sarif --ruleset phpmd.xml --exclude "*/vendor/*" --exclude "*/node_modules/*" --exclude "*/wp/*" --exclude "*/.local/*" --reportfile-sarif phpmd-results.sarif' ),
+				self::lines( 'php -d error_reporting=\'E_ALL & ~E_DEPRECATED\' ./vendor/bin/phpmd analyze bin/ src/ app.php --format sarif --ruleset phpmd.xml --exclude "*/vendor/*" --exclude "*/node_modules/*" --exclude "*/wp/*" --exclude "*/.local/*" --reportfile-sarif phpmd-results.sarif' ),
 			),
 			array(
 				array( 'playground' ),

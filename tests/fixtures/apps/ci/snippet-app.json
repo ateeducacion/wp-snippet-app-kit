@@ -1,0 +1,38 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "Aplicativo de prueba del workflow",
+	"slug": "app-ci",
+	"prefix": "aci",
+	"namespace": "Aci",
+	"php": "8.3",
+	"source": "src/Aci",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "aci"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/aci-app.bundle.php",
+			"header": {
+				"name": "ACI — Aplicativo de prueba del workflow",
+				"description": "Código generado desde src/Aci; no se edita a mano.",
+				"scope": "global",
+				"priority": 10
+			},
+			"boot": "Aci\\App::boot"
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/snippet-app-kit/tests/fixtures/apps/ci",
+		"port": 8930,
+		"tests_port": 8931
+	},
+	"provision": [],
+	"check": {
+		"classes": [
+			"Aci\\App"
+		]
+	}
+}

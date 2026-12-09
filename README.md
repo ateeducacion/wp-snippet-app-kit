@@ -16,8 +16,8 @@ despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/
 > byte con los bundles de los cuatro aplicativos públicos y con la reescritura
 > del namespace del kit, la sincronización con Code Snippets, probada contra
 > el plugin real en sus versiones 3.9.6 y 4.2.0, la CLI, `vendor/bin/snippet-app`,
-> y el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit (hito 8 de 11).
-> El workflow reutilizable llega en el siguiente de
+> el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit, y el workflow
+> reutilizable (hito 9 de 11). Las skills de agentes llegan en el siguiente de
 > [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
@@ -34,6 +34,40 @@ el andamiaje que hoy se copia de un aplicativo a otro:
 
 En producción no queda nada del kit: lo que se despliega es el snippet
 generado.
+
+## CI de un aplicativo
+
+`.github/workflows/app-ci.yml` es el CI que llama cada aplicativo. Tiene dos
+jobs, `lint` y `test`, y sus nombres son contrato: el aplicativo los marca como
+comprobaciones obligatorias, y cambiarlos sería una versión mayor.
+
+- `lint`: `composer validate`, `make lint`, `make phpmd`, `php -l` sobre el
+  código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
+  que pide el manifiesto.
+- `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
+  deja `coverage.xml` como artefacto `coverage`.
+
+Los dos empiezan comprobando que el kit que instaló Composer es al menos la
+versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los
+objetivos de `make`, así que un objetivo que el aplicativo redefine en
+`SNIPPET_APP_OVERRIDES` también se redefine aquí. El workflow no necesita
+secretos, y la concurrencia la pone el workflow que lo llama.
+
+Se llama por SHA completo, con la etiqueta en un comentario en la misma línea:
+
+```yaml
+jobs:
+  ci:
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.0.0
+    permissions:
+      contents: read
+```
+
+| Entrada | Tipo | Por defecto | Qué es |
+|---|---|---|---|
+| `php-version` | `string` | `8.3` | PHP con el que se instala y se prueba el aplicativo. |
+| `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` no se instala PHP, Composer ni Node: se usan los suyos. |
+| `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
 
 ## Documentación
 
