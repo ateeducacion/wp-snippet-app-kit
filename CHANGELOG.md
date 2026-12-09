@@ -36,10 +36,10 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
   dos tokens y envuelve cada clase y cada función en su `class_exists()` o
   `function_exists()`. Pone `ABSPATH` y la guarda de doble evaluación, añade
   los assets y el arranque, y genera también páginas `html` con sus imágenes.
-  Escribe todos los bundles o ninguno, y cada uno pasa antes `php -l`; en CI,
-  con el `php` del manifiesto. La suite del kit comprueba, con los bundles del
-  aplicativo de ejemplo, que lo que genera pasa los validadores de Code
-  Snippets 3.9.6 y 4.2.0 y se puede evaluar dos veces.
+  Escribe todos los bundles o ninguno, y cada uno pasa antes `php -l` con el
+  PHP que ejecuta la CLI. La suite del kit comprueba que los bundles del
+  aplicativo de ejemplo pasan los validadores de Code Snippets 3.9.6 y 4.2.0,
+  y que su bundle de código se puede evaluar dos veces.
 - **El empaquetador avisa, con fichero y línea, de lo que hoy rompe un bundle
   sin avisar** (R-4.1.3). Un aplicativo que tenga alguno lo verá al adoptar el
   kit. Son, entre otros:
@@ -85,8 +85,8 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
   manifiesto (R-3.2). `check` comprueba que los bundles están al día, que
   `.wp-env.json` coincide con el manifiesto y que las skills son las del kit,
   así que un aplicativo tiene que correr antes `skills:sync`. Los errores
-  salen como `ruta:línea: mensaje`, o con un puntero JSON en lugar de la línea
-  si son del manifiesto, todos a la vez. Sale con 0 sin errores, 1 con
+  salen como `ruta:línea: mensaje`, todos a la vez. Cuando el problema es una
+  clave de `snippet-app.json` o de `.wp-env.json`, la línea es un puntero JSON. Sale con 0 sin errores, 1 con
   problemas del proyecto, 2 con un uso incorrecto y 3 con un error interno.
 - **`make/common.mk`**, el `Makefile` común: `help`, `install`, `bundle`,
   `up`, `down`, `provision`, `sync-snippets`, `check-snippets`, `test`,
@@ -105,7 +105,8 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
   bootstrap que carga el código y los snippets sueltos.
 - **`app-ci.yml`**, el CI que llama cada aplicativo por la etiqueta de una
   versión del kit, con los jobs `lint` y `test` y las entradas `php-version`,
-  `runner` y `path`. Corre `composer validate`, PHPCS, PHPMD, `php -l`,
+  `runner` y `path`. Corre `composer validate`, PHPCS, PHPMD, `php -l` (a los
+  bundles versionados, con el `php` del manifiesto en los runners de GitHub),
   `bundle --check` y los tests con cobertura en wp-env, con los mismos
   objetivos de `make` que una persona, y deja `coverage.xml` como artefacto
   para que el aplicativo lo suba a Codecov. No necesita secretos. Si el kit

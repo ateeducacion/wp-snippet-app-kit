@@ -21,8 +21,8 @@ es el bundle, y el paso 4 enseña a revisar sus diferencias.
 
 ## 1. PHP 8.3 en cinco sitios
 
-El kit exige PHP 8.3, y en CI comprueba cada bundle con el `php` del
-manifiesto (ADR-0006). Hay que alinear cinco valores, para que todos digan lo
+El kit exige PHP 8.3, y en los runners de GitHub `app-ci.yml` pasa `php -l`
+a cada bundle con el `php` del manifiesto (ADR-0006). Hay que alinear cinco valores, para que todos digan lo
 mismo que producción. Con `config.platform.php` en 8.1, Composer no instala el
 kit; el esquema del manifiesto no admite un `php` anterior a 8.3; y un
 blueprint en 8.1 no podría ejecutar un bundle que use sintaxis de 8.2 u 8.3.
