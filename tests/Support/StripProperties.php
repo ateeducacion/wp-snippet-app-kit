@@ -45,6 +45,25 @@ final class StripProperties {
 	}
 
 	/**
+	 * The units whose result does not pass `php -l` (R-13.3.2), which also
+	 * compiles: a namespace that is not the first statement, for one, parses
+	 * but does not compile. One `php -l` checks them all.
+	 *
+	 * @param list<string> $units Units in PHP mode, without `<?php`.
+	 * @return list<int> Index of each that fails.
+	 */
+	public static function unlinted( array $units ): array {
+		$dir   = TempDir::create();
+		$files = array();
+		foreach ( $units as $i => $unit ) {
+			$files[ $i ] = "{$dir}/{$i}.php";
+			file_put_contents( $files[ $i ], '<?php ' . CommentStripper::strip( $unit ) );
+		}
+		$run = Process::run( array_merge( array( PHP_BINARY, '-d', 'display_errors=stderr', '-l' ), $files ) );
+		return array_keys( array_filter( $files, static fn ( string $file ): bool => str_contains( $run['stdout'] . $run['stderr'], 'Errors parsing ' . $file . "\n" ) ) );
+	}
+
+	/**
 	 * The tokens that are neither whitespace nor comments.
 	 *
 	 * @param array<\PhpToken> $tokens Tokens.

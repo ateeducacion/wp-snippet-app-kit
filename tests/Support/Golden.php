@@ -120,7 +120,8 @@ final class Golden {
 		$output = '';
 		for ( $i = 0; $i < $total; ++$i ) {
 			if ( str_starts_with( $lines[ $i ], '+++ ' ) ) {
-				$output            = substr( $lines[ $i ], 4 );
+				// `diff -U0` adds a tab and a date, and `git diff` a `b/`.
+				$output            = (string) preg_replace( '~^b/~', '', explode( "\t", substr( $lines[ $i ], 4 ) )[0] );
 				$blocks[ $output ] = array();
 			}
 			if ( 1 !== preg_match( '/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@ ?(.*)$/', $lines[ $i ], $m ) ) {
@@ -169,8 +170,34 @@ final class Golden {
 			$patched = array_merge( $patched, array_slice( $lines, $next, $block['at'] - $next ), $block['added'] );
 			$next    = $block['at'] + count( $block['removed'] );
 		}
-		$patched = implode( "\n", array_merge( $patched, array_slice( $lines, $next ) ) );
+		$patched  = implode( "\n", array_merge( $patched, array_slice( $lines, $next ) ) );
+		$problems = array_merge( $problems, self::unpaired( $output, $blocks ) );
 		return array() === $problems && $patched !== $bundle ? array( "{$output}: diferencia sin declarar en la línea " . self::first_difference( $patched, $bundle ) ) : $problems;
+	}
+
+	/**
+	 * Each side of the D-01 blocks of a bundle closes as many guards as it
+	 * opens: a lone `}` of real code is not a guard line.
+	 *
+	 * @param string                                                                                          $output Path of the bundle.
+	 * @param list<array{header: string, class: string, at: int, removed: list<string>, added: list<string>}> $blocks Declared blocks.
+	 * @return list<string> Problems.
+	 */
+	private static function unpaired( string $output, array $blocks ): array {
+		$guards   = array_filter( $blocks, static fn ( array $block ): bool => 'D-01' === $block['class'] );
+		$problems = array();
+		foreach ( array(
+			'removed' => 'quitan',
+			'added'   => 'añaden',
+		) as $side => $verb ) {
+			$lines  = array_merge( array(), ...array_column( $guards, $side ) );
+			$opens  = count( (array) preg_grep( '/_exists\(/', $lines ) );
+			$closes = count( (array) preg_grep( '/^\s*\}\s*$/', $lines ) );
+			if ( $opens !== $closes ) {
+				$problems[] = "{$output}: los bloques D-01 {$verb} {$opens} guardas y {$closes} llaves que las cierran";
+			}
+		}
+		return $problems;
 	}
 
 	/**

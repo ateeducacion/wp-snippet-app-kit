@@ -8,7 +8,9 @@
  * otherwise (R-4.7.3), clones it without credentials, checks out the commit
  * and copies what consumers/<slug>/snippet-app.json names: the source
  * directory, the assets, the changelog and the bundles. source.json records
- * the repository, the commit and the SHA-256 of each copied file.
+ * the repository, the commit and the SHA-256 of each copied file. It reads
+ * everything before it deletes anything, so a failed refresh leaves the
+ * fixture as it was, and it always removes the clone.
  *
  * SNIPPET_APP_GITHUB_API replaces https://api.github.com, so that the tests
  * can answer for GitHub.
@@ -64,21 +66,27 @@ function files( string $root, string $path ): array {
  * Lists what the manifest asks to copy.
  *
  * @param array<mixed> $manifest Manifest of the fixture.
- * @return list<string> Paths, files or directories.
+ * @return array<string, bool> Paths, files or directories, and whether each
+ *                             has to exist: an assets directory may be
+ *                             missing, and the packer takes it as empty (D-05).
  */
 function wanted( array $manifest ): array {
-	$paths = array( text( $manifest, 'source' ), text( $manifest, 'changelog' ) );
+	$paths = array(
+		text( $manifest, 'source' )    => true,
+		text( $manifest, 'changelog' ) => true,
+	);
 	foreach ( (array) ( $manifest['bundles'] ?? array() ) as $bundle ) {
-		$bundle  = (array) $bundle;
-		$paths[] = text( $bundle, 'output' );
+		$bundle                             = (array) $bundle;
+		$paths[ text( $bundle, 'output' ) ] = true;
 		if ( 'html' === text( $bundle, 'type' ) ) {
-			array_push( $paths, text( $bundle, 'html' ), text( $bundle, 'images' ) );
+			$paths[ text( $bundle, 'html' ) ]   = true;
+			$paths[ text( $bundle, 'images' ) ] = true;
 		}
 		// The packer takes css and js when `assets` gives no `dirs`.
 		$assets = $bundle['assets'] ?? null;
 		$dirs   = is_array( $assets ) ? (array) ( $assets['dirs'] ?? array( 'css', 'js' ) ) : array();
 		foreach ( array_filter( $dirs, 'is_string' ) as $dir ) {
-			$paths[] = 'assets/' . $dir;
+			$paths[ 'assets/' . $dir ] = $paths[ 'assets/' . $dir ] ?? false;
 		}
 	}
 	return $paths;
@@ -134,29 +142,36 @@ if ( false !== ( $snippet_app_answer['private'] ?? null ) || ! is_string( $snipp
 }
 
 $snippet_app_clone = sys_get_temp_dir() . '/snippet-app-consumer-' . bin2hex( random_bytes( 6 ) );
+// Also when run() or a missing file ends the script.
+register_shutdown_function( __NAMESPACE__ . '\\run', array( 'rm', '-rf', $snippet_app_clone ) );
 run( array( 'git', '-c', 'credential.helper=', 'clone', '--quiet', '--no-checkout', $snippet_app_answer['clone_url'], $snippet_app_clone ) );
 run( array( 'git', '-C', $snippet_app_clone, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', $snippet_app_commit ) );
 
-$snippet_app_old = json_decode( (string) @file_get_contents( $snippet_app_fixture . '/source.json' ), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The first copy has no source.json.
-foreach ( array_keys( (array) ( is_array( $snippet_app_old ) ? $snippet_app_old['files'] : array() ) ) as $snippet_app_path ) {
-	remove( $snippet_app_fixture, (string) $snippet_app_path );
-}
-
-$snippet_app_hashes = array();
-foreach ( wanted( $snippet_app_options ) as $snippet_app_wanted ) {
+$snippet_app_contents = array();
+foreach ( wanted( $snippet_app_options ) as $snippet_app_wanted => $snippet_app_required ) {
+	if ( ! $snippet_app_required && ! file_exists( $snippet_app_clone . '/' . $snippet_app_wanted ) ) {
+		continue;
+	}
 	foreach ( files( $snippet_app_clone, $snippet_app_wanted ) as $snippet_app_path ) {
 		$snippet_app_content = @file_get_contents( $snippet_app_clone . '/' . $snippet_app_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Reported below.
 		if ( false === $snippet_app_content ) {
 			fwrite( STDERR, "{$snippet_app_path} no existe en {$snippet_app_repository}@{$snippet_app_commit}.\n" );
 			exit( 1 );
 		}
-		@mkdir( dirname( $snippet_app_fixture . '/' . $snippet_app_path ), 0777, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It may exist.
-		file_put_contents( $snippet_app_fixture . '/' . $snippet_app_path, $snippet_app_content );
-		$snippet_app_hashes[ $snippet_app_path ] = hash( 'sha256', $snippet_app_content );
+		$snippet_app_contents[ $snippet_app_path ] = $snippet_app_content;
 	}
 }
-ksort( $snippet_app_hashes, SORT_STRING );
-run( array( 'rm', '-rf', $snippet_app_clone ) );
+ksort( $snippet_app_contents, SORT_STRING );
+
+$snippet_app_old = json_decode( (string) @file_get_contents( $snippet_app_fixture . '/source.json' ), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The first copy has no source.json.
+foreach ( array_keys( (array) ( is_array( $snippet_app_old ) ? $snippet_app_old['files'] ?? array() : array() ) ) as $snippet_app_path ) {
+	remove( $snippet_app_fixture, (string) $snippet_app_path );
+}
+foreach ( $snippet_app_contents as $snippet_app_path => $snippet_app_content ) {
+	@mkdir( dirname( $snippet_app_fixture . '/' . $snippet_app_path ), 0777, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It may exist.
+	file_put_contents( $snippet_app_fixture . '/' . $snippet_app_path, $snippet_app_content );
+}
+$snippet_app_hashes = array_map( static fn ( string $content ): string => hash( 'sha256', $content ), $snippet_app_contents );
 
 $snippet_app_source = array(
 	'repository' => 'https://github.com/' . $snippet_app_repository,

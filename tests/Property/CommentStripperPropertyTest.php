@@ -25,15 +25,31 @@ final class CommentStripperPropertyTest extends TestCase {
 	public function test_properties(): void {
 		$seed      = PhpGenerator::seed();
 		$generator = new PhpGenerator( $seed );
+		$units     = array();
 		for ( $i = 0; $i < 300; $i++ ) {
-			$unit     = $generator->unit();
-			$problems = StripProperties::problems( $unit );
-			if ( array() !== $problems ) {
-				$fixture = self::FUZZ . "/seed-{$seed}-{$i}.php";
-				file_put_contents( $fixture, '<?php ' . $unit );
-				$this->fail( implode( "\n", $problems ) . "\nLa entrada está en tests/fixtures/fuzz/" . basename( $fixture ) );
-			}
+			$units[] = $generator->unit();
+			$this->keep( $seed, $i, $units[ $i ], StripProperties::problems( $units[ $i ] ) );
 		}
-		$this->assertSame( 300, $i );
+		foreach ( StripProperties::unlinted( $units ) as $i ) {
+			$this->keep( $seed, $i, $units[ $i ], array( 'el resultado no pasa `php -l`' ) );
+		}
+		$this->assertCount( 300, $units );
+	}
+
+	/**
+	 * Saves a unit that breaks a property and fails.
+	 *
+	 * @param int          $seed     Seed of the run.
+	 * @param int          $i        Number of the unit.
+	 * @param string       $unit     The unit.
+	 * @param list<string> $problems What it breaks; nothing to do when empty.
+	 */
+	private function keep( int $seed, int $i, string $unit, array $problems ): void {
+		if ( array() === $problems ) {
+			return;
+		}
+		$fixture = self::FUZZ . "/seed-{$seed}-{$i}.php";
+		file_put_contents( $fixture, '<?php ' . $unit );
+		$this->fail( implode( "\n", $problems ) . "\nLa entrada está en tests/fixtures/fuzz/" . basename( $fixture ) );
 	}
 }

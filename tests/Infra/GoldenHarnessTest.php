@@ -68,6 +68,10 @@ final class GoldenHarnessTest extends TestCase {
 		file_put_contents( $dir . '/expected.diff', $declared );
 		$this->assertSame( array(), Golden::problems( $dir ) );
 
+		// The headers of `diff -U0` and of `git diff` name the same bundle.
+		file_put_contents( $dir . '/expected.diff', str_replace( '+++ ' . self::APP, '+++ b/' . self::APP . "\t2026-12-09 10:00:00", $declared ) );
+		$this->assertSame( array(), Golden::problems( $dir ) );
+
 		file_put_contents( $dir . '/expected.diff', str_replace( 'D-03', 'D-04', $declared ) );
 		$this->assertSame( array( self::APP . ': @@ -6 +6 @@ D-04: el bloque no es de la clase que declara' ), Golden::problems( $dir ) );
 
@@ -91,6 +95,18 @@ final class GoldenHarnessTest extends TestCase {
 		file_put_contents( $dir . '/expected-diagnostics.txt', $line . "\n" . $line . "\n" );
 		$this->assertContains( 'diagnóstico esperado que no sale: ' . $line, Golden::problems( $dir ) );
 		$this->assertNotContains( 'diagnóstico que no se espera: ' . $line, Golden::problems( $dir ) );
+	}
+
+	/**
+	 * A lone `}` is a guard line only if a D-01 block on the same side opens
+	 * the guard it closes.
+	 */
+	public function test_unpaired_guards(): void {
+		$blocks = Golden::blocks( "+++ x.php\n@@ -2 +1,0 @@ D-01\n-}\n@@ -4 +3,2 @@ D-01\n-\n+if ( ! function_exists( 'f' ) ) {\n+}\n" )['x.php'];
+		$this->assertSame(
+			array( 'x.php: los bloques D-01 quitan 0 guardas y 1 llaves que las cierran' ),
+			Golden::compare( 'x.php', "a\n}\nb\n\nc", "a\nb\nif ( ! function_exists( 'f' ) ) {\n}\nc", $blocks )
+		);
 	}
 
 	/**
@@ -194,9 +210,11 @@ final class GoldenHarnessTest extends TestCase {
 		Process::run( array( 'git', 'init', '--quiet', $repo ) );
 		Process::run( array_merge( $git, array( 'add', '.' ) ) );
 		Process::run( array_merge( $git, array( 'commit', '--quiet', '-m', 'one' ) ) );
+		mkdir( $kit . '/tmp' );
 		$env = array(
 			'PATH'                   => (string) getenv( 'PATH' ),
 			'HOME'                   => $kit,
+			'TMPDIR'                 => $kit . '/tmp',
 			'SNIPPET_APP_GITHUB_API' => 'file://' . $kit . '/api',
 		);
 		return array(
@@ -249,11 +267,43 @@ final class GoldenHarnessTest extends TestCase {
 		$this->assertSame( array(), Golden::tampered( $fixture ) );
 		$this->assertSame( array(), Golden::problems( $fixture ) );
 
-		Process::run( array( 'git', '-C', $box['repo'], 'rm', '--quiet', 'src/Eje/bootstrap.php' ) );
-		Process::run( array( 'git', '-C', $box['repo'], '-c', 'user.name=kit', '-c', 'user.email=kit@example.org', 'commit', '--quiet', '-m', 'two' ) );
+		// A later commit drops a unit and the js directory, which the packer
+		// takes as empty.
+		self::commit( $box['repo'], array( 'src/Eje/bootstrap.php', 'assets/js' ) );
 		$this->assertSame( 0, self::update( $box, array( 'demo', self::head( $box['repo'] ) ) )['code'] );
 		$this->assertFileDoesNotExist( $fixture . '/src/Eje/bootstrap.php' );
+		$this->assertDirectoryDoesNotExist( $fixture . '/assets/js' );
 		$this->assertSame( array(), Golden::tampered( $fixture ) );
+		$this->assertSame( array(), (array) glob( $box['kit'] . '/tmp/*' ) );
+	}
+
+	/**
+	 * A refresh that fails half way, here on a commit without the changelog,
+	 * leaves the fixture as it was and removes its clone.
+	 */
+	public function test_update_fails_whole(): void {
+		$box     = self::sandbox( false );
+		$fixture = $box['kit'] . '/fixtures/consumers/demo';
+		$first   = self::head( $box['repo'] );
+		$this->assertSame( 0, self::update( $box, array( 'demo', $first ) )['code'] );
+		self::commit( $box['repo'], array( 'CHANGELOG.md' ) );
+		$run = self::update( $box, array( 'demo', self::head( $box['repo'] ) ) );
+		$this->assertSame( 1, $run['code'] );
+		$this->assertStringContainsString( 'CHANGELOG.md no existe en ateeducacion/wp-demo@', $run['stderr'] );
+		$this->assertSame( array(), Golden::tampered( $fixture ) );
+		$this->assertStringContainsString( $first, (string) file_get_contents( $fixture . '/source.json' ) );
+		$this->assertSame( array(), (array) glob( $box['kit'] . '/tmp/*' ) );
+	}
+
+	/**
+	 * Removes paths from a repository in a new commit.
+	 *
+	 * @param string       $repo  Repository.
+	 * @param list<string> $paths Files or directories.
+	 */
+	private static function commit( string $repo, array $paths ): void {
+		Process::run( array_merge( array( 'git', '-C', $repo, 'rm', '-r', '--quiet' ), $paths ) );
+		Process::run( array( 'git', '-C', $repo, '-c', 'user.name=kit', '-c', 'user.email=kit@example.org', 'commit', '--quiet', '-m', 'next' ) );
 	}
 
 	/**

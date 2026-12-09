@@ -37,5 +37,14 @@ final class FuzzFixturesTest extends TestCase {
 	public function test_fixture( string $content ): void {
 		$this->assertStringStartsWith( '<?php ', $content );
 		$this->assertSame( array(), StripProperties::problems( substr( $content, 6 ) ) );
+		$this->assertSame( array(), StripProperties::unlinted( array( substr( $content, 6 ) ) ) );
+	}
+
+	/**
+	 * R-13.3.2: `php -l` catches what parses but does not compile, here a
+	 * namespace after another statement, and names only that unit.
+	 */
+	public function test_lint(): void {
+		$this->assertSame( array( 1 ), StripProperties::unlinted( array( "namespace A;\n", "echo 1;\nnamespace B;\n", "namespace C;\n" ) ) );
 	}
 }
