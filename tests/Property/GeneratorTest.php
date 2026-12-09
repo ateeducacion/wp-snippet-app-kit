@@ -32,7 +32,7 @@ final class GeneratorTest extends TestCase {
 			$seen['nowdoc'] = ( $seen['nowdoc'] ?? false ) || str_contains( $unit, "<<<'EOT'" );
 			$seen['kit']    = ( $seen['kit'] ?? false ) || str_contains( $unit, 'SnippetAppKit\\Kit' );
 		}
-		foreach ( array( 'T_NAMESPACE', 'braced', 'T_CLASS', 'T_ATTRIBUTE', 'T_FUNCTION', 'T_ENUM', 'T_START_HEREDOC', 'nowdoc', 'T_INLINE_HTML', 'T_COMMENT', 'T_DOC_COMMENT', 'kit' ) as $part ) {
+		foreach ( array( 'T_NAMESPACE', 'braced', 'T_USE', 'T_CLASS', 'T_ATTRIBUTE', 'T_FUNCTION', 'T_ENUM', 'T_START_HEREDOC', 'nowdoc', 'T_INLINE_HTML', 'T_COMMENT', 'T_DOC_COMMENT', 'kit' ) as $part ) {
 			$this->assertArrayHasKey( $part, $seen, $part );
 		}
 	}

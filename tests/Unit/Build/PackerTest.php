@@ -297,6 +297,29 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-4.2.7, R-5.1: the kit's names move before the guards, so the guard of
+	 * a class of the kit carries its new name; `boot` moves too, and nothing
+	 * of the kit is left.
+	 */
+	public function test_kit_names(): void {
+		$root                   = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'Clock.php', 'App.php' );\n",
+				'src/Evt/Clock.php'      => "<?php\nnamespace SnippetAppKit\\Runtime;\nfinal class Clock {\n\tpublic static function boot() {}\n}\n",
+				'src/Evt/App.php'        => "<?php\nnamespace Evt;\nuse SnippetAppKit\\Runtime\\Clock;\nfinal class App {\n\tpublic static function now() {\n\t\treturn \\class_exists( 'SnippetAppKit\\Runtime\\Clock' ) ? Clock::class : '';\n\t}\n}\n",
+			)
+		);
+		[ $bundles, $problems ] = Packer::pack( $root, self::manifest( array( 'boot' => 'SnippetAppKit\\Runtime\\Clock::boot' ) ) );
+		$this->assertSame( array(), $problems );
+		$bundle = $bundles['snippets/evt.php'];
+		foreach ( array( 'namespace Evt\\Kit\\Runtime;', "if ( ! class_exists( 'Evt\\Kit\\Runtime\\Clock', false ) ) {", 'use Evt\\Kit\\Runtime\\Clock;', "\\class_exists( 'Evt\\Kit\\Runtime\\Clock' )", "if ( \\class_exists( \\Evt\\Kit\\Runtime\\Clock::class ) ) {\n\t\\Evt\\Kit\\Runtime\\Clock::boot();" ) as $expected ) {
+			$this->assertStringContainsString( $expected, $bundle );
+		}
+		$this->assertStringNotContainsStringIgnoringCase( 'SnippetAppKit', $bundle );
+	}
+
+	/**
 	 * R-4.5.3: a first unit that closes its `namespace` with `?>` gives its
 	 * diagnostic, and the guard does not land inside the code after it.
 	 */

@@ -13,8 +13,9 @@ namespace SnippetAppKit\Tests\Support;
  * A template marks with `·` each place between two tokens where the unit may
  * have whitespace, a comment or both: a comment with nothing around it is the
  * case that glues tokens (G-01). The grammar has namespaces with and without
- * braces, classes with attributes, functions, enums, heredoc, nowdoc, inline
- * HTML, strings that look like comments and names of the kit.
+ * braces, imports, classes with attributes, functions, enums, heredoc,
+ * nowdoc, inline HTML, strings that look like comments and names of the kit,
+ * also in imports and strings.
  */
 final class PhpGenerator {
 
@@ -22,7 +23,7 @@ final class PhpGenerator {
 
 	private const SPACES = array( ' ', "\n", "\t", "\n\t" );
 
-	private const NAMES = array( 'Eje', 'Eje\\Sub', 'SnippetAppKit\\Kit', 'Eje\\Kit\\Util' );
+	private const NAMES = array( 'Eje', 'Eje\\Sub', 'SnippetAppKit', 'SnippetAppKit\\Kit', 'Eje\\Kit\\Util' );
 
 	/**
 	 * The source of chance.
@@ -107,7 +108,7 @@ final class PhpGenerator {
 	private function statement( int $depth ): string {
 		$n = ++$this->count;
 		$e = $this->expression( 2 );
-		return match ( $this->random->getInt( 0 === $depth ? 0 : 4, 9 ) ) {
+		return match ( $this->random->getInt( 0 === $depth ? 0 : 4, 0 === $depth ? 11 : 9 ) ) {
 			0       => "#[Attr]·final·class·C{$n}·{·const·X·=·1·;·public·function·m·(·\$a·)·{·return·{$e}·;·}·}",
 			1       => "function·f{$n}·(·\$a·)·{·return·{$e}·;·}",
 			2       => "enum·E{$n}·:·string·{·case·A·=·'a'·;·}",
@@ -116,6 +117,8 @@ final class PhpGenerator {
 			5       => "?>\n<p>/* html */ <?= {$e} ?> # still html</p>\n<?php ",
 			6       => "if·(·{$e}·)·{·" . $this->statements( $depth + 1, 2 ) . '}',
 			7       => "echo·{$e}·;",
+			10      => "use·SnippetAppKit\\Kit\\Util·as·U{$n}·,·\\Eje\\Foo·as·F{$n}·;",
+			11      => "use·SnippetAppKit\\{·Kit\\A·as·G{$n}·,·Kit·as·K{$n}·}·;·use·function·\\SnippetAppKit\\Kit\\f·as·f_{$n}·;",
 			default => "\$v{$n}·=·{$e}·;",
 		};
 	}
@@ -128,7 +131,7 @@ final class PhpGenerator {
 	 */
 	private function expression( int $depth ): string {
 		$inner = 0 === $depth ? '$a' : $this->expression( $depth - 1 );
-		return match ( $this->random->getInt( 0, 0 === $depth ? 5 : 12 ) ) {
+		return match ( $this->random->getInt( 0, 0 === $depth ? 5 : 14 ) ) {
 			0       => '$a',
 			1       => '1',
 			2       => "'s /* c */ # d'",
@@ -141,6 +144,8 @@ final class PhpGenerator {
 			9       => "[·1·,·{$inner}·]",
 			10      => "(·{$inner}·)·.·'x'",
 			11      => "\$a·instanceof·Foo·?·{$inner}·:·1",
+			12      => "'SnippetAppKit\\Kit\\Util::name'",
+			13      => '"\\\\SnippetAppKit\\\\Kit"',
 			default => "\$a·?·{$inner}·:·2",
 		};
 	}

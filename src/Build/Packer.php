@@ -16,8 +16,7 @@ use SnippetAppKit\Manifest\Field;
  * Builds every bundle of a manifest in memory (§4).
  *
  * The steps follow ADR-0004: read and check each unit, rewrite the kit's
- * namespace (milestone 5; today there is nothing to rewrite), guard each
- * declaration, join the units, guard the bundle, add the assets, strip the
+ * namespace (§5, ADR-0003), guard each declaration, join the units, guard the bundle, add the assets, strip the
  * comments, add header and footer, and check the postconditions (R-4.2.7).
  * Linting and writing are the CLI's (R-4.5.1, R-2.5.4).
  */
@@ -115,7 +114,15 @@ final class Packer {
 		$parsed              = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
-			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
+			// The kit's names move before the guards, which then carry them (R-4.2.7).
+			Assembler::src(
+				$header,
+				$prefix,
+				array_map( static fn ( string $code ): string => DeclarationGuard::guard( NamespaceRewriter::rewrite( $code, $namespace ) ), $codes ),
+				NamespaceRewriter::callable( $setter, $namespace ),
+				$assets,
+				NamespaceRewriter::callable( Field::text( $bundle, 'boot' ), $namespace )
+			),
 			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);

@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the checks on a finished bundle (R-4.5.4).
+ * Tests for the checks on a finished bundle (R-4.5.4, R-5.7).
  *
  * @package SnippetAppKit
  */
@@ -62,6 +62,8 @@ final class PostconditionTest extends TestCase {
 			'a comment right after it'     => array( static fn ( string $bundle ): string => str_replace( "// phpcs:disable\n", "// phpcs:disable\n/* x */", $bundle ), null, 'quedan comentarios' ),
 			'another phpcs comment'        => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', "\$a = 1;\n// phpcs:ignore", $bundle ), 'evt', 'quedan comentarios' ),
 			'not PHP'                      => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', '$a = ;', $bundle ), 'evt', 'no es PHP válido: syntax error, unexpected token ";"' ),
+			'a name of the kit'            => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', '$a = \\SnippetAppKit\\Runtime\\X::y();', $bundle ), 'evt', 'queda un nombre del kit sin reescribir (R-5.7)' ),
+			'a string of the kit'          => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', "\$a = 'SnippetAppKit\\Runtime\\X';", $bundle ), 'evt', 'queda un nombre del kit sin reescribir (R-5.7)' ),
 			'a compile error'              => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', 'final final class A {}', $bundle ), 'evt', 'no es PHP válido: Multiple final modifiers are not allowed' ),
 		);
 	}

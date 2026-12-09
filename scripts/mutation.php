@@ -124,6 +124,14 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_rejected', 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_packer_stops' ),
 	),
 	array(
+		'name'   => 'identificador del kit sin reescribir',
+		'breaks' => 'R-5.1',
+		'file'   => 'src/Build/NamespaceRewriter.php',
+		'from'   => 'return self::KIT === strtolower( $first ) ?',
+		'to'     => 'return false ?',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\NamespaceRewriterTest::test_rewritten', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_kit_names' ),
+	),
+	array(
 		'name'   => 'la versión del bundle sale de `## [Unreleased]`',
 		'breaks' => 'R-4.2.2',
 		'file'   => 'src/Build/ChangelogVersion.php',

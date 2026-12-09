@@ -35,7 +35,8 @@ final class RuntimeSeparationTest extends TestCase {
 	}
 
 	/**
-	 * R-2.3.2: the postconditions reject each of them.
+	 * R-2.3.2: the postconditions reject each of them; R-5.7 too, as the
+	 * kit's names are left as written.
 	 *
 	 * @param string $code Code that names development code.
 	 */
@@ -43,15 +44,15 @@ final class RuntimeSeparationTest extends TestCase {
 	public function test_rejected( string $code ): void {
 		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Evt', '1.0.0' );
 		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n" . $code ), '', array(), 'Evt\\App::boot' );
-		$this->assertSame( array( 'nombra código de desarrollo del kit (R-2.3.2)' ), Postconditions::check( $bundle, $header, 'evt' ) );
+		$this->assertSame( array( 'nombra código de desarrollo del kit (R-2.3.2)', 'queda un nombre del kit sin reescribir (R-5.7)' ), Postconditions::check( $bundle, $header, 'evt' ) );
 	}
 
 	/**
-	 * A name that only looks like them is fine.
+	 * A name that only looks like them is fine, in a text that is not a name.
 	 */
 	public function test_similar_names(): void {
 		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Evt', '1.0.0' );
-		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n\\SnippetAppKit\\Builder\\X::y();\n\\Evt\\Build\\X::y();" ), '', array(), 'Evt\\App::boot' );
+		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n\$a = 'Usa SnippetAppKit\\Builder y SnippetAppKitX\\Build';\n\\Evt\\Build\\X::y();" ), '', array(), 'Evt\\App::boot' );
 		$this->assertSame( array(), Postconditions::check( $bundle, $header, 'evt' ) );
 	}
 

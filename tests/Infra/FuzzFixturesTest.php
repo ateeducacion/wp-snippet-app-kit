@@ -9,11 +9,11 @@ namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use SnippetAppKit\Tests\Support\StripProperties;
+use SnippetAppKit\Tests\Support\Properties;
 
 /**
  * Each file of tests/fixtures/fuzz/ is a unit, after `<?php `, for which every
- * property of comment removal holds.
+ * property of comment removal and of rewriting holds.
  */
 final class FuzzFixturesTest extends TestCase {
 
@@ -36,8 +36,9 @@ final class FuzzFixturesTest extends TestCase {
 	#[DataProvider( 'fixtures' )]
 	public function test_fixture( string $content ): void {
 		$this->assertStringStartsWith( '<?php ', $content );
-		$this->assertSame( array(), StripProperties::problems( substr( $content, 6 ) ) );
-		$this->assertSame( array(), StripProperties::unlinted( array( substr( $content, 6 ) ) ) );
+		$this->assertSame( array(), Properties::strip( substr( $content, 6 ) ) );
+		$this->assertSame( array(), Properties::rewrite( substr( $content, 6 ) ) );
+		$this->assertSame( array(), Properties::unlinted( array( substr( $content, 6 ) ) ) );
 	}
 
 	/**
@@ -45,6 +46,6 @@ final class FuzzFixturesTest extends TestCase {
 	 * namespace after another statement, and names only that unit.
 	 */
 	public function test_lint(): void {
-		$this->assertSame( array( 1 ), StripProperties::unlinted( array( "namespace A;\n", "echo 1;\nnamespace B;\n", "namespace C;\n" ) ) );
+		$this->assertSame( array( 1 ), Properties::unlinted( array( "namespace A;\n", "echo 1;\nnamespace B;\n", "namespace C;\n" ) ) );
 	}
 }

@@ -93,6 +93,7 @@ final class Postconditions {
 					'falta la guarda de ABSPATH y de doble evaluación tras el primer namespace' => null !== $prefix && ! self::guarded( substr( $bundle, strlen( $header ) ), $prefix ),
 					'quedan comentarios'         => array() !== $comments,
 					'nombra código de desarrollo del kit (R-2.3.2)' => 1 === preg_match( self::DEVELOPMENT, $bundle ),
+					'queda un nombre del kit sin reescribir (R-5.7)' => NamespaceRewriter::remains( $tokens ),
 				)
 			)
 		);
