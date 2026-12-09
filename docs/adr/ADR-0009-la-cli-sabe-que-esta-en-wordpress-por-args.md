@@ -5,7 +5,7 @@ status: Propuesta
 date: 2026-12-09
 related:
   issues: []
-  prs: [18]
+  prs: [18, 19]
   adrs: [ADR-0005, ADR-0008]
 supersedes: []
 superseded_by: []
@@ -137,7 +137,11 @@ Alternativa 3, con estas piezas:
 - Quien use Playground tiene que definir `$args` antes del `require`. Sin ella,
   la CLI cree que está fuera de WordPress y `sync-snippets` sale con 2.
 - `exec()` puede estar desactivado en algún PHP (`disable_functions`). Entonces
-  `bundle` no puede pasar `php -l` y no escribe nada.
+  `bundle` acaba con un error de PHP al pasar `php -l`: no sustituye ningún
+  bundle, pero deja los temporales `.tmp`.
+- `wp eval-file --skip-wordpress` también define `$args`, así que la CLI cree
+  que está dentro de WordPress, y `sync-snippets` falla al no encontrar las
+  funciones de Code Snippets.
 - Si el proceso muere entre los temporales y los renombrados, quedan ficheros
   `.tmp` junto a los bundles. La sincronización solo lee `*.php`, así que no
   los sube, pero hay que borrarlos a mano.
