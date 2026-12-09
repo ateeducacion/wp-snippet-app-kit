@@ -51,6 +51,33 @@ final class HtmlBundleTest extends TestCase {
 	}
 
 	/**
+	 * R-4.6.2: the images may sit next to the page, also at the root of the
+	 * project; only images count as unused, and a name is only an image's
+	 * at the start of a path or a word.
+	 */
+	public function test_images_next_to_the_page(): void {
+		$root = TempDir::project(
+			array(
+				'page.html'       => "<img src=\"a.png\">\n<img src=\"./mia.png\"> mia.png\n<p>a_png</p>\n",
+				'a.png'           => 'a',
+				'mia.png'         => 'm',
+				'b.webp'          => 'b',
+				'notes.md'        => 'n',
+				'help/index.html' => "<img src=\"c.jpg\">\n",
+				'help/c.jpg'      => 'c',
+			)
+		);
+		$this->assertSame(
+			array(
+				'b.webp:1: ninguna imagen de page.html la usa',
+				'page.html:2: nombra `mia.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', '.', 'eje_help' )[1] )
+		);
+		$this->assertSame( array(), HtmlBundle::build( $root, "H\n", 'help/index.html', 'help/', 'eje_help' )[1] );
+	}
+
+	/**
 	 * R-4.6.2: `src` in any quotes and case is inlined; `./img/` and `img`
 	 * are one directory, also for a page at the root; an absolute path or a
 	 * URL is outside it; an image named anywhere else is reported on each

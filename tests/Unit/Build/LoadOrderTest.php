@@ -33,7 +33,8 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
-	 * Every unit listed, in its order; the ignored files and other extensions are not units.
+	 * Every unit listed, in its order; the ignored files, other extensions and
+	 * hidden files or directories are not units.
 	 */
 	public function test_order(): void {
 		$this->assertSame(
@@ -45,6 +46,8 @@ final class LoadOrderTest extends TestCase {
 					'Sub/A.php'      => '<?php',
 					'B.php'          => '<?php',
 					'notes.md'       => '',
+					'.B.php'         => '<?php',
+					'Sub/.x/C.php'   => '<?php',
 				)
 			)
 		);

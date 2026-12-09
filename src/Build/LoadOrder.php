@@ -132,10 +132,11 @@ final class LoadOrder {
 	 *                       they give are sorted.
 	 */
 	private static function units( string $dir ): array {
-		$files = array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) );
-		return array_map(
+		$files = array_map(
 			static fn ( string $file ): string => substr( $file, strlen( $dir ) + 1 ),
-			array_filter( $files, static fn ( string $file ): bool => str_ends_with( $file, '.php' ) )
+			array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) )
 		);
+		// Hidden files and directories are left out, as Files::names() leaves them out.
+		return array_filter( $files, static fn ( string $file ): bool => str_ends_with( $file, '.php' ) && ! str_contains( '/' . $file, '/.' ) );
 	}
 }

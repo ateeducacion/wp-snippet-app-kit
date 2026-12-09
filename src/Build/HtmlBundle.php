@@ -45,6 +45,8 @@ final class HtmlBundle {
 	public static function build( string $root, string $header, string $html, string $images, string $getter ): array {
 		$images = Files::normal( $images );
 		$page   = Files::read( $root . '/' . $html );
+		// Only its images: the directory may be the page's own, or the root.
+		$files = array_filter( Files::names( $root . '/' . $images ), static fn ( string $file ): bool => '' !== self::type( $file ) );
 		preg_match_all( self::SOURCE, $page, $sources, PREG_OFFSET_CAPTURE | PREG_SET_ORDER );
 		$used     = array_map( static fn ( array $source ): string => self::resolve( $html, $source[1][0] ), $sources );
 		$inlined  = preg_replace_callback(
@@ -58,10 +60,10 @@ final class HtmlBundle {
 			self::braces( $html, $page ),
 			Postconditions::lines( $html, $page ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
-			self::elsewhere( $html, explode( "\n", (string) preg_replace_callback( self::SOURCE, static fn ( array $source ): string => str_repeat( "\n", substr_count( $source[0], "\n" ) ), $page ) ), Files::names( $root . '/' . $images ) ),
+			self::elsewhere( $html, explode( "\n", (string) preg_replace_callback( self::SOURCE, static fn ( array $source ): string => str_repeat( "\n", substr_count( $source[0], "\n" ) ), $page ) ), $files ),
 			array_map(
-				static fn ( string $file ): Diagnostic => new Diagnostic( $images . '/' . $file, 1, 'ninguna imagen de ' . $html . ' la usa' ),
-				array_diff( Files::names( $root . '/' . $images ), array_map( 'basename', $used ) )
+				static fn ( string $file ): Diagnostic => new Diagnostic( Files::normal( $images . '/' . $file ), 1, 'ninguna imagen de ' . $html . ' la usa' ),
+				array_diff( $files, array_map( 'basename', $used ) )
 			)
 		);
 		return array(
@@ -87,7 +89,7 @@ final class HtmlBundle {
 			...array_map(
 				static fn ( string $file ): array => array_map(
 					static fn ( int $i ): Diagnostic => new Diagnostic( $html, $i + 1, 'nombra `' . $file . '` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`' ),
-					array_keys( array_filter( $lines, static fn ( string $line ): bool => str_contains( $line, $file ) ) )
+					array_keys( array_filter( $lines, static fn ( string $line ): bool => 1 === preg_match( '/(?<![\w.-])' . preg_quote( $file, '/' ) . '/', $line ) ) )
 				),
 				$files
 			)
@@ -134,7 +136,7 @@ final class HtmlBundle {
 	private static function image( string $root, string $html, string $images, string $page, array $source, string $path ): ?Diagnostic {
 		$line = self::line( $page, $source[0][1] );
 		return match ( true ) {
-			str_starts_with( $source[1][0], '/' ), dirname( $path ) !== $images => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no está en ' . $images ),
+			str_starts_with( $source[1][0], '/' ), Files::normal( dirname( $path ) ) !== $images => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no está en ' . $images ),
 			'' === self::type( $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no termina en .webp, .png ni .jpg' ),
 			! is_file( $root . '/' . $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no existe' ),
 			default => null,

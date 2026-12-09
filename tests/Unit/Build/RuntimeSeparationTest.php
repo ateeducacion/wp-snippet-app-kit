@@ -59,7 +59,7 @@ final class RuntimeSeparationTest extends TestCase {
 	 * R-2.3.2, R-4.5.4: whatever the app writes that names the kit's
 	 * development code is a problem where it is written: in a unit, as code,
 	 * a string, a group `use` or through an alias, and not in a comment; in
-	 * an asset; in the manifest. A bundle that still names it is a bug of
+	 * an asset; in the manifest, also with two `\`. A bundle that still names it is a bug of
 	 * the kit, which stops the packer without writing.
 	 */
 	public function test_packer_stops(): void {
@@ -87,7 +87,12 @@ final class RuntimeSeparationTest extends TestCase {
 					PackerTest::manifest(
 						array(
 							'assets' => array( 'setter' => 'Evt\\Front::set' ),
-							'boot'   => 'SnippetAppKit\\Cli\\Main::boot',
+							'header' => array(
+								'name'        => 'EVT',
+								'description' => 'Usa SnippetAppKit\\\\Build.',
+								'scope'       => 'global',
+								'priority'    => 15,
+							),
 						)
 					)
 				)[1]
@@ -95,5 +100,30 @@ final class RuntimeSeparationTest extends TestCase {
 		);
 		$this->expectExceptionObject( new \RuntimeException( 'snippets/evt.php: nombra código de desarrollo del kit (R-2.3.2)' ) );
 		Postconditions::enforce( 'snippets/evt.php', "<?php\n\\SnippetAppKit\\Cli\\Main::run();\n", "<?php\n", null );
+	}
+
+	/**
+	 * R-2.3.2: a name of the kit in a list of a bundle of the manifest counts
+	 * too, also before another list.
+	 */
+	public function test_manifest_lists(): void {
+		$root   = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
+			)
+		);
+		$bundle = array(
+			'assets' => array(
+				'setter' => 'Evt\\Front::set',
+				'dirs'   => array( 'SnippetAppKit\\Cli' ),
+			),
+			'ignore' => array( 'load-order.php' ),
+		);
+		$this->assertSame(
+			array( 'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, PackerTest::manifest( $bundle ) )[1] )
+		);
 	}
 }

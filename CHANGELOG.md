@@ -39,7 +39,8 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   unidades distintas, que Code Snippets 3.9.6 confunde, de dos del mismo
   namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
   una, de una clase que extiende otra declarada más abajo en el bundle, que con
-  la guarda pararía el sitio con «Class not found», de una entrada de
+  la guarda pararía el sitio con «Class not found» (no de una declarada dentro
+  de una función, que no existe hasta que esta se ejecuta), de una entrada de
   `load-order.php` con `./` o `//`, de un CHANGELOG que no existe y de dos
   bundles con la misma salida, aunque la escriban distinto. También avisa,
   en su línea, de lo que nombre el código de desarrollo del kit en una
@@ -52,9 +53,12 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen
   nombrada fuera de un `src` (en un `srcset`, un enlace o un estilo), que en
   producción sería una ruta rota. El espacio o el salto de línea que hay
-  delante de cada `src` se conserva. Una subcarpeta de las
+  delante de cada `src` se conserva. Las imágenes pueden estar junto a la
+  página, también en la raíz del proyecto: solo cuentan como imágenes sin usar
+  los `.webp`, `.png` y `.jpg`. Una subcarpeta de las
   imágenes, o de `assets/css` o `assets/js`, ya no cuenta como un fichero.
-- `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre.
+- `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre, y
+  tampoco lo son los ficheros ni las carpetas ocultos de `source`.
 - Los ficheros de una carpeta se recorren ordenados por bytes, así que los
   avisos de las imágenes salen en el mismo orden en cualquier sistema.
 

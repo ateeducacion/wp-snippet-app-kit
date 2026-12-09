@@ -50,7 +50,7 @@ final class ClassOrder {
 	private static function declared( string $path, string $code ): array {
 		$tokens  = Tokens::parse( $code );
 		$aliases = Scopes::aliases( $tokens );
-		$at      = Tokens::indices( $tokens, T_CLASS );
+		$at      = array_diff( Tokens::indices( $tokens, T_CLASS ), self::functions( $tokens ) );
 		$names   = array_filter( array_map( static fn ( int $i ): ?string => Tokens::function_name( $tokens, $i ), array_combine( $at, $at ) ) );
 		return array_map(
 			static fn ( int $i, string $name ): array => array(
@@ -77,5 +77,33 @@ final class ClassOrder {
 		$extends = array_filter( range( $i, Tokens::body( $tokens, $i ) ), static fn ( int $j ): bool => $tokens[ $j ]->is( T_EXTENDS ) );
 		$written = implode( '', array_map( static fn ( int $j ): string => $tokens[ Tokens::next( $tokens, $j ) ]->text, $extends ) );
 		return array( Scopes::resolve( $written, Scopes::space( $tokens, $i ), $aliases ), $written );
+	}
+
+	/**
+	 * The tokens inside the body of a function, a method or a closure: a
+	 * class declared there exists only once that body runs.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return list<int> Their indices.
+	 */
+	private static function functions( array $tokens ): array {
+		return array_merge(
+			array(),
+			...array_map(
+				static fn ( int $i ): array => self::inside( $tokens, Tokens::find( $tokens, Tokens::close( $tokens, Tokens::find( $tokens, $i, '(' ) ), array( '{', ';' ) ) ),
+				array_diff( Tokens::indices( $tokens, T_FUNCTION ), Scopes::imports( $tokens ) )
+			)
+		);
+	}
+
+	/**
+	 * The tokens of a body, or none for an abstract or interface method.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $brace  Index of its `{`, or of the `;` of a method without one.
+	 * @return list<int> Their indices.
+	 */
+	private static function inside( array $tokens, int $brace ): array {
+		return $tokens[ $brace ]->is( '{' ) ? range( $brace, Tokens::close( $tokens, $brace ) ) : array();
 	}
 }

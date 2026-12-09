@@ -88,6 +88,7 @@ final class UnitReaderTest extends TestCase {
 	public static function accepted(): array {
 		return array(
 			'exists() with a quoted name, or qualified' => array( "<?php\nnamespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );\n", "namespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );" ),
+			'a name that ends in SnippetAppKit'         => array( "<?php\nnamespace Evt;\n\\MySnippetAppKit\\Dev\\x();\n", "namespace Evt;\n\\MySnippetAppKit\\Dev\\x();" ),
 			'plain unit'                                => array( "<?php\n\nnamespace Evt;\n\nfinal class A {}\n\n", "namespace Evt;\n\nfinal class A {}" ),
 			'R-4.1.4 final ?> and whitespace'           => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n\n", "namespace Evt;\n\$a = 1;" ),
 			'R-4.1.4 final ?> alone'                    => array( "<?php\nnamespace Evt;\n\$a = 1; ?>", "namespace Evt;\n\$a = 1;" ),

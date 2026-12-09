@@ -19,7 +19,8 @@ final class ClassOrderTest extends TestCase {
 	/**
 	 * Each way of writing the parent resolves as PHP does; a parent declared
 	 * before, even if again later, outside the bundle or by an anonymous
-	 * class is no problem.
+	 * class is no problem, and neither is a class declared inside a
+	 * function, a method or a closure, which exists only once it runs.
 	 */
 	public function test_late(): void {
 		$units = array(
@@ -32,6 +33,8 @@ final class ClassOrderTest extends TestCase {
 			'src/Evt/Core/Base.php'  => "<?php\nnamespace Evt\\Core;\nclass Base {}\n",
 			'src/Evt/Admin/Page.php' => "<?php\nnamespace Evt\\Admin;\nclass Page {}\n",
 			'src/Evt/Global.php'     => "<?php\nclass G extends H {}\nclass H {}\n",
+			'src/Evt/Inner.php'      => "<?php\nnamespace Evt;\nfunction make() { class In extends Later {} }\nabstract class M { abstract function f(); function g() { class Im extends Later {} } }\n"
+				. "\$f = function () use ( \$x ) { class Ic extends Later {} };\nif ( true ) { class Top extends Later {} }\nclass Later {}\n",
 		);
 		$this->assertSame(
 			array(
@@ -42,6 +45,7 @@ final class ClassOrderTest extends TestCase {
 				'src/Evt/Child.php:10: la clase `Rel` extiende `namespace\\Late`, que el bundle declara más abajo, en src/Evt/Base.php:4; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `namespace\\Late` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Child.php:13: la clase `Upper` extiende `BASE`, que el bundle declara más abajo, en src/Evt/Base.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `BASE` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Global.php:2: la clase `G` extiende `H`, que el bundle declara más abajo, en src/Evt/Global.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `H` tiene que ir antes, en load-order.php o en su unidad',
+				'src/Evt/Inner.php:6: la clase `Top` extiende `Later`, que el bundle declara más abajo, en src/Evt/Inner.php:7; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `Later` tiene que ir antes, en load-order.php o en su unidad',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), ClassOrder::late( $units ) )
 		);

@@ -130,7 +130,7 @@ final class Packer {
 	 * @return list<Diagnostic> The problem, if it has it.
 	 */
 	private static function development( array $bundle, int $i ): array {
-		return 1 === preg_match( Postconditions::DEVELOPMENT, json_encode( $bundle, JSON_THROW_ON_ERROR ) )
+		return array() !== preg_grep( Postconditions::DEVELOPMENT, iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveArrayIterator( $bundle ) ), false ) )
 			? array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), Postconditions::NAMES ) )
 			: array();
 	}

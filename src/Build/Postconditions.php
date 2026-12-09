@@ -21,9 +21,10 @@ final class Postconditions {
 
 	/**
 	 * A name of the kit's development code, which never reaches a bundle
-	 * (R-2.3.2), with one `\` or two, as in a string.
+	 * (R-2.3.2), with one `\` or two, as in a string; `MySnippetAppKit` is
+	 * another name.
 	 */
-	public const DEVELOPMENT = '/snippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i';
+	public const DEVELOPMENT = '/\bsnippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i';
 
 	/**
 	 * The problem of something the app writes that names the kit's
