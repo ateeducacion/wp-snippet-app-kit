@@ -74,7 +74,7 @@ final class Assembler {
 	private static function guard( string $body, string $prefix ): string {
 		$tokens     = Tokens::parse( '<?php ' . $body );
 		$namespaces = Tokens::indices( $tokens, T_NAMESPACE );
-		return array() === $namespaces ? $body : self::insert( $tokens, Tokens::find( $tokens, $namespaces[0], array( ';', '{' ) ), $prefix );
+		return array() === $namespaces ? $body : self::insert( $tokens, Tokens::find( $tokens, $namespaces[0], array( ...Scopes::END, '{' ) ), $prefix );
 	}
 
 	/**

@@ -16,6 +16,16 @@ namespace SnippetAppKit\Build;
 final class Scopes {
 
 	/**
+	 * What ends a statement: `;`, or `?>`, which ends one too.
+	 */
+	public const END = array( ';', T_CLOSE_TAG );
+
+	/**
+	 * The start of a `use` or of an item of a group that imports no class.
+	 */
+	private const NOT_CLASSES = '/^(?:function|const) /';
+
+	/**
 	 * Indices of the tokens inside the body of a class, interface, trait or enum.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens.
@@ -41,7 +51,7 @@ final class Scopes {
 	 * @return list<int> The indices.
 	 */
 	public static function imports( array $tokens ): array {
-		return array_merge( array(), ...array_map( static fn ( int $i ): array => range( $i, Tokens::find( $tokens, $i, ';' ) ), self::uses( $tokens ) ) );
+		return array_merge( array(), ...array_map( static fn ( int $i ): array => range( $i, Tokens::find( $tokens, $i, self::END ) ), self::uses( $tokens ) ) );
 	}
 
 	/**
@@ -67,7 +77,7 @@ final class Scopes {
 	 */
 	public static function statements( array $tokens ): array {
 		$uses = self::uses( $tokens );
-		return array_combine( $uses, array_map( static fn ( int $i ): array => self::imported( self::text( $tokens, Tokens::next( $tokens, $i ), Tokens::find( $tokens, $i, ';' ) ) ), $uses ) );
+		return array_combine( $uses, array_map( static fn ( int $i ): array => self::imported( self::text( $tokens, Tokens::next( $tokens, $i ), Tokens::find( $tokens, $i, self::END ) ) ), $uses ) );
 	}
 
 	/**
@@ -137,14 +147,17 @@ final class Scopes {
 	 * @return array<int, array{string, string}> Alias and full name of each, in lower case.
 	 */
 	private static function imported( string $text ): array {
-		$halves = explode( ' \\ { ', rtrim( strtolower( $text ), ' },' ) );
+		$text   = strtolower( $text );
+		$halves = explode( ' \\ { ', rtrim( $text, ' },' ) );
 		$prefix = implode( '', array_slice( $halves, 0, -1 ) );
+		// `use function` and `use const` import no class, alone or in a group.
+		$items = 1 === preg_match( self::NOT_CLASSES, $text ) ? array() : explode( ' , ', array_reverse( $halves )[0] );
 		return array_map(
 			static function ( string $item ) use ( $prefix ): array {
 				$parts = explode( ' as ', $item );
 				return array( array_reverse( explode( '\\', array_reverse( $parts )[0] ) )[0], ltrim( $prefix . '\\' . $parts[0], '\\' ) );
 			},
-			array_filter( explode( ' , ', array_reverse( $halves )[0] ), static fn ( string $item ): bool => 1 !== preg_match( '/^(?:function|const) /', $item ) )
+			array_filter( $items, static fn ( string $item ): bool => 1 !== preg_match( self::NOT_CLASSES, $item ) )
 		);
 	}
 

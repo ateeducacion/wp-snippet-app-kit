@@ -22,7 +22,8 @@ final class ShortNamesTest extends TestCase {
 	 */
 	public function test_repeated(): void {
 		$units = array(
-			'src/Evt/Admin/Page.php'       => "<?php\nnamespace Evt\\Admin;\nfinal class Page {\n\tpublic function bold() {}\n}\n",
+			'src/Evt/Admin/Page.php'       => "<?php\nnamespace Evt\\Admin;\nfinal class Page {\n\tpublic function bold() { class Item {} }\n}\n",
+			'src/Evt/Other/Item.php'       => "<?php\nnamespace Evt\\Other;\nfinal class Item {}\n",
 			'src/Evt/PublicFront/Page.php' => "<?php\nnamespace Evt\\PublicFront;\n\nfinal class Page {}\nfunction bold() {}\n",
 			'src/Evt/Helpers.php'          => "<?php\nnamespace Evt;\nuse Evt\\Sub\\{function bold};\n\$f = function () {};\n\$c = new class {};\ninterface Page {}\nfunction bold() {}\nfunction &italic() {}\nfunction Page() {}\n",
 		);

@@ -31,6 +31,10 @@ final class DeclarationGuardTest extends TestCase {
 				"namespace Evt;\n#[\\Attribute]\n#[Other( array( 1 ) )] readonly abstract class Base {}",
 				"namespace Evt;\nif ( ! class_exists( 'Evt\\Base', false ) ) {\n#[\\Attribute]\n#[Other( array( 1 ) )] readonly abstract class Base {}\n}",
 			),
+			'a use closed with ?>'            => array(
+				"namespace Evt;\nuse Foo\\Bar ?>\n<?php\nfunction helper() { return 1; }",
+				"namespace Evt;\nuse Foo\\Bar ?>\n<?php\nif ( ! function_exists( 'Evt\\helper' ) ) {\nfunction helper() { return 1; }\n}",
+			),
 			'a function first, no namespace'  => array(
 				"function f() {}\nclass C {}",
 				"if ( ! function_exists( 'f' ) ) {\nfunction f() {}\n}\nif ( ! class_exists( 'C', false ) ) {\nclass C {}\n}",

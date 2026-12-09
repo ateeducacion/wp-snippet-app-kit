@@ -101,15 +101,17 @@ final class ShortNames {
 	 *
 	 * @param \PhpToken $token   A token of the unit.
 	 * @param bool      $outside Whether it is outside class bodies and imports.
-	 * @return string|null `la clase` for any `class`, `la función` for a
-	 *                     `function` outside them, null for anything else.
+	 * @return string|null `la clase` for a `class` and `la función` for a
+	 *                     `function` outside them, as Code Snippets 3.9.6
+	 *                     skips class bodies; null for anything else.
 	 *                     Anonymous classes and closures have no name.
 	 */
 	private static function kind( \PhpToken $token, bool $outside ): ?string {
 		return match ( true ) {
+			! $outside => null,
 			$token->is( T_CLASS ) => 'la clase',
-			! $outside, ! $token->is( T_FUNCTION ) => null,
-			default => 'la función',
+			$token->is( T_FUNCTION ) => 'la función',
+			default => null,
 		};
 	}
 }

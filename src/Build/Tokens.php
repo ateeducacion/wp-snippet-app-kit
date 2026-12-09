@@ -87,16 +87,17 @@ final class Tokens {
 	}
 
 	/**
-	 * Index of the first token with some text at or after an index.
+	 * Index of the first token with some text, or of some kind, at or after an index.
 	 *
-	 * @param list<\PhpToken>     $tokens Tokens.
-	 * @param int                 $i      Index to start at.
-	 * @param string|list<string> $text   Character to find, such as `{`, or any of several.
+	 * @param list<\PhpToken>         $tokens Tokens.
+	 * @param int                     $i      Index to start at.
+	 * @param string|list<string|int> $text   Character to find, such as `{`, or any of
+	 *                                        several, or the kind of a token, such as T_CLOSE_TAG.
 	 * @return int Its index, or the number of tokens if there is none: a
 	 *             `namespace X ?>` ends without `;` or `{`.
 	 */
 	public static function find( array $tokens, int $i, string|array $text ): int {
-		$ids = array_map( 'ord', (array) $text );
+		$ids = array_map( static fn ( string|int $kind ): int => is_int( $kind ) ? $kind : ord( $kind ), (array) $text );
 		$j   = $i;
 		while ( false === ( $tokens[ $j ] ?? null )?->is( $ids ) ) {
 			++$j;

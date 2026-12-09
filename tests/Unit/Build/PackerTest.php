@@ -295,4 +295,22 @@ final class PackerTest extends TestCase {
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
 		);
 	}
+
+	/**
+	 * R-4.5.3: a first unit that closes its `namespace` with `?>` gives its
+	 * diagnostic, and the guard does not land inside the code after it.
+	 */
+	public function test_namespace_closed_with_tag(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'App.php' );\n",
+				'src/Evt/App.php'        => "<?php\nnamespace Evt ?>\n<?php\n\$a = match ( 1 ) { default => 2 };\nfinal class App {}\n",
+			)
+		);
+		$this->assertSame(
+			array( 'src/Evt/App.php:2: cierra el `namespace` con `?>` en lugar de `;`, y el bundle no sabría dónde poner su guarda' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
+		);
+	}
 }
