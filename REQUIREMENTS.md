@@ -619,7 +619,10 @@ por separado: un error en uno no deshace los que ya se guardaron.
 guardado: primero lo que exige `check` del manifiesto (tipos de contenido,
 taxonomías, funciones, constantes y clases) y después `test_snippet_code()`
 sobre cada snippet cuyo nombre empieza por el prefijo en mayúsculas. Es lo que
-hoy hace `scripts/snippet-check.php` (pregunta abierta 6).
+hoy hace `scripts/snippet-check.php`. Lo hace `check-snippets`, que **DEBE**
+correr en una petición distinta de la que sincronizó: la primera pasada mira lo
+que los snippets dejaron al cargar WordPress, y en la petición de la
+sincronización todavía corre el código de antes (pregunta abierta 6).
 *Prueba:* `tests/WordPress/SnippetSyncTest.php`.
 
 **R-6.10** Contra WordPress y Code Snippets reales: una segunda sincronización
@@ -652,7 +655,8 @@ prueban los tests en proceso.
 |---|---|---|
 | `bundle [--check]` | anfitrión | Genera todos los bundles del manifiesto; con `--check`, compara sin escribir (R-4.5.2). |
 | `check` | anfitrión | Manifiesto válido, bundles al día, `.wp-env.json` coherente (R-3.7) y `skills:check`. |
-| `sync-snippets` | WordPress | Sincroniza (§6) y comprueba (R-6.9). |
+| `sync-snippets` | WordPress | Sincroniza (§6). |
+| `check-snippets` | WordPress | Comprueba que los snippets cargan y sobreviven al guardado (R-6.9). |
 | `skills:sync` | anfitrión | R-11.3. |
 | `skills:check` | anfitrión | R-11.3. |
 | `init` | anfitrión | R-7.5. |
@@ -664,9 +668,10 @@ imprimir el uso y salir con `2`. `help` **DEBE** imprimir el uso y salir con
 `0`.
 *Prueba:* `tests/Cli/CliProcessTest.php`.
 
-**R-7.4** `sync-snippets` **DEBE** ejecutarse con `wp eval-file
-vendor/bin/snippet-app sync-snippets` (o con `$args` definido y un `require` en
-Playground). Fuera de WordPress **DEBE** salir con `2` y decir cómo lanzarlo.
+**R-7.4** `sync-snippets` y `check-snippets` **DEBEN** ejecutarse con `wp
+eval-file vendor/bin/snippet-app <subcomando>` (o con `$args` definido y un
+`require` en Playground). Fuera de WordPress **DEBEN** salir con `2` y decir
+cómo lanzarlos.
 *Prueba:* `tests/Cli/CliProcessTest.php`.
 
 **R-7.5** `init --name --slug --prefix --namespace` **DEBE** crear
@@ -688,7 +693,8 @@ ficheros resultantes.
 aplicativo lo incluya, los objetivos `help`, `install`, `bundle`, `up`, `down`,
 `provision`, `sync-snippets`, `test`, `coverage`, `lint`, `fix`, `phpmd`,
 `check`, `playground`, `skills-sync` y `check-skills`, con el comportamiento
-que tienen hoy en los aplicativos.
+que tienen hoy en los aplicativos, salvo `sync-snippets`, que además lanza
+`check-snippets` en su propio `wp eval-file` (R-6.9).
 *Prueba:* `tests/Make/CommonMkTest.php` (`make -n` sobre un proyecto de
 prueba).
 
@@ -1094,7 +1100,11 @@ preparada y la etiqueta **sin crear**.
 5. **Infection y PHP 8.1.** *Resuelta:* con PHP 8.3 como mínimo (ADR-0006),
    PHPUnit 12 e Infection 0.35 van juntos en `require-dev`, sin `tools/`.
 6. **`snippet-check` dentro de `sync-snippets`.** Hoy son dos objetivos y la
-   comprobación no corre en CI. Propuesta: unirlas (R-6.9).
+   comprobación no corre en CI. *Resuelta:* siguen siendo dos subcomandos,
+   `sync-snippets` y `check-snippets`, porque la comprobación necesita una
+   petición nueva (R-6.9). El objetivo `sync-snippets` del `Makefile` común
+   (R-8.1) lanza los dos seguidos, cada uno con su `wp eval-file`, y el
+   workflow reutilizable (§10) puede correr la comprobación.
 7. **Bundle de una librería de terceros (D-07).** Propuesta: fuera de 1.x. El
    aplicativo que lo necesita conserva su script y redefine su objetivo.
 8. **Regla de rama del kit y nombres de los checks.** `main` del kit no tiene
