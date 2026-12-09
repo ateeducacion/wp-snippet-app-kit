@@ -27,24 +27,22 @@ final class LoadTest extends TestCase {
 	}
 
 	/**
-	 * R-6.1: in a PHP without the autoload, the one `require` declares them all.
+	 * R-6.1: in a PHP without the autoload, the one `require` declares them
+	 * all; after the autoload, it declares nothing twice.
+	 *
+	 * Both run in a subprocess. The adapter calls WordPress, and compiled in
+	 * this process, without it, it would get other branches than under
+	 * WordPress, where its coverage is measured (ADR-0008).
 	 */
 	public function test_without_autoload(): void {
 		$names = self::declared();
-		$code  = 'require $argv[1]; foreach ( array_slice( $argv, 2 ) as $name ) { echo $name, " ", (int) ( class_exists( $name, false ) || interface_exists( $name, false ) ), "\n"; }';
-		$run   = Process::run( array( PHP_BINARY, '-n', '-r', $code, __DIR__ . '/../../../src/Dev/load.php', ...$names ) );
-		$this->assertSame( '', $run['stderr'] );
-		$this->assertSame( implode( '', array_map( static fn ( string $name ): string => "{$name} 1\n", $names ) ), $run['stdout'] );
-		$this->assertCount( 6, $names );
-	}
-
-	/**
-	 * Loading it again, where the autoload got there first, changes nothing.
-	 */
-	public function test_after_autoload(): void {
-		require __DIR__ . '/../../../src/Dev/load.php';
-		foreach ( self::declared() as $name ) {
-			$this->assertTrue( class_exists( $name ) || interface_exists( $name ), $name );
+		$code  = 'array_map( fn ( $step ) => str_ends_with( $step, ".php" ) ? require $step : class_exists( $step ), explode( ",", $argv[1] ) ); foreach ( array_slice( $argv, 2 ) as $name ) { echo $name, " ", (int) ( class_exists( $name, false ) || interface_exists( $name, false ) ), "\n"; }';
+		$load  = __DIR__ . '/../../../src/Dev/load.php';
+		foreach ( array( $load, __DIR__ . '/../../../vendor/autoload.php,SnippetAppKit\\Dev\\Sync,' . $load ) as $steps ) {
+			$run = Process::run( array( PHP_BINARY, '-n', '-r', $code, $steps, ...$names ) );
+			$this->assertSame( '', $run['stderr'], $steps );
+			$this->assertSame( implode( '', array_map( static fn ( string $name ): string => "{$name} 1\n", $names ) ), $run['stdout'], $steps );
 		}
+		$this->assertCount( 7, $names );
 	}
 }

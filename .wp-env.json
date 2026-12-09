@@ -1,0 +1,10 @@
+{
+	"core": "https://wordpress.org/wordpress-6.9.5.zip",
+	"phpVersion": "8.3",
+	"port": 8920,
+	"testsPort": 8921,
+	"plugins": [ "https://downloads.wordpress.org/plugin/code-snippets.3.9.6.zip" ],
+	"mappings": {
+		"wp-content/snippet-app-kit": "./"
+	}
+}

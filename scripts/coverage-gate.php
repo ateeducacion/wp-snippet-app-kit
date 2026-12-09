@@ -5,7 +5,10 @@
  *
  * Usage:
  *   php scripts/coverage-gate.php <report.cov> [--metrics=lines,methods]
- *       [--only=src] [--root=.]
+ *       [--only=src] [--except=src/Dev/CodeSnippets.php] [--root=.]
+ *
+ * --except leaves out files or directories under --only, for a report of one
+ * suite that is not meant to cover them (ADR-0008).
  *
  * Metrics: lines, methods, branches, paths. Branches and paths need a report
  * produced with Xdebug and --path-coverage; a report without path data is a
@@ -53,19 +56,23 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 /**
  * Reads per-file counts from a php-code-coverage report.
  *
+ * A file outside the root is not this checkout's, even if its path has the
+ * same length: it does not count.
+ *
  * @param CodeCoverage $coverage The loaded report.
  * @param string       $root     Absolute project root, without trailing slash.
  * @param list<string> $only     Relative directories to keep.
+ * @param list<string> $except   Relative files or directories to leave out.
  * @return array<string, array<string, array{0: int, 1: int}>> Per relative path, per metric: [covered, total].
  */
-function counts( CodeCoverage $coverage, string $root, array $only ): array {
+function counts( CodeCoverage $coverage, string $root, array $only, array $except = array() ): array {
 	$counts = array();
 	foreach ( $coverage->getReport() as $node ) {
-		if ( ! $node instanceof File ) {
+		if ( ! $node instanceof File || ! str_starts_with( $node->pathAsString(), $root . '/' ) ) {
 			continue;
 		}
 		$path = substr( $node->pathAsString(), strlen( $root ) + 1 );
-		if ( ! in_dirs( $path, $only ) ) {
+		if ( ! in_dirs( $path, $only ) || in_dirs( $path, $except ) ) {
 			continue;
 		}
 		$counts[ $path ] = array(
@@ -79,15 +86,15 @@ function counts( CodeCoverage $coverage, string $root, array $only ): array {
 }
 
 /**
- * Whether a relative path lies under one of the directories.
+ * Whether a relative path is one of the entries or lies under one.
  *
  * @param string       $path Relative path with forward slashes.
- * @param list<string> $dirs Relative directories.
+ * @param list<string> $dirs Relative directories or files.
  * @return bool True when it does.
  */
 function in_dirs( string $path, array $dirs ): bool {
 	foreach ( $dirs as $dir ) {
-		if ( str_starts_with( $path, rtrim( $dir, '/' ) . '/' ) ) {
+		if ( $path === $dir || str_starts_with( $path, rtrim( $dir, '/' ) . '/' ) ) {
 			return true;
 		}
 	}
@@ -144,17 +151,18 @@ function lacks_path_data( array $counts, array $metrics ): bool {
  * Parses the command line.
  *
  * @param list<string> $argv Command-line arguments, script name first.
- * @return array{report: string, metrics: list<string>, only: list<string>, root: string}|null Options, or null on a usage error.
+ * @return array{report: string, metrics: list<string>, only: list<string>, except: list<string>, root: string}|null Options, or null on a usage error.
  */
 function parse_args( array $argv ): ?array {
 	$options = array(
 		'metrics' => 'lines,methods',
 		'only'    => 'src',
+		'except'  => '',
 		'root'    => (string) getcwd(),
 	);
 	$reports = array();
 	foreach ( array_slice( $argv, 1 ) as $arg ) {
-		if ( 1 === preg_match( '/^--(metrics|only|root)=(.*)$/', $arg, $m ) ) {
+		if ( 1 === preg_match( '/^--(metrics|only|except|root)=(.*)$/', $arg, $m ) ) {
 			$options[ $m[1] ] = $m[2];
 			continue;
 		}
@@ -169,6 +177,7 @@ function parse_args( array $argv ): ?array {
 		'report'  => $reports[0],
 		'metrics' => $metrics,
 		'only'    => explode( ',', $options['only'] ),
+		'except'  => array_values( array_filter( explode( ',', $options['except'] ) ) ),
 		'root'    => $root,
 	);
 }
@@ -182,7 +191,7 @@ function parse_args( array $argv ): ?array {
 function main( array $argv ): int {
 	$args = parse_args( $argv );
 	if ( null === $args ) {
-		fwrite( STDERR, "uso: php scripts/coverage-gate.php <informe.cov> [--metrics=lines,methods,branches,paths] [--only=src] [--root=.]\n" );
+		fwrite( STDERR, "uso: php scripts/coverage-gate.php <informe.cov> [--metrics=lines,methods,branches,paths] [--only=src] [--except=fichero] [--root=.]\n" );
 		return 2;
 	}
 	$coverage = require $args['report'];
@@ -190,17 +199,19 @@ function main( array $argv ): int {
 		fwrite( STDERR, "coverage-gate: {$args['report']} no es un informe de php-code-coverage\n" );
 		return 2;
 	}
-	$counts = counts( $coverage, $args['root'], $args['only'] );
+	$counts = counts( $coverage, $args['root'], $args['only'], $args['except'] );
 	if ( lacks_path_data( $counts, $args['metrics'] ) ) {
 		fwrite( STDERR, "coverage-gate: {$args['report']} no tiene ramas ni caminos; genéralo con Xdebug y --path-coverage\n" );
 		return 2;
 	}
-	$problems = evaluate( $counts, php_files( $args['root'], $args['only'] ), $args['metrics'] );
+	$expected = array_values( array_filter( php_files( $args['root'], $args['only'] ), static fn ( string $file ): bool => ! in_dirs( $file, $args['except'] ) ) );
+	$problems = evaluate( $counts, $expected, $args['metrics'] );
 	foreach ( $problems as $problem ) {
 		fwrite( STDERR, $problem . "\n" );
 	}
 	$verdict = array() === $problems ? 'Cobertura al 100 %' : 'Cobertura incompleta';
-	fwrite( STDOUT, $verdict . ' (' . implode( ',', $args['metrics'] ) . ') en ' . implode( ', ', $args['only'] ) . ': ' . count( $counts ) . " ficheros.\n" );
+	$except  = array() === $args['except'] ? '' : ', salvo ' . implode( ', ', $args['except'] );
+	fwrite( STDOUT, $verdict . ' (' . implode( ',', $args['metrics'] ) . ') en ' . implode( ', ', $args['only'] ) . $except . ': ' . count( $counts ) . " ficheros.\n" );
 	return array() === $problems ? 0 : 1;
 }
 

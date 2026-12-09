@@ -236,8 +236,9 @@ final class SourcePolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-13.2.1: infection.json5 keeps the thresholds at 100 % and explains every
-	 * mutator it switches off and every mutant it ignores.
+	 * R-13.2.1: infection.json5 keeps the thresholds at 100 %, leaves out of
+	 * src/ only the adapter of R-6.11, and explains every mutator it switches
+	 * off and every mutant it ignores.
 	 */
 	public function test_infection_config_is_not_loosened(): void {
 		$text   = (string) file_get_contents( self::ROOT . '/infection.json5' );
@@ -245,6 +246,13 @@ final class SourcePolicyTest extends TestCase {
 		$this->assertIsArray( $config, 'infection.json5 debe ser JSON salvo los comentarios //' );
 		$this->assertSame( 100, $config['minMsi'] ?? null );
 		$this->assertSame( 100, $config['minCoveredMsi'] ?? null );
+		$this->assertSame(
+			array(
+				'directories' => array( 'src' ),
+				'excludes'    => array( 'Dev/CodeSnippets.php' ),
+			),
+			$config['source'] ?? null
+		);
 		$lines     = explode( "\n", $text );
 		$in_ignore = false;
 		foreach ( $lines as $index => $line ) {

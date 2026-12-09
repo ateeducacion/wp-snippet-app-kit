@@ -1,0 +1,342 @@
+<?php
+/**
+ * What PHPStan needs to know of WordPress and Code Snippets: only what the
+ * adapter and the wordpress suite call, with the types that the plugin's
+ * fields have in 3.9.6 and 4.2.0.
+ *
+ * @package SnippetAppKit
+ */
+
+namespace Code_Snippets {
+
+	/**
+	 * The snippet model of Code Snippets 3.9.6. The one of 4.2.0,
+	 * Model\Snippet, has the same fields and does not extend it.
+	 *
+	 * @property int                    $id
+	 * @property string                 $name
+	 * @property string                 $code
+	 * @property string                 $desc
+	 * @property string                 $scope
+	 * @property int                    $priority
+	 * @property array<string>          $tags
+	 * @property bool                   $active
+	 * @property bool                   $locked
+	 * @property array{string, int}|null $code_error
+	 * @property string                 $modified
+	 * @property int                    $revision
+	 */
+	class Snippet {
+
+		/**
+		 * Builds a snippet from its fields.
+		 *
+		 * @param array<string, mixed> $initial_data Fields.
+		 */
+		public function __construct( array $initial_data = array() ) {}
+
+		/**
+		 * Reads a field.
+		 *
+		 * @param string $field Field.
+		 * @return mixed Its value.
+		 */
+		public function __get( string $field ): mixed {}
+
+		/**
+		 * Writes a field.
+		 *
+		 * @param string $field Field.
+		 * @param mixed  $value Value.
+		 */
+		public function __set( string $field, mixed $value ): void {}
+
+		/**
+		 * Whether a field has a value.
+		 *
+		 * @param string $field Field.
+		 * @return bool Whether it has.
+		 */
+		public function __isset( string $field ): bool {}
+
+		/**
+		 * Writes several fields.
+		 *
+		 * @param array<string, mixed> $data Fields.
+		 */
+		public function set_fields( array $data ): void {}
+	}
+
+	/**
+	 * Every snippet of the table, trashed ones too.
+	 *
+	 * @param list<int> $ids     Only these, if any.
+	 * @param bool|null $network The network's table.
+	 * @return list<Snippet|Model\Snippet> The snippets.
+	 */
+	function get_snippets( array $ids = array(), ?bool $network = null ): array {}
+
+	/**
+	 * One snippet; an empty one if the id does not exist. In 4.2.0 the
+	 * `code_snippets/get_snippet` filter may return null.
+	 *
+	 * @param int       $id      The snippet.
+	 * @param bool|null $network The network's table.
+	 * @return Snippet|Model\Snippet|null The snippet.
+	 */
+	function get_snippet( int $id = 0, ?bool $network = null ): Snippet|Model\Snippet|null {}
+
+	/**
+	 * Inserts or updates a snippet.
+	 *
+	 * @param Snippet|Model\Snippet $snippet The snippet.
+	 * @return Snippet|Model\Snippet|null The saved snippet, or null if the table refused it.
+	 */
+	function save_snippet( Snippet|Model\Snippet $snippet ): Snippet|Model\Snippet|null {}
+
+	/**
+	 * Activates a snippet if its code passes the validator.
+	 *
+	 * @param int       $id      The snippet.
+	 * @param bool|null $network The network's table.
+	 * @return Snippet|Model\Snippet|string The snippet, or why it was not activated.
+	 */
+	function activate_snippet( int $id, ?bool $network = null ): Snippet|Model\Snippet|string {}
+
+	/**
+	 * Deletes a snippet; 4.2.0 refuses a locked one.
+	 *
+	 * @param int       $id      The snippet.
+	 * @param bool|null $network The network's table.
+	 * @return bool Whether it did.
+	 */
+	function delete_snippet( int $id, ?bool $network = null ): bool {}
+
+	/**
+	 * Validates and runs a snippet's code, and leaves the problem in `code_error`.
+	 *
+	 * @param Snippet|Model\Snippet $snippet The snippet.
+	 */
+	function test_snippet_code( Snippet|Model\Snippet $snippet ): void {}
+
+	/**
+	 * Empties the cache of a table's snippets.
+	 *
+	 * @param string $table_name The table.
+	 */
+	function clean_snippets_cache( string $table_name ): void {}
+
+	/**
+	 * Locks or unlocks a snippet (4.2.0).
+	 *
+	 * @param int       $snippet_id The snippet.
+	 * @param bool      $locked     Whether to lock it.
+	 * @param bool|null $network    The network's table.
+	 */
+	function set_snippet_locked( int $snippet_id, bool $locked, ?bool $network = null ): void {}
+}
+
+namespace Code_Snippets\Model {
+
+	/**
+	 * The snippet model of Code Snippets 4.2.0.
+	 *
+	 * @property int                    $id
+	 * @property string                 $name
+	 * @property string                 $code
+	 * @property string                 $desc
+	 * @property string                 $scope
+	 * @property int                    $priority
+	 * @property array<string>          $tags
+	 * @property bool                   $active
+	 * @property bool                   $locked
+	 * @property array{string, int}|null $code_error
+	 * @property string                 $modified
+	 * @property int                    $revision
+	 */
+	class Snippet {
+
+		/**
+		 * Builds a snippet from its fields.
+		 *
+		 * @param array<string, mixed> $initial_data Fields.
+		 */
+		public function __construct( array $initial_data = array() ) {}
+
+		/**
+		 * Reads a field.
+		 *
+		 * @param string $field Field.
+		 * @return mixed Its value.
+		 */
+		public function __get( string $field ): mixed {}
+
+		/**
+		 * Writes a field.
+		 *
+		 * @param string $field Field.
+		 * @param mixed  $value Value.
+		 */
+		public function __set( string $field, mixed $value ): void {}
+
+		/**
+		 * Whether a field has a value.
+		 *
+		 * @param string $field Field.
+		 * @return bool Whether it has.
+		 */
+		public function __isset( string $field ): bool {}
+
+		/**
+		 * Writes several fields.
+		 *
+		 * @param array<string, mixed> $data Fields.
+		 */
+		public function set_fields( array $data ): void {}
+	}
+}
+
+namespace {
+
+	/**
+	 * WordPress's database object.
+	 */
+	class wpdb {
+
+		/**
+		 * The prefix of the tables.
+		 *
+		 * @var string
+		 */
+		public string $prefix;
+
+		/**
+		 * Updates rows.
+		 *
+		 * @param string                   $table        Table.
+		 * @param array<string, mixed>     $data         Columns to write.
+		 * @param array<string, mixed>     $where        Columns that pick the rows.
+		 * @param list<string>|string|null $format       Formats of $data.
+		 * @param list<string>|string|null $where_format Formats of $where.
+		 * @return int|false Rows changed, or false on error.
+		 */
+		public function update( string $table, array $data, array $where, array|string|null $format = null, array|string|null $where_format = null ): int|false {}
+
+		/**
+		 * The first column of the first row.
+		 *
+		 * @param string|null $query Query.
+		 * @return string|null The value.
+		 */
+		public function get_var( ?string $query = null ): ?string {}
+
+		/**
+		 * One row.
+		 *
+		 * @param string|null $query  Query.
+		 * @param string      $output Format.
+		 * @return array<string, string|null>|null The row.
+		 */
+		public function get_row( ?string $query = null, string $output = 'OBJECT' ): ?array {}
+
+		/**
+		 * Runs a query.
+		 *
+		 * @param string $query Query.
+		 * @return int|bool Rows, or whether it worked.
+		 */
+		public function query( string $query ): int|bool {}
+
+		/**
+		 * Escapes the values of a query.
+		 *
+		 * @param string $query Query with placeholders.
+		 * @param mixed  ...$args Values.
+		 * @return string The query.
+		 */
+		public function prepare( string $query, mixed ...$args ): string {}
+	}
+
+	/**
+	 * Adds a callback to an action.
+	 *
+	 * @param string   $hook_name     Action.
+	 * @param callable $callback      Callback.
+	 * @param int      $priority      Priority.
+	 * @param int      $accepted_args Arguments it takes.
+	 * @return true Always.
+	 */
+	function add_action( string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1 ): true {}
+
+	/**
+	 * Removes a callback from an action.
+	 *
+	 * @param string   $hook_name Action.
+	 * @param callable $callback  Callback.
+	 * @param int      $priority  Priority.
+	 * @return bool Whether it was there.
+	 */
+	function remove_action( string $hook_name, callable $callback, int $priority = 10 ): bool {}
+
+	/**
+	 * Adds a callback to a filter.
+	 *
+	 * @param string   $hook_name     Filter.
+	 * @param callable $callback      Callback.
+	 * @param int      $priority      Priority.
+	 * @param int      $accepted_args Arguments it takes.
+	 * @return true Always.
+	 */
+	function add_filter( string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1 ): true {}
+
+	/**
+	 * Removes a callback from a filter.
+	 *
+	 * @param string   $hook_name Filter.
+	 * @param callable $callback  Callback.
+	 * @param int      $priority  Priority.
+	 * @return bool Whether it was there.
+	 */
+	function remove_filter( string $hook_name, callable $callback, int $priority = 10 ): bool {}
+
+	/**
+	 * Returns null.
+	 *
+	 * @return null Null.
+	 */
+	function __return_null() {}
+
+	/**
+	 * Runs the callbacks of an action.
+	 *
+	 * @param string $hook_name Action.
+	 * @param mixed  ...$arg    Arguments.
+	 */
+	function do_action( string $hook_name, mixed ...$arg ): void {}
+
+	/**
+	 * Whether a post type is registered.
+	 *
+	 * @param string $post_type Post type.
+	 * @return bool Whether it is.
+	 */
+	function post_type_exists( string $post_type ): bool {}
+
+	/**
+	 * Whether a taxonomy is registered.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @return bool Whether it is.
+	 */
+	function taxonomy_exists( string $taxonomy ): bool {}
+
+	/**
+	 * JSON, converting what is not UTF-8.
+	 *
+	 * @param mixed $value Value.
+	 * @param int   $flags json_encode() flags.
+	 * @param int   $depth Depth.
+	 * @return string|false The JSON.
+	 */
+	function wp_json_encode( mixed $value, int $flags = 0, int $depth = 512 ): string|false {}
+}

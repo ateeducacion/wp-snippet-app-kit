@@ -31,3 +31,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0005](ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md) | Cobertura y mutación al cien por cien, con puertas que se prueban | Propuesta |
 | [ADR-0006](ADR-0006-php-8-3-como-minimo.md) | PHP 8.3 como mínimo del kit y de los bundles | Propuesta |
 | [ADR-0007](ADR-0007-la-sincronizacion-no-adivina.md) | La sincronización no adivina qué snippet es cuál ni cómo está codificado | Propuesta |
+| [ADR-0008](ADR-0008-la-suite-wordpress-corre-en-wp-env.md) | La suite wordpress corre en wp-env y su cobertura se une a la del anfitrión | Propuesta |

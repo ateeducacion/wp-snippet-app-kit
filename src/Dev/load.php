@@ -16,3 +16,4 @@ require_once __DIR__ . '/Plugin.php';
 require_once __DIR__ . '/Sync.php';
 require_once __DIR__ . '/Report.php';
 require_once __DIR__ . '/Check.php';
+require_once __DIR__ . '/CodeSnippets.php';

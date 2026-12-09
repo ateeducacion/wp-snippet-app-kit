@@ -6,7 +6,15 @@
  * Each mutant here breaks one requirement on purpose and names the tests that
  * must catch it. The gate fails if any of them survives.
  *
- * Usage: php scripts/mutation.php
+ * Usage: php scripts/mutation.php [--wordpress]
+ *
+ * Any other argument is a usage error (exit 2): a mistyped option must not
+ * run the default mutants and pass.
+ *
+ * Without options it runs the mutants against the suites of phpunit.xml.dist.
+ * With --wordpress it runs the mutants of the suite `wordpress`, those of the
+ * adapter of Code Snippets, with the PHPUnit configuration of that suite,
+ * inside wp-env (R-13.2.1). Either way, every module of src/ needs a mutant.
  *
  * Exit codes: 0 every mutant killed, 1 a mutant survived, 2 the gate cannot
  * run (bad definition, a listed test that does not exist, failing suites, a
@@ -24,6 +32,14 @@ namespace SnippetAppKit\Scripts\Mutation;
 const EXEMPT = array(
 	'src/Dev/Plugin.php' => 'Una interfaz: no tiene código que mutar.',
 	'src/Dev/load.php'   => 'Solo carga los demás ficheros de src/Dev; LoadTest comprueba que los declara todos.',
+);
+
+/**
+ * The option of each suite with its own mutants: the suite, and its PHPUnit
+ * configuration.
+ */
+const SUITES = array(
+	'--wordpress' => array( 'wordpress', 'phpunit.wordpress.xml.dist' ),
 );
 
 /**
@@ -270,12 +286,48 @@ const MUTANTS = array(
 		'to'     => '$plugin->verdicts( $prefix )',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\CheckTest::test_failures' ),
 	),
+	array(
+		'name'   => 'al actualizar se guarda un snippet nuevo en vez del que hay',
+		'breaks' => 'R-6.5',
+		'file'   => 'src/Dev/CodeSnippets.php',
+		'from'   => ': self::updated( \\Code_Snippets\\get_snippet( $id ), $fields );',
+		'to'     => ': self::saved( self::model( $fields ), $fields );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_kept_fields', 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_states' ),
+		'suite'  => 'wordpress',
+	),
+	array(
+		'name'   => 'tras guardar no se relee la fila y se da por activa',
+		'breaks' => 'R-6.4',
+		'file'   => 'src/Dev/CodeSnippets.php',
+		'from'   => 'return (bool) \\Code_Snippets\\get_snippet( $id )?->active;',
+		'to'     => 'return true;',
+		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_states' ),
+		'suite'  => 'wordpress',
+	),
+	array(
+		'name'   => 'la activación forzada no activa el snippet en la tabla',
+		'breaks' => 'R-6.6',
+		'file'   => 'src/Dev/CodeSnippets.php',
+		'from'   => "array( 'active' => 1 )",
+		'to'     => "array( 'active' => 0 )",
+		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_forced' ),
+		'suite'  => 'wordpress',
+	),
+	array(
+		'name'   => 'la segunda pasada no lee el veredicto de Code Snippets',
+		'breaks' => 'R-6.9',
+		'file'   => 'src/Dev/CodeSnippets.php',
+		'from'   => "return empty( \$snippet->code_error ) ? '' :",
+		'to'     => "return true ? '' :",
+		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_check' ),
+		'suite'  => 'wordpress',
+	),
 );
 
 /**
  * The named mutants.
  *
- * @return list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> Mutants.
+ * @return list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> Mutants.
  */
 function mutants(): array {
 	return MUTANTS;
@@ -284,10 +336,10 @@ function mutants(): array {
 /**
  * Checks the definitions before anything runs.
  *
- * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants   Mutants.
- * @param string                                                                                                 $root      Project root.
- * @param list<string>                                                                                           $src_files Relative paths of the PHP files of src/.
- * @param array<string, string>                                                                                  $exempt    Relative path => reason.
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> $mutants   Mutants.
+ * @param string                                                                                                                 $root      Project root.
+ * @param list<string>                                                                                                           $src_files Relative paths of the PHP files of src/.
+ * @param array<string, string>                                                                                                  $exempt    Relative path => reason.
  * @return list<string> Problems, empty when the definitions are usable.
  */
 function definition_problems( array $mutants, string $root, array $src_files, array $exempt ): array {
@@ -310,9 +362,9 @@ function definition_problems( array $mutants, string $root, array $src_files, ar
 /**
  * Checks one mutant.
  *
- * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>} $mutant    Mutant.
- * @param string                                                                                           $root      Project root.
- * @param bool                                                                                             $repeated  Whether an earlier mutant has the same name.
+ * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string} $mutant    Mutant.
+ * @param string                                                                                                           $root      Project root.
+ * @param bool                                                                                                             $repeated  Whether an earlier mutant has the same name.
  * @return list<string> Problems.
  */
 function mutant_problems( array $mutant, string $root, bool $repeated ): array {
@@ -325,6 +377,9 @@ function mutant_problems( array $mutant, string $root, bool $repeated ): array {
 	}
 	if ( array() === $mutant['tests'] ) {
 		$problems[] = "{$label}: no lista ningún test";
+	}
+	if ( isset( $mutant['suite'] ) && ! in_array( $mutant['suite'], array_column( SUITES, 0 ), true ) ) {
+		$problems[] = "{$label}: la suite «{$mutant['suite']}» no tiene opción en SUITES";
 	}
 	return $problems;
 }
@@ -462,10 +517,10 @@ function on_interrupt( ?callable $handler ): void {
 /**
  * Applies a mutant, runs its tests and restores the file, even if interrupted.
  *
- * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>} $mutant  Mutant.
- * @param string                                                                                           $root    Project root.
- * @param list<string>                                                                                     $phpunit PHPUnit command.
- * @param int                                                                                              $timeout Seconds.
+ * @param array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string} $mutant  Mutant.
+ * @param string                                                                                                           $root    Project root.
+ * @param list<string>                                                                                                     $phpunit PHPUnit command.
+ * @param int                                                                                                              $timeout Seconds.
  * @return string `killed`, `survived`, `unloadable` or `empty`.
  */
 function try_mutant( array $mutant, string $root, array $phpunit, int $timeout ): string {
@@ -534,16 +589,17 @@ function src_files( string $root ): array {
  *
  * The suites get TIMEOUT seconds, not a mutant's limit.
  *
- * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
- * @param array<string, string>                                                                                  $exempt  Relative path => reason.
- * @param string                                                                                                 $root    Project root.
- * @param list<string>                                                                                           $phpunit PHPUnit command.
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> $mutants Every mutant, for the definitions.
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> $chosen  The mutants of this run, whose tests must exist.
+ * @param array<string, string>                                                                                                  $exempt  Relative path => reason.
+ * @param string                                                                                                                 $root    Project root.
+ * @param list<string>                                                                                                           $phpunit PHPUnit command.
  * @return list<string> Problems, empty when the gate can run.
  */
-function preflight_problems( array $mutants, array $exempt, string $root, array $phpunit ): array {
+function preflight_problems( array $mutants, array $chosen, array $exempt, string $root, array $phpunit ): array {
 	$problems = definition_problems( $mutants, $root, src_files( $root ), $exempt );
 	$names    = array() === $problems ? test_names( $phpunit, $root ) : array();
-	foreach ( array() === $problems ? $mutants : array() as $mutant ) {
+	foreach ( array() === $problems ? $chosen : array() as $mutant ) {
 		foreach ( array_diff( $mutant['tests'], $names ) as $test ) {
 			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
 		}
@@ -561,17 +617,20 @@ function preflight_problems( array $mutants, array $exempt, string $root, array 
 /**
  * Runs the gate.
  *
- * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
- * @param array<string, string>                                                                                  $exempt  Relative path => reason.
- * @param string                                                                                                 $root    Project root.
- * @param list<string>                                                                                           $phpunit PHPUnit command.
- * @param int                                                                                                    $timeout Seconds per run.
- * @param resource                                                                                               $out     Stream for the results.
- * @param resource                                                                                               $err     Stream for the problems.
+ * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> $mutants Mutants.
+ * @param array<string, string>                                                                                                  $exempt  Relative path => reason.
+ * @param string                                                                                                                 $root    Project root.
+ * @param list<string>                                                                                                           $phpunit PHPUnit command.
+ * @param int                                                                                                                    $timeout Seconds per run.
+ * @param resource                                                                                                               $out     Stream for the results.
+ * @param resource                                                                                                               $err     Stream for the problems.
+ * @param string                                                                                                                 $suite   The suite of the mutants to run: '' for those without one.
  * @return int Exit code.
  */
-function run_gate( array $mutants, array $exempt, string $root, array $phpunit, int $timeout, $out = STDOUT, $err = STDERR ): int {
-	$problems = preflight_problems( $mutants, $exempt, $root, $phpunit );
+function run_gate( array $mutants, array $exempt, string $root, array $phpunit, int $timeout, $out = STDOUT, $err = STDERR, string $suite = '' ): int {
+	$all      = $mutants;
+	$mutants  = array_values( array_filter( $all, static fn ( array $mutant ): bool => ( $mutant['suite'] ?? '' ) === $suite ) );
+	$problems = array() === $mutants ? array( 'Ningún mutante con nombre es de esta suite: la puerta no mediría nada.' ) : preflight_problems( $all, $mutants, $exempt, $root, $phpunit );
 	fwrite( $err, implode( '', array_map( static fn ( string $problem ): string => $problem . "\n", $problems ) ) );
 	if ( array() !== $problems ) {
 		return 2;
@@ -596,5 +655,10 @@ function run_gate( array $mutants, array $exempt, string $root, array $phpunit, 
 
 if ( isset( $argv ) && realpath( $argv[0] ) === __FILE__ ) {
 	$kit_root = dirname( __DIR__ );
-	exit( run_gate( mutants(), EXEMPT, $kit_root, array( PHP_BINARY, $kit_root . '/vendor/bin/phpunit' ), TIMEOUT ) );
+	if ( count( $argv ) > 2 || ( isset( $argv[1] ) && ! isset( SUITES[ $argv[1] ] ) ) ) {
+		fwrite( STDERR, 'Uso: php scripts/mutation.php [' . implode( '|', array_keys( SUITES ) ) . "]\n" );
+		exit( 2 );
+	}
+	[ $suite, $config ] = SUITES[ $argv[1] ?? '' ] ?? array( '', 'phpunit.xml.dist' );
+	exit( run_gate( mutants(), EXEMPT, $kit_root, array( PHP_BINARY, $kit_root . '/vendor/bin/phpunit', '-c', $kit_root . '/' . $config ), TIMEOUT, STDOUT, STDERR, $suite ) );
 }

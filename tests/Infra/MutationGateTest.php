@@ -8,11 +8,14 @@
 namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
 use function SnippetAppKit\Scripts\Mutation\definition_problems;
 use function SnippetAppKit\Scripts\Mutation\mutants;
 use function SnippetAppKit\Scripts\Mutation\run_gate;
+
+use const SnippetAppKit\Scripts\Mutation\SUITES;
 
 require_once dirname( __DIR__, 2 ) . '/scripts/mutation.php';
 
@@ -67,16 +70,17 @@ final class MutationGateTest extends TestCase {
 	/**
 	 * Runs the gate on the fixture.
 	 *
-	 * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>}> $mutants Mutants.
-	 * @param int                                                                                                    $timeout Seconds.
+	 * @param list<array{name: string, breaks: string, file: string, from: string, to: string, tests: list<string>, suite?: string}> $mutants Mutants.
+	 * @param int                                                                                                                    $timeout Seconds.
+	 * @param string                                                                                                                 $suite   The suite to run.
 	 * @return array{code: int, out: string, err: string} Exit code and output.
 	 */
-	private function gate( array $mutants, int $timeout = 60 ): array {
+	private function gate( array $mutants, int $timeout = 60, string $suite = '' ): array {
 		$out = fopen( 'php://memory', 'w+' );
 		$err = fopen( 'php://memory', 'w+' );
 		$this->assertIsResource( $out );
 		$this->assertIsResource( $err );
-		$code = run_gate( $mutants, array(), $this->root, array( PHP_BINARY, dirname( __DIR__, 2 ) . '/vendor/bin/phpunit' ), $timeout, $out, $err );
+		$code = run_gate( $mutants, array(), $this->root, array( PHP_BINARY, dirname( __DIR__, 2 ) . '/vendor/bin/phpunit' ), $timeout, $out, $err, $suite );
 		rewind( $out );
 		rewind( $err );
 		return array(
@@ -171,6 +175,13 @@ final class MutationGateTest extends TestCase {
 						'from' => 'nowhere',
 					)
 				),
+				array_merge(
+					self::mutant( '$a - $b' ),
+					array(
+						'name'  => 'de otra suite',
+						'suite' => 'WordPress',
+					)
+				),
 			),
 			$this->root,
 			array( 'src/Calc.php', 'src/Other.php' ),
@@ -181,12 +192,50 @@ final class MutationGateTest extends TestCase {
 				'mutante «suma que resta»: nombre repetido',
 				'mutante «otro»: `from` aparece 0 veces en src/Calc.php, y debe aparecer una',
 				'mutante «otro»: no lista ningún test',
+				'mutante «de otra suite»: la suite «WordPress» no tiene opción en SUITES',
 				'src/Other.php: no tiene ningún mutante con nombre ni está en EXEMPT',
 				'src/Gone.php: está en EXEMPT pero no existe',
 			),
 			$problems
 		);
 		$this->assertSame( 2, $this->gate( array( $twice, $twice ) )['code'] );
+	}
+
+	/**
+	 * A run takes only the mutants of its suite, and a suite without any
+	 * stops the gate instead of passing with nothing measured.
+	 */
+	public function test_suite(): void {
+		$suite  = SUITES[ (string) array_key_first( SUITES ) ][0];
+		$own    = array_merge(
+			self::mutant( '$a * $b' ),
+			array(
+				'name'  => 'suma que multiplica',
+				'suite' => $suite,
+			)
+		);
+		$result = $this->gate( array( self::mutant( '$a - $b' ), $own ) );
+		$this->assertSame( 0, $result['code'], $result['err'] );
+		$this->assertStringContainsString( "suma que resta (R-0)\n1 de 1 mutantes", $result['out'] );
+		$result = $this->gate( array( self::mutant( '$a - $b' ), $own ), 60, $suite );
+		$this->assertSame( 0, $result['code'], $result['err'] );
+		$this->assertStringContainsString( "suma que multiplica (R-0)\n1 de 1 mutantes", $result['out'] );
+		$result = $this->gate( array( self::mutant( '$a - $b' ) ), 60, $suite );
+		$this->assertSame( 2, $result['code'] );
+		$this->assertSame( "Ningún mutante con nombre es de esta suite: la puerta no mediría nada.\n", $result['err'] );
+	}
+
+	/**
+	 * An argument that is not an option of a suite is a usage error, before
+	 * anything runs.
+	 */
+	public function test_unknown_option(): void {
+		$option = (string) array_key_first( SUITES );
+		foreach ( array( array( substr( $option, 0, -1 ) ), array( $option, $option ) ) as $args ) {
+			$run = Process::run( array( PHP_BINARY, dirname( __DIR__, 2 ) . '/scripts/mutation.php', ...$args ) );
+			$this->assertSame( 2, $run['code'] );
+			$this->assertSame( "Uso: php scripts/mutation.php [{$option}]\n", $run['stderr'] );
+		}
 	}
 
 	/**

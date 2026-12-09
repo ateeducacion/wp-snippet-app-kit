@@ -139,6 +139,24 @@ final class CoverageGateTest extends TestCase {
 	}
 
 	/**
+	 * --except leaves a file out of the report and of the files expected,
+	 * and says so; a file named as --except is not a directory prefix.
+	 */
+	public function test_script_except(): void {
+		$root = TempDir::create();
+		TempDir::write( $root . '/src/A.php', "<?php\nfunction a() {\n\treturn 1;\n}\n" );
+		TempDir::write( $root . '/src/B.php', "<?php\nfunction b() {\n\treturn 2;\n}\n" );
+		TempDir::write( $root . '/src/B.php.d/C.php', "<?php\nfunction c() {\n\treturn 3;\n}\n" );
+		$report = self::report( $root, $root . '/src/A.php', array( 3 => 1 ) );
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--except=src/B.php' ) );
+		$this->assertSame( 1, $result['code'] );
+		$this->assertSame( "src/B.php.d/C.php: no está en el informe de cobertura\n", $result['stderr'] );
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--except=src/B.php,src/B.php.d' ) );
+		$this->assertSame( 0, $result['code'], $result['stderr'] );
+		$this->assertSame( "Cobertura al 100 % (lines,methods) en src, salvo src/B.php, src/B.php.d: 1 ficheros.\n", $result['stdout'] );
+	}
+
+	/**
 	 * A file of src/ that the report does not include makes the script exit 1.
 	 */
 	public function test_script_fails_on_unreported_file(): void {

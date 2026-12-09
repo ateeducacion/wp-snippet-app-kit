@@ -1,3 +1,4 @@
 /vendor/
 /build/
 /.local/
+/.wp-env.override.json
