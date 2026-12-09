@@ -1042,7 +1042,9 @@ reglas privadas no se versionan, porque publicarían lo que buscan.
 ## 17. Hitos
 
 Cada hito es un pull request pequeño que deja `main` en verde con todas las
-puertas activas desde su primer commit.
+puertas activas desde su primer commit. Un subcomando llega con lo que copia,
+porque sin ello no habría nada que probar: `skills:*` con las skills e `init`
+con las plantillas.
 
 | Hito | Contenido | Requisitos |
 |---|---|---|
@@ -1052,11 +1054,11 @@ puertas activas desde su primer commit.
 | 4 | Empaquetador con pruebas golden | §4 |
 | 5 | Reescritura de namespace | §5 |
 | 6 | Sincronización | §6 |
-| 7 | CLI | §7 |
+| 7 | CLI y job `consumers` | §7 salvo `skills:*` e `init`, R-14.2, R-14.3 |
 | 8 | Makefile común y presets | §8, §9 |
 | 9 | Workflow reutilizable | §10 |
-| 10 | Skills | §11 |
-| 11 | Plantillas y guía de migración | §12, §15 |
+| 10 | Skills | §11 y `skills:sync`, `skills:check` (R-7.2) |
+| 11 | Plantillas y guía de migración | §12, §15 e `init` (R-7.5) |
 
 Para proponer `v1.0.0`: `tests/pending-requirements.list` vacío; cobertura de
 líneas, métodos, ramas y caminos al 100 %; Infection al 100 % y todos los
