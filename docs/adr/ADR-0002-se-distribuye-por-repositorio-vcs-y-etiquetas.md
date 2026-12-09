@@ -88,9 +88,10 @@ Haremos la opción 1.
 - **El paquete.** `.gitattributes` saca del zip `tests/`, `docs/`, `tools/` y
   `.github/`. Las fixtures golden pesan varios megas y ningún aplicativo las
   necesita.
-- **El workflow.** Cada aplicativo lo referencia por SHA completo, con la
-  etiqueta en un comentario en la misma línea:
-  `uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.2.3`.
+- **El workflow.** Cada aplicativo lo referencia por la etiqueta de una
+  versión, `uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.2.3`.
+  Esta ADR decía «por SHA completo», pero el repositorio del kit usa SHA-256, y
+  ni zizmor ni Dependabot lo reconocen como commit (ADR-0014).
   El workflow usa la CLI que instala Composer (`vendor/bin/snippet-app`), así
   que la lógica la fija `composer.lock` y el workflow solo orquesta.
 - **Actualizaciones.** La plantilla de Dependabot revisa a diario `composer` y
@@ -121,7 +122,7 @@ Haremos la opción 1.
   límite para peticiones sin autenticar. En CI hay que darle un token; el
   `GITHUB_TOKEN` del job basta.
 - Falta comprobar en el piloto que Dependabot actualiza un paquete de un
-  repositorio `vcs` y la referencia por SHA de un workflow reutilizable
+  repositorio `vcs` y la referencia por etiqueta de un workflow reutilizable
   (pregunta abierta 13 de `REQUIREMENTS.md`).
 
 ### Neutras

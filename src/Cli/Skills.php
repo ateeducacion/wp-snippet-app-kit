@@ -49,24 +49,12 @@ final class Skills {
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
-		$fresh    = array_filter( array_map( static fn ( string $folder ): string => self::fresh( $root, $folder ), self::FOLDERS ) );
+		$fresh    = array_filter( array_map( static fn ( string $folder ): string => Disk::fresh( $root, $folder ), self::FOLDERS ) );
 		$places   = array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
 		$written  = array_map( static fn ( string $place ): bool => self::write( $root . '/' . self::staged( $place ), self::tree( $kit . '/' . basename( $place ) ) ), $places );
 		$problems = array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ), array_diff_key( $places, array_filter( $written ) ) ) );
 		$made     = array_merge( array_map( static fn ( string $place ): string => self::staged( $place ), $places ), $fresh );
 		return array() === $problems ? self::place( $root, $places ) : self::discard( $root, $made, $problems );
-	}
-
-	/**
-	 * What writing into a folder makes that was not there: the folder, or its
-	 * parent if that is not there either.
-	 *
-	 * @param string $root   The app.
-	 * @param string $folder The folder, relative to the app.
-	 * @return string What, relative to the app, or nothing if the folder is there.
-	 */
-	private static function fresh( string $root, string $folder ): string {
-		return file_exists( "{$root}/{$folder}" ) ? '' : ( file_exists( $root . '/' . dirname( $folder ) ) ? $folder : dirname( $folder ) );
 	}
 
 	/**
@@ -95,7 +83,7 @@ final class Skills {
 	 * @return list<Diagnostic> The same problems.
 	 */
 	private static function discard( string $root, array $made, array $problems ): array {
-		array_map( static fn ( string $path ): bool => self::remove( "{$root}/{$path}" ), $made );
+		array_map( static fn ( string $path ): bool => Disk::remove( "{$root}/{$path}" ), $made );
 		return $problems;
 	}
 
@@ -128,25 +116,9 @@ final class Skills {
 	 * @return list<string> Their names, sorted by bytes, or none if it does not exist.
 	 */
 	private static function skills( string $dir ): array {
-		$skills = array_map( basename( ... ), array_filter( self::entries( $dir ), static fn ( string $path ): bool => self::is_skill( $path ) ) );
+		$skills = array_map( basename( ... ), array_filter( Disk::entries( $dir ), static fn ( string $path ): bool => self::is_skill( $path ) ) );
 		sort( $skills, SORT_STRING );
 		return $skills;
-	}
-
-	/**
-	 * The entries of a directory.
-	 *
-	 * @param string $dir The directory.
-	 * @return array<string> Their paths, none if it is not there.
-	 */
-	private static function entries( string $dir ): array {
-		/**
-		 * With CURRENT_AS_PATHNAME, each entry is its path.
-		 *
-		 * @var array<string> $paths
-		 */
-		$paths = is_dir( $dir ) ? iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) : array();
-		return $paths;
 	}
 
 	/**
@@ -208,23 +180,9 @@ final class Skills {
 	 * @return bool Whether every one was written.
 	 */
 	private static function write( string $dir, array $tree ): bool {
-		self::remove( $dir );
-		$written = array_map( static fn ( string $file, string $text ): bool => self::put( "{$dir}/{$file}", $text ), array_keys( $tree ), $tree );
+		Disk::remove( $dir );
+		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$dir}/{$file}", $text ), array_keys( $tree ), $tree );
 		return array() === array_filter( $written, static fn ( bool $done ): bool => ! $done );
-	}
-
-	/**
-	 * Writes a file, and its directory if it is not there.
-	 *
-	 * @param string $path The file.
-	 * @param string $text Its contents.
-	 * @return bool Whether all of it was written.
-	 */
-	private static function put( string $path, string $text ): bool {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The directory may be there already.
-		@mkdir( dirname( $path ), recursive: true );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that cannot be written is a diagnostic, not a warning.
-		return strlen( $text ) === @file_put_contents( $path, $text );
 	}
 
 	/**
@@ -249,43 +207,10 @@ final class Skills {
 	 */
 	private static function replace( string $root, string $place ): void {
 		$old = $root . '/' . dirname( $place ) . '/.' . basename( $place ) . '.old';
-		self::remove( $old );
+		Disk::remove( $old );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A place with nothing in it has nothing to move away.
 		@rename( "{$root}/{$place}", $old );
 		rename( $root . '/' . self::staged( $place ), "{$root}/{$place}" );
-		self::remove( $old );
-	}
-
-	/**
-	 * Removes a file, a link or a directory and what it holds, if it is
-	 * there, without following links.
-	 *
-	 * @param string $path What.
-	 * @return bool Whether it was there and is gone.
-	 */
-	private static function remove( string $path ): bool {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Nothing there is nothing to remove.
-		return self::is_tree( $path ) ? self::rmdir( $path ) : @unlink( $path );
-	}
-
-	/**
-	 * Whether a path is a directory, not a link to one.
-	 *
-	 * @param string $path The path.
-	 * @return bool Whether it is.
-	 */
-	private static function is_tree( string $path ): bool {
-		return is_dir( $path ) && ! is_link( $path );
-	}
-
-	/**
-	 * Removes a directory and what it holds.
-	 *
-	 * @param string $dir The directory.
-	 * @return bool Whether it is gone.
-	 */
-	private static function rmdir( string $dir ): bool {
-		array_map( static fn ( string $path ): bool => self::remove( $path ), self::entries( $dir ) );
-		return rmdir( $dir );
+		Disk::remove( $old );
 	}
 }

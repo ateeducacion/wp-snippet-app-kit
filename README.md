@@ -17,9 +17,9 @@ despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/
 > del namespace del kit, la sincronización con Code Snippets, probada contra
 > el plugin real en sus versiones 3.9.6 y 4.2.0, la CLI, `vendor/bin/snippet-app`,
 > el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit, el workflow
-> reutilizable y las skills de agentes (hito 10 de 11). `snippet-app init`, las
-> plantillas y la publicación llegan en el último de
-> [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
+> reutilizable, las skills de agentes, las plantillas y `snippet-app init`
+> (hito 11 de 11, en curso). La publicación y la guía de migración llegan en
+> el mismo hito de [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -35,6 +35,30 @@ el andamiaje que hoy se copia de un aplicativo a otro:
 
 En producción no queda nada del kit: lo que se despliega es el snippet
 generado.
+
+## Empezar un aplicativo
+
+El kit se instala en `require-dev` desde su repositorio de GitHub, sin
+Packagist. [`templates/consumer/composer.json`](templates/consumer/composer.json)
+es el fragmento que hay que copiar en el `composer.json` del aplicativo: el
+repositorio `vcs`, el kit en `^1.0` y las herramientas que corre su CI. Después
+de `composer install`:
+
+```sh
+vendor/bin/snippet-app init --name="Mi aplicativo" --slug=mi-aplicativo --prefix=mia --namespace=Mia
+```
+
+Escribe `snippet-app.json`, el `Makefile`, `.github/dependabot.yml`,
+`.github/zizmor.yml` y los workflows `ci.yml` y `dependabot-auto-merge.yml`. No
+sobrescribe nada: si alguno existe, no escribe ninguno y los nombra. `ci.yml`
+llama al workflow común por la etiqueta de esta versión del kit. Falta escribir
+`.wp-env.json`, que monte el
+repositorio donde dice `wp_env.mount` con los dos puertos del manifiesto, y
+copiar las skills con `vendor/bin/snippet-app skills:sync`.
+
+Dependabot revisa a diario Composer y las acciones. Una versión de parche del
+kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
+demás se revisa a mano.
 
 ## CI de un aplicativo
 
@@ -54,12 +78,15 @@ objetivos de `make`, así que un objetivo que el aplicativo redefine en
 `SNIPPET_APP_OVERRIDES` también se redefine aquí. El workflow no necesita
 secretos, y la concurrencia la pone el workflow que lo llama.
 
-Se llama por SHA completo, con la etiqueta en un comentario en la misma línea:
+Se llama por la etiqueta de una versión del kit, no por SHA. El repositorio del
+kit usa SHA-256, y ni zizmor ni Dependabot reconocen todavía un commit de 64
+caracteres. `.github/zizmor.yml` del aplicativo admite la etiqueta solo para
+este workflow:
 
 ```yaml
 jobs:
   ci:
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.0.0
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
     permissions:
       contents: read
 ```

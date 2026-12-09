@@ -44,7 +44,8 @@ src/Dev/              Sincronización con Code Snippets: Sync decide, Report y C
 src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
                       coherencia con .wp-env.json (§3).
 src/Cli/              La CLI: Application corre un subcomando y main() lo imprime (ADR-0009);
-                      Skills copia y comprueba las skills del kit en el aplicativo (R-11.3).
+                      Skills copia y comprueba las skills del kit en el aplicativo (R-11.3),
+                      Init escribe las plantillas (R-7.5) y Disk escribe y borra por los dos.
 bin/snippet-app       Carga el autoload y llama a Application::main(); nada más (R-7.1).
 schema/               El esquema público del manifiesto (R-3.1).
 make/common.mk        El Makefile que incluye cada aplicativo; lee el montaje y los puertos del
@@ -52,12 +53,14 @@ make/common.mk        El Makefile que incluye cada aplicativo; lee el montaje y 
 config/               Presets de PHPCS y PHPMD, la plantilla de phpunit.xml.dist y su bootstrap (R-9).
 skills/               Skills de terceros compartidas, verbatim, con su origen y su licencia en
                       skills/README.md; update-skills.yml las actualiza cada semana (R-11, ADR-0013).
-templates/consumer/   Lo que `snippet-app init` copiará en un aplicativo nuevo (hito 11); ya está el Makefile.
+templates/consumer/   Lo que `snippet-app init` escribe en un aplicativo nuevo, y el fragmento de
+                      composer.json que se copia a mano (R-12, ADR-0014).
 tests/Unit/           Suite unit: src/ sin WordPress; cubre sola src/Build, src/Manifest y src/Cli.
 tests/Make/           Suite make: common.mk con make -n y dobles de docker, wp-env y Composer (R-8).
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Golden/         Suite golden: el bundle de cada aplicativo público contra el suyo (R-4.7).
 tests/Cli/            Suite cli: bin/snippet-app como proceso en un directorio temporal (R-7.6).
+tests/Templates/      Suite templates: lo que escribe init y el fragmento de composer.json (R-12).
 tests/Property/       Suite property: PHP generado al azar con semilla impresa (R-13.3).
 tests/WordPress/      Suite wordpress: el adaptador y la CLI contra Code Snippets real, dentro de wp-env;
                       se corre con phpunit.wordpress.xml.dist (ADR-0008).

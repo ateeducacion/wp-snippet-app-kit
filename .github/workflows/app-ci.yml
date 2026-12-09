@@ -4,10 +4,12 @@
 # are a contract: apps mark them as required checks, so renaming one is a
 # major version (R-10.3).
 #
-# An app calls it by full SHA, with the tag in a comment (R-10.4):
+# An app calls it by the tag of a version, not by SHA: the kit's repository
+# uses SHA-256, which zizmor and Dependabot do not take for a commit yet
+# (R-10.4, ADR-0014). init writes this:
 #   jobs:
 #     ci:
-#       uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.0.0
+#       uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
 #       permissions:
 #         contents: read
 #

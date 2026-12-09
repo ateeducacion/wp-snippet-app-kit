@@ -120,8 +120,9 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-14.2, R-2.1.2, R-6.7, R-13.1.3: the CI jobs of this milestone, the PHP
-	 * and Code Snippets matrices, the coverage union and the summary.
+	 * R-14.2, R-2.1.2, R-6.7, R-13.1.3, R-12.1: the CI jobs of this milestone,
+	 * the PHP and Code Snippets matrices, the coverage union, actionlint and
+	 * zizmor over the repository and over what `init` writes, and the summary.
 	 */
 	public function test_ci_runs_the_gates(): void {
 		$ci   = self::workflows()['ci.yml'] ?? '';
@@ -148,6 +149,9 @@ final class WorkflowPolicyTest extends TestCase {
 		}
 		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );
 		$this->assertStringContainsString( 'zizmorcore/zizmor-action', $jobs['workflows'] );
+		foreach ( array( 'cd build/consumer', '../../bin/snippet-app init ', 'args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml', "online-audits: false\n          inputs: build/consumer\n          config: build/consumer/.github/zizmor.yml\n" ) as $step ) {
+			$this->assertStringContainsString( $step, $jobs['workflows'], "workflows: lo que escribe init (R-12.1): {$step}" );
+		}
 		$this->assertStringContainsString( 'if: always()', $jobs['summary'] );
 		$this->assertStringContainsString( 'GITHUB_STEP_SUMMARY', $jobs['summary'] );
 		foreach ( array_keys( $jobs ) as $job ) {

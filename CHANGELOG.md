@@ -183,6 +183,20 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   y `.claude/skills/` sin tocar las del aplicativo, y `snippet-app
   skills:check`, que falla si una copia no es la del kit o si las dos carpetas
   no coinciden en una skill del aplicativo (R-11.3).
+- `snippet-app init --name= --slug= --prefix= --namespace=`, que empieza un
+  aplicativo desde `templates/consumer/`. Escribe `snippet-app.json`, el
+  `Makefile`, `dependabot.yml`, `zizmor.yml` y los workflows `ci.yml` y
+  `dependabot-auto-merge.yml`, todos o ninguno, y no sobrescribe nada: si
+  alguno existe, sale con 1 y los nombra. `ci.yml` llama a `app-ci.yml` por la
+  etiqueta de esta versión del kit, no por SHA, y `zizmor.yml` lo admite solo
+  para ese workflow (ADR-0014).
+- `templates/consumer/composer.json`, el fragmento que un aplicativo copia en
+  su `composer.json` para instalar el kit desde su repositorio de GitHub
+  (`^1.0`) con las herramientas que corre `app-ci.yml`.
+- La plantilla de Dependabot revisa a diario Composer y las acciones, y la de
+  mezcla automática deja en cola, con `gh pr merge --auto --squash`, un PR que
+  solo sube el kit en una versión de parche. Lo de terceros espera siete días
+  y se revisa a mano.
 
 ### Limitaciones conocidas
 

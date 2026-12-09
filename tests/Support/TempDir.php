@@ -70,6 +70,26 @@ final class TempDir {
 	}
 
 	/**
+	 * Every file, directory and link under a directory.
+	 *
+	 * @param string $root The directory.
+	 * @return array<string, string> Path => contents, `(dir)` or `-> target`.
+	 */
+	public static function files( string $root ): array {
+		$files = array();
+		foreach ( array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST ) ) ) as $path ) {
+			$path = (string) $path;
+			$files[ substr( $path, strlen( $root ) + 1 ) ] = match ( true ) {
+				is_link( $path ) => '-> ' . readlink( $path ),
+				is_dir( $path ) => '(dir)',
+				default => (string) file_get_contents( $path ),
+			};
+		}
+		ksort( $files, SORT_STRING );
+		return $files;
+	}
+
+	/**
 	 * Removes a directory tree.
 	 *
 	 * @param string $path Absolute path.

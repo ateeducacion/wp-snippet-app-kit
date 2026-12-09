@@ -47,6 +47,9 @@ final class Application {
 	  skills:sync      Copia las skills del kit en .agents/skills/ y .claude/skills/.
 	  skills:check     Comprueba que esas copias son las del kit y que las dos
 	                   carpetas coinciden en las demás skills.
+	  init --name=N --slug=S --prefix=P --namespace=E
+	                   Crea snippet-app.json, el Makefile y los workflows de un
+	                   aplicativo nuevo, sin sobrescribir nada.
 	  help             Muestra esta ayuda.
 
 	Sale con 0 si no hay errores, 1 con problemas del proyecto, 2 si el uso es
@@ -123,7 +126,7 @@ final class Application {
 				array( 'skills:sync' ) => self::outcome( Skills::sync( $root, $skills ), "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n" ),
 				array( 'skills:check' ) => self::outcome( Skills::check( $root, $skills ), "Skills: las del kit están al día y las dos carpetas coinciden.\n" ),
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
-				default => array( 2, '', 'snippet-app: ' . self::misuse( $args ) . "\n\n" . self::USAGE ),
+				default => self::other( $args, $root ),
 			};
 		} catch ( \RuntimeException $broken ) {
 			// Every input has its diagnostic, so this is a bug of the kit (R-4.5.4).
@@ -132,13 +135,21 @@ final class Application {
 	}
 
 	/**
-	 * What is wrong with the arguments.
+	 * `init` (R-7.5), or a wrong use: no subcommand, one it does not know,
+	 * or `init` without its four options.
 	 *
 	 * @param list<string> $args The arguments.
-	 * @return string The problem.
+	 * @param string       $root The project.
+	 * @return Outcome What happened.
 	 */
-	private static function misuse( array $args ): string {
-		return array() === $args ? 'falta el subcomando.' : 'no se entiende «' . implode( ' ', $args ) . '».';
+	private static function other( array $args, string $root ): array {
+		$options = Init::options( array_slice( $args, 1 ) );
+		return match ( true ) {
+			array() === $args => array( 2, '', "snippet-app: falta el subcomando.\n\n" . self::USAGE ),
+			array( 'init' ) !== array_slice( $args, 0, 1 ) => array( 2, '', 'snippet-app: no se entiende «' . implode( ' ', $args ) . "».\n\n" . self::USAGE ),
+			null === $options => array( 2, '', "snippet-app: init necesita --name=, --slug=, --prefix= y --namespace=, cada una una vez.\n\n" . self::USAGE ),
+			default => self::outcome( Init::run( $root, $options ), implode( '', array_map( static fn ( string $file ): string => "Creado: {$file}\n", Init::FILES ) ) . "Falta .wp-env.json, que monte el repositorio en wp_env.mount de snippet-app.json con sus puertos. Después, ejecute snippet-app skills:sync.\n" ),
+		};
 	}
 
 	/**

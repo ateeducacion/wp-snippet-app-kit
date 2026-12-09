@@ -437,7 +437,7 @@ final class CliTest extends TestCase {
 	/**
 	 * R-7.4, R-2.5.1: main() takes the arguments from `$args` inside
 	 * WordPress and from `$argv` outside, runs on the current directory and
-	 * prints STDOUT and STDERR apart.
+	 * prints STDOUT and STDERR apart; `init` asks Composer for the kit.
 	 */
 	public function test_main(): void {
 		$saved  = array( $GLOBALS['args'] ?? null, $GLOBALS['argv'] ?? null, (string) getcwd() );
@@ -447,6 +447,7 @@ final class CliTest extends TestCase {
 			'outside WordPress' => array( array( 'argv' => array( 'snippet-app', 'sync-snippets' ) ), 2, "snippet-app: sync-snippets corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app sync-snippets.\n" ),
 			'without $argv'     => array( array(), 2, "snippet-app: falta el subcomando.\n\n" . Application::USAGE ),
 			'help'              => array( array( 'argv' => array( 'snippet-app', 'help' ) ), 0, '' ),
+			'init'              => array( array( 'argv' => array( 'snippet-app', 'init', '--name=A', '--slug=a', '--prefix=A', '--namespace=A' ) ), 1, "snippet-app.json:/prefix: debe ser una cadena que cumpla ^[a-z]{2,5}\$\n" ),
 		);
 		$this->expectOutputString( Application::USAGE );
 		try {

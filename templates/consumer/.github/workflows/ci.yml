@@ -1,0 +1,28 @@
+# CI del aplicativo: el workflow común del kit, que lanza los mismos objetivos
+# de make que se ejecutan a mano (R-10). Sus jobs, «ci / lint» y «ci / test»,
+# son las comprobaciones que pide la regla de la rama.
+#
+# Se referencia por la etiqueta de una versión del kit, no por SHA (R-10.4):
+# el repositorio del kit usa SHA-256, y ni zizmor ni Dependabot reconocen
+# todavía un commit de 64 caracteres. .github/zizmor.yml lo admite solo para
+# este workflow. La versión no puede ser posterior a la que instala Composer
+# (R-10.5), y Dependabot sube las dos.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  ci:
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@{{kit_version}}
+    permissions:
+      contents: read

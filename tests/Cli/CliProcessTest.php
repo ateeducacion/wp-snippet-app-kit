@@ -11,6 +11,7 @@ namespace SnippetAppKit\Tests\Cli;
 
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Cli\Application;
+use SnippetAppKit\Cli\Init;
 use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -166,5 +167,21 @@ final class CliProcessTest extends TestCase {
 			array( 1, '', ".wp-env.json:/testsPort: debe ser 8889, como wp_env.tests_port en snippet-app.json\n" ),
 			self::cli( $root, 'check' )
 		);
+	}
+
+	/**
+	 * R-7.5, R-10.4: `init` writes ci.yml with the kit's workflow by the tag
+	 * of this version. With .wp-env.json and the
+	 * skills, what `check` still asks is the app's own: its sources and its
+	 * CHANGELOG.
+	 */
+	public function test_init(): void {
+		$root           = TempDir::create();
+		[ $code, $out ] = self::cli( $root, 'init', '--name=Mi aplicativo', '--slug=mi-aplicativo', '--prefix=mia', '--namespace=Mia' );
+		$this->assertSame( array( 0, "Creado: snippet-app.json\n" ), array( $code, strstr( $out, 'Creado: Makefile', true ) ) );
+		$this->assertStringContainsString( '/app-ci.yml@v' . Init::VERSION . "\n", (string) file_get_contents( $root . '/.github/workflows/ci.yml' ) );
+		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/mia-dev":"./"}}' );
+		$this->assertSame( 0, self::cli( $root, 'skills:sync' )[0] );
+		$this->assertSame( array( 1, '', "CHANGELOG.md:1: no existe, y el bundle no tendría versión\nsrc/Mia/load-order.php:1: no se puede cargar: no existe\n" ), self::cli( $root, 'check' ) );
 	}
 }

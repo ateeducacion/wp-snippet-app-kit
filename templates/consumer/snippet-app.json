@@ -1,0 +1,38 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "{{name}}",
+	"slug": "{{slug}}",
+	"prefix": "{{prefix}}",
+	"namespace": "{{namespace}}",
+	"php": "8.3",
+	"source": "src/{{namespace}}",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "{{prefix}}"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/{{prefix}}-app.bundle.php",
+			"header": {
+				"name": "{{PREFIX}} — {{name}}",
+				"description": "Código generado desde src/{{namespace}}; no se edita a mano.",
+				"scope": "global",
+				"priority": 10
+			},
+			"boot": "{{namespace}}\\App::boot"
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/{{prefix}}-dev",
+		"port": 8888,
+		"tests_port": 8889
+	},
+	"provision": [],
+	"check": {
+		"classes": [
+			"{{namespace}}\\App"
+		]
+	}
+}
