@@ -1,0 +1,64 @@
+# Publishes a version when whoever maintains the kit pushes its tag, vX.Y.Z
+# (R-15.2). The tag must be the first version of CHANGELOG.md and, for a
+# patch, leave every golden file as it was (R-15.3); then the whole gate of
+# ci.yml runs on the tag, and only if it passes is the GitHub Release created,
+# with the CHANGELOG section as its notes. Composer reads the tag, not the
+# release: this only tells people.
+#
+# No workflow-level concurrency: a release must not be cancelled, and the
+# gate takes its own group from ci.yml. The script runs on the PHP 8.3 of the
+# ubuntu-24.04 image.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The previous tag, for a patch.
+          fetch-depth: 0
+      - run: php scripts/release.php "$TAG" > /dev/null
+        env:
+          TAG: ${{ github.ref_name }}
+
+  # See the app-ci job of ci.yml for why not `$/`.
+  gate:
+    needs: [check]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      SNIPPET_APP_PUBLIC_RULES: ${{ secrets.SNIPPET_APP_PUBLIC_RULES }}
+      CONSUMERS_TOKEN: ${{ secrets.CONSUMERS_TOKEN }}
+      CONSUMERS_PRIVATE_REPO: ${{ secrets.CONSUMERS_PRIVATE_REPO }}
+
+  publish:
+    needs: [gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: GitHub Release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          php scripts/release.php "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

@@ -5,6 +5,10 @@ y versionado [SemVer](https://semver.org/lang/es/).
 
 Cada entrada está escrita para quien mantiene un aplicativo y decide si
 actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
+Los tipos de cambio son los seis de Keep a Changelog en castellano (Añadido,
+Cambiado, Obsoleto, Eliminado, Corregido y Seguridad), y una versión puede
+llevar además Limitaciones conocidas: lo que el kit todavía no resuelve y
+conviene saber antes de actualizar.
 
 ## [Unreleased]
 
@@ -197,6 +201,13 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   mezcla automática deja en cola, con `gh pr merge --auto --squash`, un PR que
   solo sube el kit en una versión de parche. Lo de terceros espera siete días
   y se revisa a mano.
+
+- El zip de cada versión, el que instala Composer, ya no lleva `tests/`,
+  `docs/`, `.github/`, `AGENTS.md` ni `CLAUDE.md`: solo lo que usa un
+  aplicativo (R-15.5).
+- Cada versión tiene su GitHub Release, con su sección de este CHANGELOG como
+  notas. Solo se crea si la puerta completa pasa sobre la etiqueta, y una
+  versión de parche no puede cambiar ningún bundle golden (R-15.3, ADR-0015).
 
 ### Limitaciones conocidas
 

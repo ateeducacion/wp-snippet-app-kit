@@ -4,6 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs the whole gate on a tag before publishing it (R-15.2).
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+      SNIPPET_APP_PUBLIC_RULES:
+        required: false
+      CONSUMERS_TOKEN:
+        required: false
+      CONSUMERS_PRIVATE_REPO:
+        required: false
 
 permissions: {}
 

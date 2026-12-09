@@ -78,10 +78,13 @@ tests/fixtures/consumers/  Copia fijada de cada aplicativo público y sus difere
 tests/fixtures/managed-state/  Vectores del estado gestionado calculados con wp-eventos (R-6.3).
 tests/fixtures/fuzz/  Entradas que hicieron fallar una propiedad (R-13.3.3).
 tests/pending-requirements.list  Requisitos aún sin cumplir, con su hito (R-16.4).
-scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php, y
-                      coverage-rebase.php, que lleva el informe de wp-env a las rutas del checkout.
-.github/              ci.yml, dependency-review.yml y Dependabot (§14), y app-ci.yml, el CI
-                      que llama cada aplicativo (R-10, ADR-0012).
+scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php;
+                      coverage-rebase.php, que lleva el informe de wp-env a las rutas del checkout,
+                      y release.php, lo que comprueba release.yml antes de publicar (R-15.2).
+.github/              ci.yml, dependency-review.yml y Dependabot (§14); app-ci.yml, el CI
+                      que llama cada aplicativo (R-10, ADR-0012), y release.yml, que publica
+                      una etiqueta tras pasar ci.yml sobre ella (R-15, ADR-0015).
+.gitattributes        Lo que no entra en el zip de una versión (R-15.5).
 ```
 
 ---

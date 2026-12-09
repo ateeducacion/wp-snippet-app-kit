@@ -120,6 +120,34 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
+	 * R-15.2, R-15.3: a tag v* is checked against the CHANGELOG and, for a
+	 * patch, against the golden files; then the gate of ci.yml runs on it,
+	 * with each secret ci.yml reads passed by name, and only then does the
+	 * one job that writes create the Release.
+	 */
+	public function test_release(): void {
+		$workflows = self::workflows();
+		$yaml      = $workflows['release.yml'];
+		$jobs      = self::jobs( $yaml );
+		$this->assertStringContainsString( "\non:\n  push:\n    tags: ['v*']\n\npermissions: {}\n", $yaml );
+		$this->assertSame( array( 'check', 'gate', 'publish' ), array_keys( $jobs ) );
+		$this->assertStringContainsString( "      - run: php scripts/release.php \"\$TAG\" > /dev/null\n        env:\n          TAG: \${{ github.ref_name }}\n", $jobs['check'] );
+		$this->assertStringContainsString( "    needs: [check]\n", $jobs['gate'] );
+		$this->assertStringContainsString( '    uses: ./.github/workflows/ci.yml', $jobs['gate'] );
+		$this->assertStringContainsString( "    needs: [gate]\n", $jobs['publish'] );
+		$this->assertStringContainsString( "php scripts/release.php \"\$TAG\" > \"\$RUNNER_TEMP/notes.md\"\n          gh release create \"\$TAG\" --repo \"\$GITHUB_REPOSITORY\" --verify-tag --title \"\$TAG\" --notes-file \"\$RUNNER_TEMP/notes.md\"\n", $jobs['publish'] );
+		$this->assertSame( array( 'publish' ), array_keys( array_filter( $jobs, static fn ( string $job ): bool => str_contains( $job, 'write' ) ) ) );
+		$this->assertStringNotContainsString( 'inherit', $yaml );
+
+		$ci = $workflows['ci.yml'];
+		$this->assertSame( 4, preg_match_all( '/secrets\.([A-Z_]+)/', $ci, $read ) > 0 ? count( array_unique( $read[1] ) ) : 0 );
+		foreach ( array_unique( $read[1] ) as $secret ) {
+			$this->assertStringContainsString( "      {$secret}:\n        required: false\n", $ci );
+			$this->assertStringContainsString( "      {$secret}: \${{ secrets.{$secret} }}\n", $jobs['gate'] );
+		}
+	}
+
+	/**
 	 * R-14.2, R-2.1.2, R-6.7, R-13.1.3, R-12.1: the CI jobs of this milestone,
 	 * the PHP and Code Snippets matrices, the coverage union, actionlint and
 	 * zizmor over the repository and over what `init` writes, and the summary.

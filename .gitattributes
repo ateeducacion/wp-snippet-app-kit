@@ -1,0 +1,9 @@
+# What the zip of a version leaves out (R-15.5). Each path is anchored at the
+# root: templates/consumer/.github must stay in. AGENTS.md and CLAUDE.md are
+# for whoever changes the kit, and an agent in an app could read them from
+# vendor/ as if they were the app's.
+/.github export-ignore
+/docs export-ignore
+/tests export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore

@@ -129,6 +129,17 @@ CI pasa además la cobertura al 100 % de líneas, métodos, ramas y caminos,
 Infection al 100 % y los mutantes con nombre
 ([ADR-0005](docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md)).
 
+### Publicar una versión
+
+Solo crea y empuja una etiqueta quien mantiene el kit (R-15.2). Antes, un PR
+sube la misma versión en tres sitios: el encabezado `## [X.Y.Z] - fecha` del
+CHANGELOG, `Init::VERSION` y `KIT_WORKFLOW_VERSION` de `app-ci.yml`; los tests
+fallan si no coinciden. Con ese PR mezclado y `main` en verde, la etiqueta
+`vX.Y.Z` lanza `release.yml`. Comprueba la etiqueta contra el CHANGELOG, y en
+una versión de parche que no cambie ningún bundle golden (R-15.3). Después
+pasa la puerta completa de `ci.yml` y crea la GitHub Release con la sección
+del CHANGELOG ([ADR-0015](docs/adr/ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md)).
+
 ## Licencia
 
 [GPL-3.0](LICENSE).
