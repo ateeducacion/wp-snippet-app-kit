@@ -34,7 +34,8 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   escribiendo `\class_exists()`), un `return` fuera de una función, que en
   el bundle acabaría el snippet entero y no solo su unidad, HTML entre `?>` y
   `<?php` fuera de una función, clases
-  anónimas con un nombre sin cualificar entre `class` y `{`, código antes del
+  anónimas con un nombre sin cualificar o una llave (la de un cierre) entre
+  `class` y `{`, código antes del
   `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR
   (también en la página `html` y en los assets) y el namespace `<Ns>\Kit`.
   También avisa de dos clases o dos funciones con el mismo nombre corto en
@@ -76,7 +77,11 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   de un hook no tiene el problema. El empaquetador no lo detecta, así que
   `load-order.php` tiene que poner la declaración antes de esa llamada. Con
   las clases sí avisa, pero solo del `extends`: una clase que se instancia al
-  cargarse una unidad anterior tiene el mismo problema que una función.
+  cargarse una unidad anterior tiene el mismo problema que una función. Una
+  clase que implementa una interfaz o usa un trait declarados más abajo
+  también falla («Interface not found», «Trait not found») si esa interfaz o
+  ese trait dependen a su vez de otro, porque PHP ya no los adelanta, y el
+  empaquetador tampoco lo detecta.
 - La comprobación de nombres cortos solo mira el propio bundle. Code Snippets
   3.9.6 también rechaza una clase o función que se llame como una que ya
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
