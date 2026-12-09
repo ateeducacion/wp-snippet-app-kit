@@ -93,19 +93,7 @@ final class ShortNames {
 		$kinds   = array_filter( array_map( static fn ( int $i ): ?string => self::kind( $tokens[ $i ], isset( $outside[ $i ] ) ), array_keys( $tokens ) ) );
 		$at      = array_keys( $kinds );
 		$names   = array_filter( array_map( static fn ( int $i ): ?string => Tokens::function_name( $tokens, $i ), array_combine( $at, $at ) ) );
-		return array_map( static fn ( int $i, string $name ): array => array( $kinds[ $i ], $name, $path, $tokens[ $i ]->line, strtolower( self::space( $tokens, $i ) . '\\' . $name ) ), array_keys( $names ), $names );
-	}
-
-	/**
-	 * The namespace a declaration is in: that of the last `namespace` before it.
-	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
-	 * @param int             $i      Index of the declaration.
-	 * @return string Its name, or nothing before the first one.
-	 */
-	private static function space( array $tokens, int $i ): string {
-		$before = Tokens::indices( array_slice( $tokens, 0, $i ), T_NAMESPACE );
-		return array() === $before ? '' : $tokens[ Tokens::next( $tokens, max( $before ) ) ]->text;
+		return array_map( static fn ( int $i, string $name ): array => array( $kinds[ $i ], $name, $path, $tokens[ $i ]->line, strtolower( Scopes::space( $tokens, $i ) . '\\' . $name ) ), array_keys( $names ), $names );
 	}
 
 	/**

@@ -41,12 +41,80 @@ final class Scopes {
 	 * @return list<int> The indices.
 	 */
 	public static function imports( array $tokens ): array {
-		return array_merge(
+		return array_merge( array(), ...array_map( static fn ( int $i ): array => range( $i, Tokens::find( $tokens, $i, ';' ) ), self::uses( $tokens ) ) );
+	}
+
+	/**
+	 * The names each `use` of a unit imports as classes, by alias.
+	 *
+	 * `use function` and `use const` import no class, alone or in a group.
+	 * All the `use` of the unit count, whatever namespace they are in.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return array<string, string> Full name of each, by its alias in lower case.
+	 */
+	public static function aliases( array $tokens ): array {
+		$imported = array_merge(
 			array(),
 			...array_map(
-				static fn ( int $i ): array => range( $i, Tokens::find( $tokens, $i, ';' ) ),
-				array_filter( array_diff( Tokens::indices( $tokens, T_USE ), self::bodies( $tokens ) ), static fn ( int $i ): bool => ! $tokens[ Tokens::next( $tokens, $i ) ]->is( '(' ) )
+				static fn ( int $i ): array => self::imported( self::text( $tokens, Tokens::next( $tokens, $i ), Tokens::find( $tokens, $i, ';' ) ) ),
+				self::uses( $tokens )
 			)
+		);
+		return array_column( $imported, 1, 0 );
+	}
+
+	/**
+	 * The namespace a token is in: that of the last `namespace` before it.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @param int             $i      Index of the token.
+	 * @return string Its name, or nothing before the first one.
+	 */
+	public static function space( array $tokens, int $i ): string {
+		$before = Tokens::indices( array_slice( $tokens, 0, $i ), T_NAMESPACE );
+		return array() === $before ? '' : $tokens[ Tokens::next( $tokens, max( $before ) ) ]->text;
+	}
+
+	/**
+	 * The `use` statements that import names: outside class bodies, where
+	 * `use` takes a trait, and not followed by `(`, as that of a closure.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return array<int, int> Index of each `use`.
+	 */
+	private static function uses( array $tokens ): array {
+		return array_filter( array_diff( Tokens::indices( $tokens, T_USE ), self::bodies( $tokens ) ), static fn ( int $i ): bool => ! $tokens[ Tokens::next( $tokens, $i ) ]->is( '(' ) );
+	}
+
+	/**
+	 * The tokens of a range that are not whitespace or comments.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $from   Index of the first.
+	 * @param int             $to     Index after the last.
+	 * @return string Their text, joined by spaces.
+	 */
+	private static function text( array $tokens, int $from, int $to ): string {
+		return implode( ' ', array_filter( array_slice( $tokens, $from, $to - $from ), static fn ( \PhpToken $token ): bool => ! $token->isIgnorable() ) );
+	}
+
+	/**
+	 * The classes one `use` imports.
+	 *
+	 * @param string $text Its tokens between `use` and `;`, joined by spaces:
+	 *                     `A\B as C , D` or `A \ { B , function f }`.
+	 * @return array<int, array{string, string}> Alias in lower case and full name of each.
+	 */
+	private static function imported( string $text ): array {
+		$halves = explode( ' \\ { ', rtrim( $text, ' }' ) );
+		$prefix = implode( '', array_slice( $halves, 0, -1 ) );
+		return array_map(
+			static function ( string $item ) use ( $prefix ): array {
+				$parts = explode( ' as ', $item );
+				return array( strtolower( array_reverse( explode( '\\', array_reverse( $parts )[0] ) )[0] ), ltrim( $prefix . '\\' . $parts[0], '\\' ) );
+			},
+			array_filter( explode( ' , ', array_reverse( $halves )[0] ), static fn ( string $item ): bool => 1 !== preg_match( '/^(?:function|const) /', $item ) )
 		);
 	}
 }

@@ -35,11 +35,16 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   También avisa de dos clases o dos funciones con el mismo nombre corto en
   unidades distintas, que Code Snippets 3.9.6 confunde, de dos del mismo
   namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
-  una, de una entrada de `load-order.php` con `./` o `//` y de dos bundles con
-  la misma salida. Un aplicativo que tenga alguno lo verá al adoptar el kit.
+  una, de una clase que extiende otra declarada más abajo en el bundle, que con
+  la guarda pararía el sitio con «Class not found», de una entrada de
+  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe y de dos
+  bundles con la misma salida. Un aplicativo que tenga alguno lo verá al
+  adoptar el kit.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
-  `img/` e `img` son la misma carpeta. Una ruta absoluta o una URL se rechaza
-  porque no está en la carpeta de imágenes.
+  `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
+  una ruta que sale de la carpeta de imágenes se rechaza. Una subcarpeta de las
+  imágenes, o de `assets/css` o `assets/js`, ya no cuenta como un fichero.
+- `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre.
 
 ### Limitaciones conocidas
 
@@ -48,7 +53,9 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   declarada más abajo en el bundle, sin el kit PHP la encuentra y con el kit
   da «Call to undefined function». Una llamada desde dentro de otra función o
   de un hook no tiene el problema. El empaquetador no lo detecta, así que
-  `load-order.php` tiene que poner la declaración antes de esa llamada.
+  `load-order.php` tiene que poner la declaración antes de esa llamada. Con
+  las clases sí avisa, pero solo del `extends`: una clase que se instancia al
+  cargarse una unidad anterior tiene el mismo problema que una función.
 - La comprobación de nombres cortos solo mira el propio bundle. Code Snippets
   3.9.6 también rechaza una clase o función que se llame como una que ya
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del

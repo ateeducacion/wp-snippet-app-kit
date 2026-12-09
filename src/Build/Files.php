@@ -43,25 +43,42 @@ final class Files {
 	}
 
 	/**
-	 * A relative path without `.` segments, repeated slashes or a final one,
-	 * so that `./img/`, `img/` and `img` are the same. A `..` stays.
+	 * A relative path without `.` segments, repeated slashes, a final one or
+	 * a `..` after a name, so that `./img/`, `img/`, `x/../img` and `img` are
+	 * the same. A `..` that goes above the start stays.
 	 *
 	 * @param string $path A relative path.
 	 * @return string The same path, written one way.
 	 */
 	public static function normal( string $path ): string {
-		return implode( '/', array_filter( explode( '/', $path ), static fn ( string $part ): bool => '' !== $part && '.' !== $part ) );
+		return implode( '/', array_reduce( explode( '/', $path ), static fn ( array $kept, string $part ): array => self::step( $kept, $part ), array() ) );
 	}
 
 	/**
-	 * The names of the entries of a directory that are not hidden, as
-	 * `glob( '<dir>/*' )` gives them to the apps' packers.
+	 * One segment of normal().
+	 *
+	 * @param list<string> $kept The segments kept so far.
+	 * @param string       $part The next one.
+	 * @return list<string> The segments kept with it.
+	 */
+	private static function step( array $kept, string $part ): array {
+		return match ( true ) {
+			'' === $part, '.' === $part => $kept,
+			'..' !== $part, array() === $kept, array( '..' ) === array_slice( $kept, -1 ) => array( ...$kept, $part ),
+			default => array_slice( $kept, 0, -1 ),
+		};
+	}
+
+	/**
+	 * The names of the files of a directory that are not hidden, as
+	 * `glob( '<dir>/*' )` gives them to the apps' packers, without its
+	 * directories.
 	 *
 	 * @param string $dir Its path.
 	 * @return array<int, string> Their names, in no order, or none if it does not exist.
 	 */
 	public static function names( string $dir ): array {
-		return array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) );
+		return array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name ) );
 	}
 
 	/**

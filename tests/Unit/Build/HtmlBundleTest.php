@@ -58,14 +58,15 @@ final class HtmlBundleTest extends TestCase {
 	public function test_quotes_and_paths(): void {
 		$root                     = TempDir::project(
 			array(
-				'help.html'  => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\">",
-				'img/a.png'  => 'p',
-				'page.html'  => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n",
-				'img/b.webp' => 'w',
+				'help.html'     => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\"><img src=\"x/../img/a.png\">",
+				'img/old/a.png' => 'o',
+				'img/a.png'     => 'p',
+				'page.html'     => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n",
+				'img/b.webp'    => 'w',
 			)
 		);
 		[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help.html', './img/', 'eje_help' );
-		$this->assertStringContainsString( "return '<img src=\"data:image/png;base64,cA==\"><IMG src=\"data:image/png;base64,cA==\" alt=x><img src=\"data:image/png;base64,cA==\">';", $bundle );
+		$this->assertStringContainsString( "return '<img src=\"data:image/png;base64,cA==\"><IMG src=\"data:image/png;base64,cA==\" alt=x><img src=\"data:image/png;base64,cA==\"><img src=\"data:image/png;base64,cA==\">';", $bundle );
 		$this->assertSame( array( 'img/b.webp:1: ninguna imagen de help.html la usa' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
 		$this->assertSame(
 			array(

@@ -161,7 +161,8 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
-	 * Files listed in `ignore` are not units, whatever their name.
+	 * Files listed in `ignore` are not units, whatever their name, and
+	 * `load-order.php` never is one, even when `ignore` leaves it out.
 	 */
 	public function test_ignore(): void {
 		$this->assertSame(
@@ -172,7 +173,7 @@ final class LoadOrderTest extends TestCase {
 					'bootstrap.php'  => '<?php',
 					'dev/Seed.php'   => '<?php',
 				),
-				array( 'load-order.php', 'dev/Seed.php' )
+				array( 'dev/Seed.php' )
 			)
 		);
 	}

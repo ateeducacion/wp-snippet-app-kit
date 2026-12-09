@@ -45,7 +45,17 @@ final class FilesTest extends TestCase {
 		);
 		$names = Files::names( $root . '/d' );
 		sort( $names );
-		$this->assertSame( array( 'a.txt', 's' ), $names );
+		$this->assertSame( array( 'a.txt' ), $names );
 		$this->assertSame( array(), Files::names( $root . '/missing' ) );
+	}
+
+	/**
+	 * One way of writing a relative path; a `..` above the start stays.
+	 */
+	public function test_normal(): void {
+		$this->assertSame(
+			array( 'img', 'img', 'img', 'a/c', 'a/b', '../b', '../../a', '../../../a', '' ),
+			array_map( Files::normal( ... ), array( './img/', 'img', 'x/../img', 'a/b/../c', 'a//b/.', 'a/../../b', '../../a', '../../../a', '' ) )
+		);
 	}
 }

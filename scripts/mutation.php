@@ -188,6 +188,14 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\ShortNamesTest::test_repeated', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_repeated_names_and_outputs' ),
 	),
 	array(
+		'name'   => 'una clase antes que su padre pasa por buena',
+		'breaks' => 'R-4.2.5',
+		'file'   => 'src/Build/ClassOrder.php',
+		'from'   => '( $firsts[ $declared[1][0] ] ?? $i ) > $i',
+		'to'     => 'false',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\ClassOrderTest::test_late', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_repeated_names_and_outputs' ),
+	),
+	array(
 		'name'   => 'el `function` de un `use` pasa por una declaración',
 		'breaks' => 'R-4.2.5',
 		'file'   => 'src/Build/Scopes.php',

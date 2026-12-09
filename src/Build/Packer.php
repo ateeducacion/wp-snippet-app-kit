@@ -38,7 +38,7 @@ final class Packer {
 	 */
 	public static function pack( string $root, array $manifest ): array {
 		$changelog              = Field::text( $manifest, 'changelog' );
-		[ $version, $problems ] = ChangelogVersion::read( $changelog, Files::read( $root . '/' . $changelog ) );
+		[ $version, $problems ] = self::version( $root, $changelog );
 		$bundles                = array_map( static fn ( array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version ), Field::objects( $manifest, 'bundles' ) );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
@@ -128,7 +128,7 @@ final class Packer {
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes ), ShortNames::repeated( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes, $problems ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}
@@ -151,17 +151,32 @@ final class Packer {
 	}
 
 	/**
+	 * The version of the bundles and its problem (R-4.2.2).
+	 *
+	 * @param string $root      Absolute path of the project.
+	 * @param string $changelog `changelog` of the manifest.
+	 * @return array{string, list<Diagnostic>} The version, or nothing with a problem.
+	 */
+	private static function version( string $root, string $changelog ): array {
+		return is_file( $root . '/' . $changelog )
+			? ChangelogVersion::read( $changelog, Files::read( $root . '/' . $changelog ) )
+			: array( '', array( new Diagnostic( $changelog, 1, 'no existe, y el bundle no tendría versión' ) ) );
+	}
+
+	/**
 	 * The problem of a bundle whose units declare no namespace.
 	 *
-	 * @param string       $source `source` of the manifest.
-	 * @param list<string> $codes  Code of each unit.
+	 * @param string           $source `source` of the manifest.
+	 * @param list<string>     $codes  Code of each unit.
+	 * @param list<Diagnostic> $order  Problems of the load order, which leave units out.
 	 * @return list<Diagnostic> The problem, if they declare none: the guard
 	 *                          of the bundle goes after the first one.
 	 */
-	private static function namespaced( string $source, array $codes ): array {
-		return array() === Tokens::indices( Tokens::parse( '<?php ' . implode( "\n", $codes ) ), T_NAMESPACE )
-			? array( new Diagnostic( $source . '/load-order.php', 1, 'ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ) )
-			: array();
+	private static function namespaced( string $source, array $codes, array $order ): array {
+		return match ( true ) {
+			array() !== $order, array() !== Tokens::indices( Tokens::parse( '<?php ' . implode( "\n", $codes ) ), T_NAMESPACE ) => array(),
+			default => array( new Diagnostic( $source . '/load-order.php', 1, 'ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ) ),
+		};
 	}
 
 	/**

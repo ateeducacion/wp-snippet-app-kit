@@ -100,7 +100,8 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
-	 * R-2.4.3: an asset with CRLF would carry it into the bundle.
+	 * R-2.4.3: an asset with CRLF would carry it into the bundle; a directory
+	 * named like an asset is not one.
 	 */
 	public function test_assets_with_crlf(): void {
 		$root = TempDir::project(
@@ -110,8 +111,10 @@ final class PackerTest extends TestCase {
 				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
 				'assets/css/a.css'       => "a {}\n",
 				'assets/js/a.js'         => "a();\r\nb();\r\n",
+				'assets/css/old.css/a'   => 'a',
 			)
 		);
+		$this->assertStringNotContainsString( 'old.css', Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) )[0]['snippets/evt.php'] );
 		$this->assertSame(
 			array( 'assets/js/a.js:1: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF' ),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) )[1] )
@@ -221,9 +224,10 @@ final class PackerTest extends TestCase {
 		$root                      = TempDir::project(
 			array(
 				'CHANGELOG.md'           => "## [1.0.0]\n",
-				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php', 'Sub/A.php', 'Bad.php' );\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php', 'Sub/A.php', 'Bad.php', 'Late.php' );\n",
+				'src/Evt/Late.php'       => "<?php\nnamespace Evt;\nclass Late {}\n",
 				'src/Evt/A.php'          => "<?php\nnamespace Evt;\nfinal class A {}\n",
-				'src/Evt/Sub/A.php'      => "<?php\nnamespace Evt\\Sub;\nfinal class A {}\n",
+				'src/Evt/Sub/A.php'      => "<?php\nnamespace Evt\\Sub;\nfinal class A extends \\Evt\\Late {}\n",
 				'src/Evt/Bad.php'        => "<?php\nnamespace Evt\\Bad;\n\$a = ;\n",
 			)
 		);
@@ -243,7 +247,9 @@ final class PackerTest extends TestCase {
 				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
 				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
 				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
+				'src/Evt/Sub/A.php:3: la clase `A` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Late.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
+				'src/Evt/Sub/A.php:3: la clase `A` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Late.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics )
 		);
@@ -251,7 +257,8 @@ final class PackerTest extends TestCase {
 
 	/**
 	 * A bundle whose units declare no `namespace` has nowhere to put its
-	 * guard: a diagnostic, not a broken postcondition.
+	 * guard: a diagnostic, not a broken postcondition. Without a load order
+	 * that is not news, and a missing CHANGELOG says so.
 	 */
 	public function test_without_namespace(): void {
 		$root = TempDir::project(
@@ -263,6 +270,15 @@ final class PackerTest extends TestCase {
 		);
 		$this->assertSame(
 			array( 'src/Evt/load-order.php:1: ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
+		);
+		unlink( $root . '/CHANGELOG.md' );
+		unlink( $root . '/src/Evt/load-order.php' );
+		$this->assertSame(
+			array(
+				'CHANGELOG.md:1: no existe, y el bundle no tendría versión',
+				'src/Evt/load-order.php:1: no se puede cargar: no existe',
+			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
 		);
 	}
