@@ -54,14 +54,44 @@ final class Scopes {
 	 * @return array<string, string> Full name of each, by its alias in lower case.
 	 */
 	public static function aliases( array $tokens ): array {
-		$imported = array_merge(
-			array(),
-			...array_map(
-				static fn ( int $i ): array => self::imported( self::text( $tokens, Tokens::next( $tokens, $i ), Tokens::find( $tokens, $i, ';' ) ) ),
-				self::uses( $tokens )
+		return array_column( array_merge( array(), ...self::statements( $tokens ) ), 1, 0 );
+	}
+
+	/**
+	 * What each `use` of a unit imports as classes, by where it is.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @return array<int, array<int, array{string, string}>> Alias in lower case and
+	 *                                                 full name of each, by
+	 *                                                 the index of its `use`.
+	 */
+	public static function statements( array $tokens ): array {
+		$uses = self::uses( $tokens );
+		return array_combine( $uses, array_map( static fn ( int $i ): array => self::imported( self::text( $tokens, Tokens::next( $tokens, $i ), Tokens::find( $tokens, $i, ';' ) ) ), $uses ) );
+	}
+
+	/**
+	 * The full name a class name stands for, as PHP resolves it.
+	 *
+	 * @param string                $name    The name as written; empty for none, which
+	 *                                       gives a name no class has.
+	 * @param string                $space   The namespace it is written in.
+	 * @param array<string, string> $aliases What the unit imports, by alias.
+	 * @return string The full name in lower case, without the leading `\`; empty for none.
+	 */
+	public static function resolve( string $name, string $space, array $aliases ): string {
+		$first = strtolower( explode( '\\', $name )[0] );
+		return strtolower(
+			ltrim(
+				match ( true ) {
+					str_starts_with( $name, '\\' ) => $name,
+					'namespace' === $first => $space . substr( $name, 9 ),
+					isset( $aliases[ $first ] ) => $aliases[ $first ] . substr( $name, strlen( $first ) ),
+					default => $space . '\\' . $name,
+				},
+				'\\'
 			)
 		);
-		return array_column( $imported, 1, 0 );
 	}
 
 	/**

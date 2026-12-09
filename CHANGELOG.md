@@ -28,7 +28,10 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   avisar (R-4.1.3): BOM o texto antes de `<?php`, `?>` final seguido de algo o
   que hace de `;`, `declare()`, `__halt_compiler()`, unidades sin `namespace`
   o con llaves, interpolación con llaves, métodos en interfaces, traits y
-  enums, `use function` (también dentro de un `use` agrupado), clases
+  enums, `use function` (también dentro de un `use` agrupado),
+  `class_exists()` o `function_exists()` sin un nombre entre comillas, que
+  hace que Code Snippets tome la guarda siguiente por ese nombre (se arregla
+  escribiendo `\class_exists()`), clases
   anónimas con un nombre sin cualificar entre `class` y `{`, código antes del
   `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR
   (también en la página `html` y en los assets) y el namespace `<Ns>\Kit`.
@@ -37,18 +40,23 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
   una, de una clase que extiende otra declarada más abajo en el bundle, que con
   la guarda pararía el sitio con «Class not found», de una entrada de
-  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe, de una
-  unidad que nombra el código de desarrollo del kit y de dos bundles con la
-  misma salida, aunque la escriban distinto. Cada aviso sale una vez, aunque
+  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe y de dos
+  bundles con la misma salida, aunque la escriban distinto. También avisa,
+  en su línea, de lo que nombre el código de desarrollo del kit en una
+  unidad (aunque sea con un `use` agrupado o un alias), en la página `html`,
+  en un asset o en el manifiesto. Cada aviso sale una vez, aunque
   dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
   al adoptar el kit.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
   `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
   una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen
   nombrada fuera de un `src` (en un `srcset`, un enlace o un estilo), que en
-  producción sería una ruta rota. Una subcarpeta de las
+  producción sería una ruta rota. El espacio o el salto de línea que hay
+  delante de cada `src` se conserva. Una subcarpeta de las
   imágenes, o de `assets/css` o `assets/js`, ya no cuenta como un fichero.
 - `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre.
+- Los ficheros de una carpeta se recorren ordenados por bytes, así que los
+  avisos de las imágenes salen en el mismo orden en cualquier sistema.
 
 ### Limitaciones conocidas
 

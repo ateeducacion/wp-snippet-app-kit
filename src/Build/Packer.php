@@ -39,7 +39,8 @@ final class Packer {
 	public static function pack( string $root, array $manifest ): array {
 		$changelog              = Field::text( $manifest, 'changelog' );
 		[ $version, $problems ] = self::version( $root, $changelog );
-		$bundles                = array_map( static fn ( array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version ), Field::objects( $manifest, 'bundles' ) );
+		$objects                = Field::objects( $manifest, 'bundles' );
+		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
 			self::unique( array_merge( $problems, self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
@@ -68,12 +69,13 @@ final class Packer {
 	 * @param array<mixed> $manifest The manifest.
 	 * @param array<mixed> $bundle   One of its `bundles`.
 	 * @param string       $version  Version from the CHANGELOG.
+	 * @param int          $i        Its index in `bundles`.
 	 * @return array{string, string, list<Diagnostic>} Its `output`, the bundle and its problems.
 	 * @throws \RuntimeException If it has no problems and still breaks a
 	 *                           postcondition: only a bundle without problems
 	 *                           gets written.
 	 */
-	private static function bundle( string $root, array $manifest, array $bundle, string $version ): array {
+	private static function bundle( string $root, array $manifest, array $bundle, string $version, int $i ): array {
 		$header                       = Field::object( $bundle, 'header' );
 		$text                         = Assembler::header(
 			Field::text( $header, 'name' ),
@@ -87,22 +89,8 @@ final class Packer {
 		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
 			? self::src( $root, $manifest, $bundle, $text )
 			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ) ), null );
-		return array( $output, array() === $problems ? self::checked( $output, $code, $text, $prefix ) : $code, $problems );
-	}
-
-	/**
-	 * A bundle without problems, once its postconditions hold.
-	 *
-	 * @param string      $output `output` of the bundle.
-	 * @param string      $code   The bundle.
-	 * @param string      $header Its header.
-	 * @param string|null $prefix `prefix` for a `src` bundle, null for `html`.
-	 * @return string The bundle.
-	 * @throws \RuntimeException If a postcondition fails (R-4.5.4).
-	 */
-	private static function checked( string $output, string $code, string $header, ?string $prefix ): string {
-		$failures = Postconditions::check( $code, $header, $prefix );
-		return array() === $failures ? $code : throw new \RuntimeException( $output . ': ' . implode( '; ', $failures ) );
+		$problems                     = array_merge( self::development( $bundle, $i ), $problems );
+		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix ) : $code, $problems );
 	}
 
 	/**
@@ -128,22 +116,40 @@ final class Packer {
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}
 
 	/**
-	 * The assets with a carriage return, which the bundle would carry (R-2.4.3).
+	 * The problem of a bundle whose manifest entry names the kit's
+	 * development code, which would end up in the bundle (R-2.3.2).
+	 *
+	 * @param array<mixed> $bundle The bundle.
+	 * @param int          $i      Its index in `bundles`.
+	 * @return list<Diagnostic> The problem, if it has it.
+	 */
+	private static function development( array $bundle, int $i ): array {
+		return 1 === preg_match( Postconditions::DEVELOPMENT, json_encode( $bundle, JSON_THROW_ON_ERROR ) )
+			? array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), Postconditions::NAMES ) )
+			: array();
+	}
+
+	/**
+	 * The problems of the assets: a carriage return, which the bundle would
+	 * carry (R-2.4.3), and a name of the kit's development code (R-2.3.2).
 	 *
 	 * @param array<string, string> $assets Contents of each asset by its path under `assets/`.
-	 * @return list<Diagnostic> One problem for each, at its first one.
+	 * @return list<Diagnostic> The problems.
 	 */
-	private static function line_ends( array $assets ): array {
+	private static function asset_problems( array $assets ): array {
 		return array_merge(
 			array(),
 			...array_map(
-				static fn ( string $path, string $content ): array => array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
+				static fn ( string $path, string $content ): array => array_merge(
+					array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
+					Postconditions::lines( 'assets/' . $path, $content )
+				),
 				array_keys( $assets ),
 				$assets
 			)

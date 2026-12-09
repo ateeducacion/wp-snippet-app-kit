@@ -67,6 +67,20 @@ final class CodeSnippetsValidatorTest extends TestCase {
 	}
 
 	/**
+	 * R-4.1.3: `class_exists` without a quoted name makes Code Snippets
+	 * take the next guard for its name, and refuse to save the bundle
+	 * again; `\class_exists` it does not read.
+	 */
+	public function test_exists_without_name(): void {
+		$path   = TempDir::create() . '/bundle.php';
+		$bundle = "<?php\nnamespace Eje;\nif ( ! function_exists( 'Eje\\boot' ) ) {\nfunction boot() { if ( class_exists( Foo::class ) ) { return; } }\n}\nif ( ! function_exists( 'Eje\\other' ) ) {\nfunction other() { return 1; }\n}\n";
+		file_put_contents( $path, $bundle );
+		$this->assertSame( array( 'message' => 'Cannot redeclare function other.' ), array_intersect_key( (array) self::validate( '4.2.0', $path, true ), array( 'message' => true ) ) );
+		file_put_contents( $path, str_replace( ' class_exists(', ' \\class_exists(', $bundle ) );
+		$this->assertFalse( self::validate( '4.2.0', $path, true ) );
+	}
+
+	/**
 	 * R-4.4.1: the validator accepts the bundle.
 	 *
 	 * @param string $version  Version of Code Snippets.

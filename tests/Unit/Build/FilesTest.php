@@ -33,19 +33,21 @@ final class FilesTest extends TestCase {
 	}
 
 	/**
-	 * The names in a directory but the hidden ones, and none for a missing one.
+	 * The names in a directory but the hidden ones, sorted by bytes whatever
+	 * order the file system lists them in (R-2.4.1), and none for a missing one.
 	 */
 	public function test_names(): void {
-		$root  = TempDir::project(
-			array(
-				'd/a.txt'  => 'a',
-				'd/.h'     => 'h',
-				'd/s/b.tx' => 'b',
-			)
+		$files = array(
+			'd/.h'     => 'h',
+			'd/s/b.tx' => 'b',
 		);
-		$names = Files::names( $root . '/d' );
-		sort( $names );
-		$this->assertSame( array( 'a.txt' ), $names );
+		foreach ( str_split( 'qwertyuiopASDFGHJKL' ) as $name ) {
+			$files[ 'd/' . $name . '.txt' ] = $name;
+		}
+		$root  = TempDir::project( $files );
+		$names = array_map( static fn ( string $name ): string => $name . '.txt', str_split( 'qwertyuiopASDFGHJKL' ) );
+		sort( $names, SORT_STRING );
+		$this->assertSame( $names, Files::names( $root . '/d' ) );
 		$this->assertSame( array(), Files::names( $root . '/missing' ) );
 	}
 

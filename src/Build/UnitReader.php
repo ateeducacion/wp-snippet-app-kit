@@ -107,10 +107,42 @@ final class UnitReader {
 	 * @return array<int, array{int, string}> Line and message of each.
 	 */
 	private static function kit( array $tokens ): array {
-		return array_map(
-			static fn ( \PhpToken $token ): array => array( $token->line, 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
-			array_filter( $tokens, static fn ( \PhpToken $token ): bool => ! $token->is( array( T_COMMENT, T_DOC_COMMENT ) ) && 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ) )
+		$imports = Scopes::statements( $tokens );
+		$aliases = Scopes::aliases( $tokens );
+		$lines   = array_merge(
+			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token ): bool => self::names_kit( $token, $aliases ) ) )
 		);
+		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
+	}
+
+	/**
+	 * Whether a token names the kit's development code: as written, or for a
+	 * qualified name, through what the unit imports.
+	 *
+	 * @param \PhpToken             $token   The token.
+	 * @param array<string, string> $aliases What the unit imports, by alias.
+	 * @return bool Whether it does, outside a comment.
+	 */
+	private static function names_kit( \PhpToken $token, array $aliases ): bool {
+		return match ( true ) {
+			$token->is( array( T_COMMENT, T_DOC_COMMENT ) ) => false,
+			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, Scopes::resolve( $token->text, '', $aliases ) ),
+			default => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ),
+		};
+	}
+
+	/**
+	 * Whether a token is `class_exists` or `function_exists` without a quoted
+	 * name next: Code Snippets takes the next quoted string of the bundle for
+	 * the name, which may be the guard of another declaration.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $i      Index of the token.
+	 * @return bool Whether it is.
+	 */
+	private static function is_bare_exists( array $tokens, int $i ): bool {
+		return $tokens[ $i ]->is( array( 'class_exists', 'function_exists' ) ) && true !== ( $tokens[ Tokens::next( $tokens, Tokens::next( $tokens, $i ) ) ] ?? null )?->is( T_CONSTANT_ENCAPSED_STRING );
 	}
 
 	/**
@@ -178,6 +210,7 @@ final class UnitReader {
 			$tokens[ $i ]->is( T_HALT_COMPILER ) => array( $line, 'usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) => array( $line, 'interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
 			self::is_use_function( $tokens, $i ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			self::is_bare_exists( $tokens, $i ) => array( $line, 'llama a `' . $tokens[ $i ]->text . '` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\' . $tokens[ $i ]->text . '`, que no interpreta' ),
 			default => null,
 		};
 	}

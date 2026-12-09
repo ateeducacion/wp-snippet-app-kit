@@ -78,7 +78,9 @@ final class Files {
 	 * @return array<int, string> Their names, in no order, or none if it does not exist.
 	 */
 	public static function names( string $dir ): array {
-		return array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name ) );
+		$names = array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name ) );
+		sort( $names, SORT_STRING );
+		return $names;
 	}
 
 	/**

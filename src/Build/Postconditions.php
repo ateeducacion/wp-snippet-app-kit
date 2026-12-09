@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace SnippetAppKit\Build;
 
+use SnippetAppKit\Manifest\Diagnostic;
+
 /**
  * What every bundle must be before it is written (R-4.5.4, R-2.3.2).
  *
@@ -23,7 +25,46 @@ final class Postconditions {
 	 */
 	public const DEVELOPMENT = '/snippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i';
 
+	/**
+	 * The problem of something the app writes that names the kit's
+	 * development code.
+	 */
+	public const NAMES = 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción';
+
 	private const FOOTER_COMMENT = '// phpcs:enable';
+
+	/**
+	 * A bundle that passes every postcondition (R-4.5.4).
+	 *
+	 * Every input already has its diagnostic, so a failure here is a bug of
+	 * the kit, and nothing is written.
+	 *
+	 * @param string      $output `output` of the bundle.
+	 * @param string      $bundle The bundle.
+	 * @param string      $header Its header.
+	 * @param string|null $prefix As for check().
+	 * @return string The bundle.
+	 * @throws \RuntimeException If a postcondition fails.
+	 */
+	public static function enforce( string $output, string $bundle, string $header, ?string $prefix ): string {
+		$failures = self::check( $bundle, $header, $prefix );
+		return array() === $failures ? $bundle : throw new \RuntimeException( $output . ': ' . implode( '; ', $failures ) );
+	}
+
+	/**
+	 * One problem for each line of a text that names the kit's development
+	 * code (R-2.3.2).
+	 *
+	 * @param string $path Its path.
+	 * @param string $text The text.
+	 * @return list<Diagnostic> The problems.
+	 */
+	public static function lines( string $path, string $text ): array {
+		return array_map(
+			static fn ( int $i ): Diagnostic => new Diagnostic( $path, $i + 1, self::NAMES ),
+			array_keys( array_filter( explode( "\n", $text ), static fn ( string $line ): bool => 1 === preg_match( self::DEVELOPMENT, $line ) ) )
+		);
+	}
 
 	/**
 	 * Checks a bundle.

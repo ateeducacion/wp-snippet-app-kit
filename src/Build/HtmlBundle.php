@@ -24,7 +24,7 @@ final class HtmlBundle {
 	 * A `src` attribute that is not a `data:` URI, with double, single or no
 	 * quotes and in any case; its value is group 1.
 	 */
-	private const SOURCE = '/\ssrc\s*=\s*(?|"(?!data:)([^"]*)"|\'(?!data:)([^\']*)\'|(?!["\']|data:)([^\s>]+))/i';
+	private const SOURCE = '/(?<=\s)src\s*=\s*(?|"(?!data:)([^"]*)"|\'(?!data:)([^\']*)\'|(?!["\']|data:)([^\s>]+))/i';
 
 	private const TYPES = array(
 		'webp' => 'image/webp',
@@ -49,15 +49,16 @@ final class HtmlBundle {
 		$used     = array_map( static fn ( array $source ): string => self::resolve( $html, $source[1][0] ), $sources );
 		$inlined  = preg_replace_callback(
 			self::SOURCE,
-			static fn ( array $source ): string => ' src="data:' . self::type( $source[1] ) . ';base64,' . base64_encode( Files::read( $root . '/' . self::resolve( $html, $source[1] ) ) ) . '"', // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data: URI of an image, not code.
+			static fn ( array $source ): string => 'src="data:' . self::type( $source[1] ) . ';base64,' . base64_encode( Files::read( $root . '/' . self::resolve( $html, $source[1] ) ) ) . '"', // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data: URI of an image, not code.
 			$page
 		);
 		$problems = array_merge(
 			self::emptiness( $html, $page ),
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
+			Postconditions::lines( $html, $page ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
-			self::elsewhere( $html, explode( "\n", (string) $inlined ), Files::names( $root . '/' . $images ) ),
+			self::elsewhere( $html, explode( "\n", (string) preg_replace_callback( self::SOURCE, static fn ( array $source ): string => str_repeat( "\n", substr_count( $source[0], "\n" ) ), $page ) ), Files::names( $root . '/' . $images ) ),
 			array_map(
 				static fn ( string $file ): Diagnostic => new Diagnostic( $images . '/' . $file, 1, 'ninguna imagen de ' . $html . ' la usa' ),
 				array_diff( Files::names( $root . '/' . $images ), array_map( 'basename', $used ) )
@@ -71,12 +72,12 @@ final class HtmlBundle {
 	}
 
 	/**
-	 * The lines that still name an image once the `src` are inlined: a
-	 * `srcset`, a link or a style keep a relative path that does not exist
-	 * where the bundle runs.
+	 * The lines that still name an image outside the `src`: a `srcset`, a
+	 * link or a style keep a relative path that does not exist where the
+	 * bundle runs.
 	 *
 	 * @param string             $html  Path of the page.
-	 * @param list<string>       $lines Lines of the page with its `src` inlined.
+	 * @param list<string>       $lines Lines of the page without its `src`, which keep their line breaks.
 	 * @param array<int, string> $files Names of the files of its images.
 	 * @return list<Diagnostic> One problem for each line and image.
 	 */
@@ -131,7 +132,7 @@ final class HtmlBundle {
 	 * @return Diagnostic|null The problem.
 	 */
 	private static function image( string $root, string $html, string $images, string $page, array $source, string $path ): ?Diagnostic {
-		$line = self::line( $page, $source[1][1] );
+		$line = self::line( $page, $source[0][1] );
 		return match ( true ) {
 			str_starts_with( $source[1][0], '/' ), dirname( $path ) !== $images => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no está en ' . $images ),
 			'' === self::type( $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no termina en .webp, .png ni .jpg' ),

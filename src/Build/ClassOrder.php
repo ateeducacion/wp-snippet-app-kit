@@ -76,30 +76,6 @@ final class ClassOrder {
 	private static function parent( array $tokens, int $i, array $aliases ): array {
 		$extends = array_filter( range( $i, Tokens::body( $tokens, $i ) ), static fn ( int $j ): bool => $tokens[ $j ]->is( T_EXTENDS ) );
 		$written = implode( '', array_map( static fn ( int $j ): string => $tokens[ Tokens::next( $tokens, $j ) ]->text, $extends ) );
-		return array( self::resolve( $written, Scopes::space( $tokens, $i ), $aliases ), $written );
-	}
-
-	/**
-	 * The full name a class name stands for, as PHP resolves it.
-	 *
-	 * @param string                $name    The name as written; empty for none, which
-	 *                                       gives a name no class has.
-	 * @param string                $space   The namespace it is written in.
-	 * @param array<string, string> $aliases What the unit imports, by alias.
-	 * @return string The full name in lower case, without the leading `\`; empty for none.
-	 */
-	private static function resolve( string $name, string $space, array $aliases ): string {
-		$first = strtolower( explode( '\\', $name )[0] );
-		return strtolower(
-			ltrim(
-				match ( true ) {
-					str_starts_with( $name, '\\' ) => $name,
-					'namespace' === $first => $space . substr( $name, 9 ),
-					isset( $aliases[ $first ] ) => $aliases[ $first ] . substr( $name, strlen( $first ) ),
-					default => $space . '\\' . $name,
-				},
-				'\\'
-			)
-		);
+		return array( Scopes::resolve( $written, Scopes::space( $tokens, $i ), $aliases ), $written );
 	}
 }

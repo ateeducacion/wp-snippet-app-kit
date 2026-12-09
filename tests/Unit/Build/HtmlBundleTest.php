@@ -36,7 +36,7 @@ final class HtmlBundleTest extends TestCase {
 	public function test_page(): void {
 		$this->assertSame(
 			array(
-				"HEADER\n\ndefined( 'ABSPATH' ) || exit;\n\nif ( ! function_exists( 'eje_help' ) ) {\n\tfunction eje_help(): string {\n\t\treturn '<p>It\\'s</p>\n<img src=\"data:image/png;base64,cA==\">\n<img src=\"data:image/jpeg;base64,ag==\"><img src=\"data:image/webp;base64,dw==\">\n<img src=\"data:x\">';\n\t}\n}\n\n// phpcs:enable\n",
+				"HEADER\n\ndefined( 'ABSPATH' ) || exit;\n\nif ( ! function_exists( 'eje_help' ) ) {\n\tfunction eje_help(): string {\n\t\treturn '<p>It\\'s</p>\n<img src=\"data:image/png;base64,cA==\">\n<img\tsrc=\"data:image/jpeg;base64,ag==\"><img src=\"data:image/webp;base64,dw==\">\n<img src=\"data:x\">';\n\t}\n}\n\n// phpcs:enable\n",
 				array(),
 			),
 			self::build(
@@ -54,7 +54,9 @@ final class HtmlBundleTest extends TestCase {
 	 * R-4.6.2: `src` in any quotes and case is inlined; `./img/` and `img`
 	 * are one directory, also for a page at the root; an absolute path or a
 	 * URL is outside it; an image named anywhere else is reported on each
-	 * line that names it.
+	 * line that names it, counted with every line break around each `src`
+	 * kept; a `src` is reported where it starts; a line that names the
+	 * kit's development code is reported too.
 	 */
 	public function test_quotes_and_paths(): void {
 		$root                     = TempDir::project(
@@ -62,7 +64,7 @@ final class HtmlBundleTest extends TestCase {
 				'help.html'     => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\"><img src=\"x/../img/a.png\">",
 				'img/old/a.png' => 'o',
 				'img/a.png'     => 'p',
-				'page.html'     => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n<img srcset=\"img/a.png 2x\" src=\"img/b.webp\"><a href=\"img/a.png\">a</a>\n<p>a.png</p>\n",
+				'page.html'     => "<img\nsrc=\n\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n<img srcset=\"img/a.png 2x\" src=\"img/b.webp\"><a href=\"img/a.png\">a</a>\n<p>a.png</p>\n<p>SnippetAppKit\\Build</p>\n",
 				'img/b.webp'    => 'w',
 			)
 		);
@@ -71,11 +73,12 @@ final class HtmlBundleTest extends TestCase {
 		$this->assertSame( array( 'img/b.webp:1: ninguna imagen de help.html la usa' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
 		$this->assertSame(
 			array(
-				'page.html:1: usa `/img/a.png`, que no está en img',
-				'page.html:2: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF',
-				'page.html:2: usa `https://example.org/a.png`, que no está en img',
-				'page.html:3: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
-				'page.html:4: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
+				'page.html:2: usa `/img/a.png`, que no está en img',
+				'page.html:4: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF',
+				'page.html:4: usa `https://example.org/a.png`, que no está en img',
+				'page.html:5: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
+				'page.html:6: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
+				'page.html:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help' )[1] )
 		);
