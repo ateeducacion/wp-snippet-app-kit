@@ -5,7 +5,7 @@ status: Propuesta
 date: 2026-12-09
 related:
   issues: []
-  prs: []
+  prs: [21]
   adrs: [ADR-0006, ADR-0009]
 supersedes: []
 superseded_by: []

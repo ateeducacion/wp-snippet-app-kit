@@ -84,7 +84,9 @@ scripts/              Las puertas: coverage-gate.php, mutation.php y check-publi
   los docblocks y los mensajes de commit van en **inglés**. En **castellano**:
   los títulos y descripciones de PR, `REQUIREMENTS.md`, las ADR, el
   inventario, el `README`, el `CHANGELOG`, este fichero y los diagnósticos de la
-  CLI, que lee una persona (R-2.5.1, R-16.1).
+  CLI, que lee una persona (R-2.5.1, R-16.1). Lo que `templates/consumer/`
+  copia en un aplicativo sigue las convenciones del aplicativo, con los
+  comentarios en castellano.
 - **PHP 8.3 como mínimo** en `src/` y `bin/`, y todo bundle generado pasa
   `php -l` con PHP 8.3, el mínimo que confirma quien mantiene el kit para
   producción (R-2.1, ADR-0006).
