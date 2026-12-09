@@ -33,6 +33,9 @@
         <testsuite name="make">
             <directory>tests/Make</directory>
         </testsuite>
+        <testsuite name="templates">
+            <directory>tests/Templates</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

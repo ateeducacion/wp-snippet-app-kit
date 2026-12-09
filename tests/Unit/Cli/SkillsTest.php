@@ -72,26 +72,6 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
-	 * Every file, directory and link under a directory.
-	 *
-	 * @param string $root The directory.
-	 * @return array<string, string> Path => contents, `(dir)` or `-> target`.
-	 */
-	private static function files( string $root ): array {
-		$files = array();
-		foreach ( array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST ) ) ) as $path ) {
-			$path = (string) $path;
-			$files[ substr( $path, strlen( $root ) + 1 ) ] = match ( true ) {
-				is_link( $path ) => '-> ' . readlink( $path ),
-				is_dir( $path ) => '(dir)',
-				default => (string) file_get_contents( $path ),
-			};
-		}
-		ksort( $files, SORT_STRING );
-		return $files;
-	}
-
-	/**
 	 * R-11.3, R-2.5.4: `skills:sync` puts each skill of the kit in both
 	 * folders in place of what was there, a file, a link or a stale copy,
 	 * without following links, and leaves the app's own skills and nothing
@@ -125,12 +105,12 @@ final class SkillsTest extends TestCase {
 			'uno/references'      => '(dir)',
 			'uno/references/z.md' => "z\n",
 		);
-		$this->assertSame( array( 'README.md' => "Las del aplicativo.\n" ) + $skill, self::files( $root . '/.agents/skills' ) );
-		$this->assertSame( $skill, self::files( $root . '/.claude/skills' ) );
-		$this->assertSame( array( 'a.md' => "a\n" ), self::files( $root . '/fuera' ) );
+		$this->assertSame( array( 'README.md' => "Las del aplicativo.\n" ) + $skill, TempDir::files( $root . '/.agents/skills' ) );
+		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
+		$this->assertSame( array( 'a.md' => "a\n" ), TempDir::files( $root . '/fuera' ) );
 		$this->assertSame( array(), Skills::check( $root, self::kit() ) );
 		$this->assertSame( array(), Skills::sync( $root, TempDir::create() ) );
-		$this->assertSame( $skill, self::files( $root . '/.claude/skills' ) );
+		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
 	}
 
 	/**
@@ -148,7 +128,7 @@ final class SkillsTest extends TestCase {
 			}
 			symlink( $target, $root . '/' . $link );
 			$this->assertSame( array(), Skills::sync( $root, self::kit() ), $link );
-			$this->assertSame( self::files( self::kit() ), array( 'README.md' => "No es una skill.\n" ) + self::files( $root . '/.agents/skills' ), $link );
+			$this->assertSame( TempDir::files( self::kit() ), array( 'README.md' => "No es una skill.\n" ) + TempDir::files( $root . '/.agents/skills' ), $link );
 			$this->assertTrue( is_link( $root . '/' . $link ), $link );
 			$this->assertSame( array(), Skills::check( $root, self::kit() ), $link );
 		}
@@ -166,12 +146,12 @@ final class SkillsTest extends TestCase {
 				'.claude/skills'              => "un fichero\n",
 			)
 		);
-		$before = self::files( $root );
+		$before = TempDir::files( $root );
 		$this->assertSame(
 			array( '.claude/skills/dos:1: no se pudo escribir', '.claude/skills/uno:1: no se pudo escribir' ),
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
 		);
-		$this->assertSame( $before, self::files( $root ) );
+		$this->assertSame( $before, TempDir::files( $root ) );
 		foreach ( array( '.claude/skills', '.agents/skills' ) as $file ) {
 			$root   = TempDir::project(
 				array(
@@ -179,9 +159,9 @@ final class SkillsTest extends TestCase {
 					'.claude/notas.md' => "notas\n",
 				)
 			);
-			$before = self::files( $root );
+			$before = TempDir::files( $root );
 			$this->assertCount( 2, Skills::sync( $root, self::kit() ), $file );
-			$this->assertSame( $before, self::files( $root ), $file );
+			$this->assertSame( $before, TempDir::files( $root ), $file );
 		}
 	}
 

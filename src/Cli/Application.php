@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace SnippetAppKit\Cli;
 
+use Composer\InstalledVersions;
 use SnippetAppKit\Build\Files;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Dev\Check;
@@ -27,6 +28,7 @@ use SnippetAppKit\Manifest\WpEnvCoherence;
  *
  * @phpstan-type Outcome array{int, string, string}
  * @phpstan-type Pack callable(string, array<mixed>): array{array<string, string>, list<Diagnostic>}
+ * @phpstan-type Kit callable(): array{?string, ?string}
  */
 final class Application {
 
@@ -47,6 +49,9 @@ final class Application {
 	  skills:sync      Copia las skills del kit en .agents/skills/ y .claude/skills/.
 	  skills:check     Comprueba que esas copias son las del kit y que las dos
 	                   carpetas coinciden en las demás skills.
+	  init --name=N --slug=S --prefix=P --namespace=E
+	                   Crea snippet-app.json, el Makefile y los workflows de un
+	                   aplicativo nuevo, sin sobrescribir nada.
 	  help             Muestra esta ayuda.
 
 	Sale con 0 si no hay errores, 1 con problemas del proyecto, 2 si el uso es
@@ -70,6 +75,11 @@ final class Application {
 	private const WP_ENV = '.wp-env.json';
 
 	/**
+	 * The kit, as Composer names it.
+	 */
+	private const PACKAGE = 'ateeducacion/wp-snippet-app-kit';
+
+	/**
 	 * Runs the subcommand of `$argv`, or of `$args` inside WordPress, on the
 	 * project of the current directory, and prints what it says.
 	 *
@@ -81,7 +91,7 @@ final class Application {
 	 * @return int The exit code.
 	 */
 	public static function main( string $stderr = 'php://stderr' ): int {
-		[ $code, $out, $err ] = self::run( ...self::invocation( $GLOBALS ), root: '.', loader: self::LOADER, pack: Packer::pack( ... ), skills: Skills::KIT );
+		[ $code, $out, $err ] = self::run( ...self::invocation( $GLOBALS ), root: '.', loader: self::LOADER, pack: Packer::pack( ... ), skills: Skills::KIT, kit: static fn (): array => array( InstalledVersions::getPrettyVersion( self::PACKAGE ), InstalledVersions::getReference( self::PACKAGE ) ) );
 		echo $out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A terminal, not a page.
 		file_put_contents( $stderr, $err );
 		return $code;
@@ -111,9 +121,10 @@ final class Application {
 	 * @param string       $loader    A file that returns the Plugin: LOADER.
 	 * @param Pack         $pack      The packer: Packer::pack().
 	 * @param string       $skills    The kit's skills: Skills::KIT.
+	 * @param Kit          $kit       The version and the commit of the kit Composer installed, asked only by `init`.
 	 * @return Outcome The exit code, and what goes to STDOUT and to STDERR.
 	 */
-	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills ): array {
+	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills, callable $kit ): array {
 		try {
 			return match ( $args ) {
 				array( 'help' ) => array( 0, self::USAGE, '' ),
@@ -123,7 +134,7 @@ final class Application {
 				array( 'skills:sync' ) => self::outcome( Skills::sync( $root, $skills ), "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n" ),
 				array( 'skills:check' ) => self::outcome( Skills::check( $root, $skills ), "Skills: las del kit están al día y las dos carpetas coinciden.\n" ),
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
-				default => array( 2, '', 'snippet-app: ' . self::misuse( $args ) . "\n\n" . self::USAGE ),
+				default => self::other( $args, $root, $kit ),
 			};
 		} catch ( \RuntimeException $broken ) {
 			// Every input has its diagnostic, so this is a bug of the kit (R-4.5.4).
@@ -132,13 +143,22 @@ final class Application {
 	}
 
 	/**
-	 * What is wrong with the arguments.
+	 * `init` (R-7.5), or a wrong use: no subcommand, one it does not know,
+	 * or `init` without its four options.
 	 *
 	 * @param list<string> $args The arguments.
-	 * @return string The problem.
+	 * @param string       $root The project.
+	 * @param Kit          $kit  The kit Composer installed.
+	 * @return Outcome What happened.
 	 */
-	private static function misuse( array $args ): string {
-		return array() === $args ? 'falta el subcomando.' : 'no se entiende «' . implode( ' ', $args ) . '».';
+	private static function other( array $args, string $root, callable $kit ): array {
+		$options = Init::options( array_slice( $args, 1 ) );
+		return match ( true ) {
+			array() === $args => array( 2, '', "snippet-app: falta el subcomando.\n\n" . self::USAGE ),
+			array( 'init' ) !== array_slice( $args, 0, 1 ) => array( 2, '', 'snippet-app: no se entiende «' . implode( ' ', $args ) . "».\n\n" . self::USAGE ),
+			null === $options => array( 2, '', "snippet-app: init necesita --name=, --slug=, --prefix= y --namespace=, cada una una vez.\n\n" . self::USAGE ),
+			default => self::outcome( Init::run( $root, $options, $kit() ), implode( '', array_map( static fn ( string $file ): string => "Creado: {$file}\n", Init::FILES ) ) . "Falta .wp-env.json, que monte el repositorio en wp_env.mount de snippet-app.json con sus puertos. Después, ejecute snippet-app skills:sync.\n" ),
+		};
 	}
 
 	/**

@@ -324,6 +324,29 @@ jobs:
         with:
           version: 1.33.1
           advanced-security: false
+      # What `init` writes in an app passes the same two (R-12.1).
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress
+      - name: Aplicativo de la plantilla
+        run: |
+          mkdir -p build/consumer
+          cd build/consumer
+          ../../bin/snippet-app init --name=Plantilla --slug=plantilla --prefix=pla --namespace=Pla
+      - name: actionlint de la plantilla
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml
+      - name: zizmor de la plantilla
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          online-audits: false
+          inputs: build/consumer
 
   summary:
     if: always()

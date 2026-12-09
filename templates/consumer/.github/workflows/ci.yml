@@ -1,0 +1,27 @@
+# CI del aplicativo: el workflow común del kit, que lanza los mismos objetivos
+# de make que se ejecutan a mano (R-10). Sus jobs, «ci / lint» y «ci / test»,
+# son las comprobaciones que pide la regla de la rama.
+#
+# Se referencia por el SHA completo de una versión del kit, con la etiqueta en
+# un comentario (R-10.4), y esa versión no puede ser posterior a la que
+# instala Composer (R-10.5). El repositorio del kit usa SHA-256, y zizmor solo
+# reconoce como fijada una referencia de 40 caracteres: de ahí su excepción.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  ci:
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@{{kit_reference}} # {{kit_version}} # zizmor: ignore[unpinned-uses]
+    permissions:
+      contents: read
