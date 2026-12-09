@@ -220,14 +220,14 @@ final class UnitReaderTest extends TestCase {
 
 	/**
 	 * R-2.3.2, R-4.1.3: a name that reads as the kit's development code is a
-	 * problem even when an alias makes it point elsewhere, and it is also a
-	 * qualified name without a leading `\`.
+	 * problem even when an alias makes it point elsewhere, and the alias,
+	 * called like the kit, is one too: a leading `\` would point at the kit.
 	 */
 	public function test_kit_through_another_alias(): void {
 		$this->assertSame(
 			array(
 				'src/Evt/Unit.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
-				'src/Evt/Unit.php:4: escribe `SnippetAppKit\\Build\\Thing` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Build\\Thing`',
+				'src/Evt/Unit.php:4: escribe `SnippetAppKit\\Build\\Thing` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias',
 			),
 			self::read( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n" )[1]
 		);

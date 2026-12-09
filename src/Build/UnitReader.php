@@ -242,9 +242,11 @@ final class UnitReader {
 		$declared = array_map( static fn ( int $i ): int => Tokens::next( $tokens, $i ), Tokens::indices( $tokens, T_NAMESPACE ) );
 		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) ) );
 		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) );
+		// With an alias called like the kit, a leading `\` would point at the kit.
+		$aliased = isset( Scopes::aliases( $tokens )['snippetappkit'] );
 		return array_merge(
 			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'importa `' . ltrim( $tokens[ $i ]->text, '\\' ) . '` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ), $bare ),
-			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'escribe `' . $tokens[ $i ]->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $tokens[ $i ]->text . '`' ), $relative )
+			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, $aliased ? 'escribe `' . $tokens[ $i ]->text . '` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias' : 'escribe `' . $tokens[ $i ]->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $tokens[ $i ]->text . '`' ), $relative )
 		);
 	}
 

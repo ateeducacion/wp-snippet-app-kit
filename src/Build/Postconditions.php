@@ -32,16 +32,16 @@ final class Postconditions {
 	 * The pattern of a name of the kit's development code, which never
 	 * reaches a bundle (R-2.3.2): under `SnippetAppKit`, or under `<Ns>\Kit`,
 	 * where rewriting moves it (R-5.1). With one `\` or two, as in a string;
-	 * `MySnippetAppKit` is another name, and so is `<Ns>\Kit` at the end of
-	 * another namespace, as `Vendor\<Ns>\Kit`.
+	 * `MySnippetAppKit` is another name, and so is either at the end of
+	 * another namespace, as `Vendor\SnippetAppKit` or `Vendor\<Ns>\Kit` (R-5.4).
 	 *
 	 * @param string $space The app's namespace, `<Ns>`: PHP names joined by
 	 *                      `\`, with nothing to quote.
 	 * @return string A regular expression.
 	 */
 	public static function development( string $space ): string {
-		$moved = '(?<![\w\x80-\xff]\\\\)(?<![\w\x80-\xff]\\\\\\\\)' . str_replace( '\\', '\\\\{1,2}', $space ) . '\\\\{1,2}kit';
-		return '/\b(?:snippetappkit|' . $moved . ')\\\\{1,2}(build|dev|manifest|cli)\b/i';
+		$moved = str_replace( '\\', '\\\\{1,2}', $space ) . '\\\\{1,2}kit';
+		return '/(?<![\w\x80-\xff]\\\\)(?<![\w\x80-\xff]\\\\\\\\)\b(?:snippetappkit|' . $moved . ')\\\\{1,2}(build|dev|manifest|cli)\b/i';
 	}
 
 	/**

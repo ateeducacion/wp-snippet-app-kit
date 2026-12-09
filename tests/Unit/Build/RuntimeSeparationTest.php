@@ -59,8 +59,8 @@ final class RuntimeSeparationTest extends TestCase {
 
 	/**
 	 * R-2.3.2: the pattern of their names, also where rewriting moves them
-	 * for a namespace of two segments; not that namespace at the end of
-	 * another one.
+	 * for a namespace of two segments; not either at the end of another
+	 * namespace (R-5.4).
 	 */
 	public function test_development_names(): void {
 		$names = array(
@@ -74,8 +74,27 @@ final class RuntimeSeparationTest extends TestCase {
 			'AcmeEvt\\Kit\\Cli'                     => 0,
 			'\\Acme\\Evt\\Kit\\Builder'             => 0,
 			'\\Acme\\Evt\\Kit\\Runtime'             => 0,
+			'Vendor\\SnippetAppKit\\Cli'            => 0,
+			"'Vendor\\\\SnippetAppKit\\\\Cli'"      => 0,
 		);
 		$this->assertSame( $names, array_map( static fn ( string $name ): int|false => preg_match( Postconditions::development( 'Acme\\Evt' ), $name ), array_combine( array_keys( $names ), array_keys( $names ) ) ) );
+	}
+
+	/**
+	 * R-2.3.2, R-5.4: `SnippetAppKit` inside the app's namespace is another
+	 * name, and its `Build` packs as any class, guard included.
+	 */
+	public function test_look_alike_namespace(): void {
+		$root                   = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt\\SnippetAppKit;\n\nclass Build {}\nfunction cli() {}\n",
+			)
+		);
+		[ $bundles, $problems ] = Packer::pack( $root, PackerTest::manifest() );
+		$this->assertSame( array(), $problems );
+		$this->assertStringContainsString( "class_exists( 'Evt\\SnippetAppKit\\Build', false )", $bundles['snippets/evt.php'] );
 	}
 
 	/**
