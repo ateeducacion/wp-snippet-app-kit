@@ -25,7 +25,7 @@ namespace SnippetAppKit\Build;
  */
 final class DeclarationGuard {
 
-	private const CONTINUES = array( T_FINAL, T_ABSTRACT, T_READONLY, T_USE );
+	private const CONTINUES = array( T_FINAL, T_ABSTRACT, T_READONLY );
 
 	private const HEADER = array( T_ATTRIBUTE, T_FINAL, T_ABSTRACT, T_READONLY, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT );
 
@@ -40,13 +40,7 @@ final class DeclarationGuard {
 	public static function guard( string $code ): string {
 		$tokens     = Tokens::parse( '<?php ' . $code );
 		$attributes = array_map( static fn ( int $i ): int => Tokens::close( $tokens, $i ), Tokens::indices( $tokens, T_ATTRIBUTE ) );
-		$inside     = array_merge(
-			array(),
-			...array_map(
-				static fn ( int $i ): array => range( Tokens::body( $tokens, $i ), Tokens::close( $tokens, Tokens::body( $tokens, $i ) ) ),
-				Tokens::indices( $tokens, array( T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ) )
-			)
-		);
+		$inside     = array_merge( Scopes::bodies( $tokens ), Scopes::imports( $tokens ) );
 		$guards     = array_map(
 			static fn ( int $i ): ?array => self::guard_at( $tokens, $i, $attributes, $inside ),
 			Tokens::indices( $tokens, self::STARTS )
@@ -72,7 +66,7 @@ final class DeclarationGuard {
 	 * @param list<\PhpToken> $tokens     Tokens of the unit.
 	 * @param int             $i          Index of an attribute, a modifier, `class` or `function`.
 	 * @param list<int>       $attributes Index of the `]` that closes each attribute.
-	 * @param list<int>       $inside     Index of each token in a class, interface, trait or enum body.
+	 * @param list<int>       $inside     Index of each token in a class, interface, trait or enum body, or in a `use` that imports.
 	 * @return array{int, string, int, string}|null Where the guard opens and
 	 *                                              with what, and where it
 	 *                                              closes and with what.
@@ -92,7 +86,7 @@ final class DeclarationGuard {
 
 	/**
 	 * Whether a token only continues a declaration that starts before it:
-	 * it follows a modifier, `use` or an attribute.
+	 * it follows a modifier or an attribute.
 	 *
 	 * @param list<\PhpToken> $tokens     Tokens of the unit.
 	 * @param int             $previous   Index of the code before the token: the opening tag at least.
@@ -119,8 +113,8 @@ final class DeclarationGuard {
 	 *
 	 * @param list<\PhpToken> $tokens  Tokens of the unit.
 	 * @param int             $keyword Index of the keyword.
-	 * @param list<int>       $inside  Index of each token in a class, interface, trait or enum body.
-	 * @return string|null Its name, or null for a method, a closure or anything else.
+	 * @param list<int>       $inside  Index of each token in a class, interface, trait or enum body, or in a `use` that imports.
+	 * @return string|null Its name, or null for a method, an imported function, a closure or anything else.
 	 */
 	private static function global_function( array $tokens, int $keyword, array $inside ): ?string {
 		return match ( true ) {

@@ -42,7 +42,22 @@ final class Packer {
 		$bundles                = array_map( static fn ( array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version ), Field::objects( $manifest, 'bundles' ) );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			Diagnostic::sort( array_merge( $problems, ...array_column( $bundles, 2 ) ) ),
+			Diagnostic::sort( array_merge( $problems, self::outputs( array_column( $bundles, 0 ) ), ...array_column( $bundles, 2 ) ) ),
+		);
+	}
+
+	/**
+	 * One problem for each bundle whose `output` an earlier one already has:
+	 * only one of the two would come back, and be written.
+	 *
+	 * @param list<string> $outputs `output` of each bundle, in order.
+	 * @return list<Diagnostic> The problems.
+	 */
+	private static function outputs( array $outputs ): array {
+		$firsts = array_flip( array_reverse( $outputs, true ) );
+		return array_map(
+			static fn ( int $i ): Diagnostic => new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i, 'output' ), 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $outputs[ $i ] ], 'output' ) . ', y un bundle taparía al otro' ),
+			array_keys( array_diff_key( $outputs, array_flip( $firsts ) ) )
 		);
 	}
 
@@ -100,17 +115,20 @@ final class Packer {
 	 * @return array{string, list<Diagnostic>, string} The bundle, its problems and the prefix of its guard.
 	 */
 	private static function src( string $root, array $manifest, array $bundle, string $header ): array {
-		$source               = Field::text( $manifest, 'source' );
+		$source               = rtrim( Field::text( $manifest, 'source' ), '/' );
 		$namespace            = Field::text( $manifest, 'namespace' );
 		$prefix               = Field::text( $manifest, 'prefix' );
 		[ $order, $problems ] = LoadOrder::read( $root, $source, Field::texts( $bundle, 'ignore', array( 'bootstrap.php', 'load-order.php' ) ) );
 		$paths                = array_map( static fn ( string $unit ): string => $source . '/' . $unit, $order );
-		$units                = array_map( static fn ( string $path ): array => UnitReader::read( $path, Files::read( $root . '/' . $path ), $namespace ), $paths );
+		$contents             = array_combine( $paths, array_map( static fn ( string $path ): string => Files::read( $root . '/' . $path ), $paths ) );
+		$units                = array_map( static fn ( string $path, string $content ): array => UnitReader::read( $path, $content, $namespace ), $paths, $contents );
 		$codes                = array_column( $units, 0 );
-		[ $setter, $assets ]  = self::setter( $root, Field::optional( $bundle, 'assets' ) );
+		// A unit that does not parse has no code, and its problem is enough.
+		$parsed              = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
+		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes ), ShortNames::repeated( $parsed ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}

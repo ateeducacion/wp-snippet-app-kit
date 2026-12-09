@@ -89,4 +89,16 @@ final class CodeSnippetsValidatorTest extends TestCase {
 		$this->assertSame( array( 'message' => 'Cannot redeclare class App.' ), array_intersect_key( (array) self::validate( '4.2.0', $path, true ), array( 'message' => true ) ) );
 		$this->assertFalse( self::validate( '3.9.6', $path, true ) );
 	}
+
+	/**
+	 * Why ShortNames exists: 3.9.6 compares short names, and two guarded
+	 * classes `Page` in different namespaces fail on a first activation;
+	 * 4.2.0 qualifies them and accepts the bundle.
+	 */
+	public function test_short_names(): void {
+		$path = TempDir::create() . '/bundle.php';
+		file_put_contents( $path, "<?php\nnamespace Evt\\Admin;\nif ( ! class_exists( 'Evt\\Admin\\Page', false ) ) {\nfinal class Page {}\n}\nnamespace Evt\\PublicFront;\nif ( ! class_exists( 'Evt\\PublicFront\\Page', false ) ) {\nfinal class Page {}\n}\n" );
+		$this->assertSame( array( 'message' => 'Cannot redeclare class Page.' ), array_intersect_key( (array) self::validate( '3.9.6', $path, false ), array( 'message' => true ) ) );
+		$this->assertFalse( self::validate( '4.2.0', $path, false ) );
+	}
 }

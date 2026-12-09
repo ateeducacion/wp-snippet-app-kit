@@ -51,6 +51,33 @@ final class HtmlBundleTest extends TestCase {
 	}
 
 	/**
+	 * R-4.6.2: `src` in any quotes and case is inlined; `./img/` and `img`
+	 * are one directory, also for a page at the root; an absolute path or a
+	 * URL is outside it.
+	 */
+	public function test_quotes_and_paths(): void {
+		$root                     = TempDir::project(
+			array(
+				'help.html'  => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\">",
+				'img/a.png'  => 'p',
+				'page.html'  => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">",
+				'img/b.webp' => 'w',
+			)
+		);
+		[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help.html', './img/', 'eje_help' );
+		$this->assertStringContainsString( "return '<img src=\"data:image/png;base64,cA==\"><IMG src=\"data:image/png;base64,cA==\" alt=x><img src=\"data:image/png;base64,cA==\">';", $bundle );
+		$this->assertSame( array( 'img/b.webp:1: ninguna imagen de help.html la usa' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
+		$this->assertSame(
+			array(
+				'img/b.webp:1: ninguna imagen de page.html la usa',
+				'page.html:1: usa `/img/a.png`, que no está en img',
+				'page.html:2: usa `https://example.org/a.png`, que no está en img',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help' )[1] )
+		);
+	}
+
+	/**
 	 * R-4.6.2: every problem at once, on its line: that of the brace, or of
 	 * the path even when `src` starts a line of its own.
 	 */

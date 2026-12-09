@@ -41,18 +41,20 @@ final class UnitReader {
 	public static function read( string $path, string $code, string $app_namespace ): array {
 		try {
 			$tokens = Tokens::parse( $code );
-		} catch ( \ParseError $error ) {
+		} catch ( \CompileError $error ) {
+			// ParseError is a CompileError; `final final class` throws the parent.
 			return array( '', array( new Diagnostic( $path, $error->getLine(), 'no es PHP válido: ' . $error->getMessage() ) ) );
 		}
 		$start    = ( Tokens::indices( $tokens, T_OPEN_TAG )[0] ?? count( $tokens ) ) + 1;
 		$body     = trim( Tokens::text( array_slice( $tokens, $start, self::tail( $tokens )[0] - $start ) ) );
 		$broken   = self::broken( $body, $tokens );
 		$problems = array_merge(
+			self::line_ends( $code ),
 			self::opening( $code, $tokens ),
 			self::ending( $tokens ),
 			$broken,
 			self::forbidden( $tokens ),
-			self::namespaces( $tokens, $app_namespace ),
+			self::namespaces( $tokens, $start, $app_namespace ),
 			self::class_likes( $tokens )
 		);
 		return array(
@@ -74,9 +76,20 @@ final class UnitReader {
 		try {
 			Tokens::parse( '<?php ' . $body );
 			return array();
-		} catch ( \ParseError ) {
+		} catch ( \CompileError ) {
 			return array( array( $tokens[ self::tail( $tokens )[0] ]->line, 'el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ) );
 		}
+	}
+
+	/**
+	 * A carriage return, which would leave CRLF lines in a bundle of LF lines (R-2.4.3).
+	 *
+	 * @param string $code Contents of the unit.
+	 * @return list<array{int, string}> Line and message of the first one, if any.
+	 */
+	private static function line_ends( string $code ): array {
+		$before = strstr( $code, "\r", true );
+		return false === $before ? array() : array( array( substr_count( $before, "\n" ) + 1, 'tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guarde la unidad con LF' ) );
 	}
 
 	/**
@@ -143,46 +156,58 @@ final class UnitReader {
 			$tokens[ $i ]->is( T_DECLARE ) => array( $line, 'usa `declare(...)`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( T_HALT_COMPILER ) => array( $line, 'usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) => array( $line, 'interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
-			self::is_use_function( $tokens, $i ) => array( $line, 'usa `use function`, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			self::is_use_function( $tokens, $i ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			default => null,
 		};
 	}
 
 	/**
-	 * Whether a token is the `function` of `use function`.
+	 * Whether a token is the `function` of `use function` or of a group
+	 * `use X\{function y}`.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens of the unit.
 	 * @param int             $i      Index of the token.
 	 * @return bool True if it is.
 	 */
 	private static function is_use_function( array $tokens, int $i ): bool {
-		return $tokens[ $i ]->is( T_FUNCTION ) && $tokens[ Tokens::previous( $tokens, $i ) ]->is( T_USE );
+		return $tokens[ $i ]->is( T_FUNCTION ) && in_array( $i, Scopes::imports( $tokens ), true );
 	}
 
 	/**
 	 * Problems with the `namespace` declarations (G-11, R-5.8).
 	 *
 	 * @param list<\PhpToken> $tokens        Tokens of the unit.
+	 * @param int             $start         Index of the first token after `<?php`.
 	 * @param string          $app_namespace The app's root namespace.
 	 * @return list<array{int, string}> Line and message of each problem.
 	 */
-	private static function namespaces( array $tokens, string $app_namespace ): array {
+	private static function namespaces( array $tokens, int $start, string $app_namespace ): array {
 		$declarations = Tokens::indices( $tokens, T_NAMESPACE );
 		return array_merge(
-			array() === $declarations ? self::missing( $tokens ) : array(),
+			self::first( $tokens, $start, $declarations[0] ?? null ),
 			...array_map( static fn ( int $i ): array => self::declaration( $tokens, $i, $app_namespace ), $declarations )
 		);
 	}
 
 	/**
-	 * A unit with code and without `namespace` (G-11).
+	 * A unit whose code does not start with its `namespace`: it declares none
+	 * (G-11), or has code before it, which PHP only accepts as the very first
+	 * statement.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of a unit that declares no namespace.
+	 * What comes before `<?php` is opening()'s.
+	 *
+	 * @param list<\PhpToken> $tokens    Tokens of the unit.
+	 * @param int             $start     Index of the first token after `<?php`.
+	 * @param int|null        $declared  Index of its first `namespace`, if any.
 	 * @return list<array{int, string}> Line and message of the problem, if it has code.
 	 */
-	private static function missing( array $tokens ): array {
-		$code = array_values( array_filter( $tokens, static fn ( \PhpToken $token ): bool => ! $token->is( self::NOT_CODE ) ) );
-		return array() === $code ? array() : array( array( $code[0]->line, 'no declara `namespace` y heredaría el de la unidad anterior' ) );
+	private static function first( array $tokens, int $start, ?int $declared ): array {
+		$code = array_filter( array_slice( $tokens, $start, null, true ), static fn ( \PhpToken $token ): bool => ! $token->is( self::NOT_CODE ) );
+		// Nothing is wrong when the first code is the namespace, or there is no code.
+		return array_map(
+			static fn ( \PhpToken $token ): array => array( $token->line, null === $declared ? 'no declara `namespace` y heredaría el de la unidad anterior' : 'tiene código antes de su `namespace`, y PHP solo lo acepta como primera sentencia' ),
+			array_key_first( $code ) === $declared ? array() : array_slice( $code, 0, 1 )
+		);
 	}
 
 	/**
@@ -195,15 +220,31 @@ final class UnitReader {
 	 */
 	private static function declaration( array $tokens, int $i, string $app_namespace ): array {
 		$name     = $tokens[ Tokens::next( $tokens, $i ) ];
-		$braced   = $tokens[ Tokens::find( $tokens, $i, array( ';', '{' ) ) ]->is( '{' );
+		$end      = $tokens[ Tokens::next( $tokens, Tokens::next( $tokens, $i ) ) ];
 		$reserved = str_starts_with( strtolower( $name->text . '\\' ), strtolower( $app_namespace . '\\Kit\\' ) );
 		$line     = $tokens[ $i ]->line;
 		return array_filter(
 			array(
-				$braced ? array( $line, 'declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ) : null,
+				self::shape( $name, $end, $line ),
 				$reserved ? array( $line, 'declara `' . $name->text . '`, y `' . $app_namespace . '\\Kit` y lo que cuelga de él están reservados para el kit' ) : null,
 			)
 		);
+	}
+
+	/**
+	 * The problem with how a `namespace` declaration ends, if any.
+	 *
+	 * @param \PhpToken $name The token after `namespace`: its name, or `{`.
+	 * @param \PhpToken $end  The token after the name.
+	 * @param int       $line Line of the `namespace`.
+	 * @return array{int, string}|null Line and message.
+	 */
+	private static function shape( \PhpToken $name, \PhpToken $end, int $line ): ?array {
+		return match ( true ) {
+			$name->is( '{' ), $end->is( '{' ) => array( $line, 'declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ),
+			$end->is( T_CLOSE_TAG ) => array( $line, 'cierra el `namespace` con `?>` en lugar de `;`, y el bundle no sabría dónde poner su guarda' ),
+			default => null,
+		};
 	}
 
 	/**
@@ -254,19 +295,24 @@ final class UnitReader {
 	}
 
 	/**
-	 * Unqualified names that an anonymous class extends or implements (G-09).
+	 * Unqualified names between the `class` of an anonymous class and its
+	 * body: in its arguments, or what it extends or implements (G-09).
+	 *
+	 * The validator of Code Snippets takes the first one as the name of a new
+	 * class. With TOKEN_PARSE the `class` of `X::class` is a T_STRING too,
+	 * and the validator skips it.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens of the unit.
 	 * @param int             $i      Index of its `class` keyword.
 	 * @return array<int, array{int, string}> Line and message of each problem.
 	 */
 	private static function anonymous( array $tokens, int $i ): array {
-		$open  = Tokens::body( $tokens, $i );
-		$args  = Tokens::next( $tokens, $i );
-		$start = $tokens[ $args ]->is( '(' ) ? Tokens::close( $tokens, $args ) : $args;
-		$names = array_filter( range( $start, $open ), static fn ( int $j ): bool => $tokens[ $j ]->is( T_STRING ) );
+		$names = array_filter(
+			range( Tokens::next( $tokens, $i ), Tokens::body( $tokens, $i ) ),
+			static fn ( int $j ): bool => $tokens[ $j ]->is( T_STRING ) && 'class' !== strtolower( $tokens[ $j ]->text )
+		);
 		return array_map(
-			static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima extiende o implementa `' . $tokens[ $j ]->text . '` sin cualificar, y el validador de Code Snippets lo tomaría por una clase nueva; escriba su nombre completo' ),
+			static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima lleva `' . $tokens[ $j ]->text . '` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			$names
 		);
 	}

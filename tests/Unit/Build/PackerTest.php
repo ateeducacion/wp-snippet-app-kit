@@ -198,6 +198,41 @@ final class PackerTest extends TestCase {
 	 * A bundle whose units declare no `namespace` has nowhere to put its
 	 * guard: a diagnostic, not a broken postcondition.
 	 */
+	public function test_repeated_names_and_outputs(): void {
+		$root                      = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php', 'Sub/A.php', 'Bad.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\nfinal class A {}\n",
+				'src/Evt/Sub/A.php'      => "<?php\nnamespace Evt\\Sub;\nfinal class A {}\n",
+				'src/Evt/Bad.php'        => "<?php\nnamespace Evt\\Bad;\n\$a = ;\n",
+			)
+		);
+		$one                       = self::manifest();
+		$manifest                  = array_merge(
+			$one,
+			array(
+				'source'  => 'src/Evt/',
+				'bundles' => array_merge( (array) $one['bundles'], (array) self::manifest( array( 'boot' => 'Evt\\Other::boot' ) )['bundles'] ),
+			)
+		);
+		[ $bundles, $diagnostics ] = Packer::pack( $root, $manifest );
+		$this->assertSame( array( 'snippets/evt.php' ), array_keys( $bundles ) );
+		$this->assertSame(
+			array(
+				'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro',
+				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
+				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
+				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
+				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics )
+		);
+	}
+
+	/**
+	 * Units that declare no namespace leave the bundle without its guard.
+	 */
 	public function test_without_namespace(): void {
 		$root = TempDir::project(
 			array(

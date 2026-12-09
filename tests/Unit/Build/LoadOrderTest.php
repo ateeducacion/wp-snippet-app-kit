@@ -146,6 +146,19 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
+	 * The line of an error is the same whatever path leads to the project:
+	 * `require` reports the real path (R-2.4.1).
+	 */
+	public function test_cannot_load_through_a_link(): void {
+		$root = TempDir::project( array( 'src/Evt/load-order.php' => "<?php\n\nthrow new \\RuntimeException( 'roto' );\n" ) );
+		$link = TempDir::create() . '/enlace';
+		symlink( $root, $link );
+		foreach ( array( $link, $root . '/src/../' ) as $path ) {
+			$this->assertSame( 'src/Evt/load-order.php:3: no se puede cargar: roto', LoadOrder::read( $path, 'src/Evt', self::IGNORE )[1][0]->format() );
+		}
+	}
+
+	/**
 	 * Files listed in `ignore` are not units, whatever their name.
 	 */
 	public function test_ignore(): void {

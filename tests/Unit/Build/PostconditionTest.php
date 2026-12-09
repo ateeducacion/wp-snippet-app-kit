@@ -41,6 +41,8 @@ final class PostconditionTest extends TestCase {
 	public function test_good_bundles(): void {
 		$this->assertSame( array(), Postconditions::check( self::bundle(), self::header(), 'evt' ) );
 		$this->assertSame( array(), Postconditions::check( self::header() . "\n// phpcs:enable\n", self::header(), null ) );
+		$tab = Assembler::src( self::header(), 'evt', array( "namespace\tEvt;\n\$a = 1;" ), '', array(), 'Evt\\App::boot' );
+		$this->assertSame( array(), Postconditions::check( $tab, self::header(), 'evt' ) );
 	}
 
 	/**
@@ -60,6 +62,7 @@ final class PostconditionTest extends TestCase {
 			'a comment right after it'     => array( static fn ( string $bundle ): string => str_replace( "// phpcs:disable\n", "// phpcs:disable\n/* x */", $bundle ), null, 'quedan comentarios' ),
 			'another phpcs comment'        => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', "\$a = 1;\n// phpcs:ignore", $bundle ), 'evt', 'quedan comentarios' ),
 			'not PHP'                      => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', '$a = ;', $bundle ), 'evt', 'no es PHP válido: syntax error, unexpected token ";"' ),
+			'a compile error'              => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', 'final final class A {}', $bundle ), 'evt', 'no es PHP válido: Multiple final modifiers are not allowed' ),
 		);
 	}
 

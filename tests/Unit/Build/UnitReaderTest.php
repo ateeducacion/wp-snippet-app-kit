@@ -42,7 +42,7 @@ final class UnitReaderTest extends TestCase {
 			'?> and HTML at the end (G-03)'  => array( "<?php\nnamespace Evt;\n\$a = 1;\n?>\n<p>x</p>\n", $p . '4: acaba en `?>` seguido de HTML, y la unidad siguiente quedaría en modo HTML' ),
 			'declare (G-12)'                 => array( "<?php\nnamespace Evt;\ndeclare(ticks=1);\n", $p . '3: usa `declare(...)`, que no puede ir en medio de un fichero concatenado' ),
 			'__halt_compiler (G-12)'         => array( "<?php\nnamespace Evt;\n__halt_compiler();\ndata", $p . '3: usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
-			'no namespace (G-11)'            => array( "<?php\n// Comment.\n\$a = 1;\n", $p . '3: no declara `namespace` y heredaría el de la unidad anterior' ),
+			'no namespace (G-11)'            => array( "<?php\n// Comment.\n\$a\n\t= 1;\n", $p . '3: no declara `namespace` y heredaría el de la unidad anterior' ),
 			'namespace with braces (G-11)'   => array( "<?php\nnamespace Evt {\n}\n", $p . '2: declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ),
 			'global namespace with braces'   => array( "<?php\nnamespace {\n}\n", $p . '2: declara el `namespace` con llaves; el bundle solo admite `namespace X;`, porque su pie tiene que quedar dentro del último' ),
 			'{$x} (D-02)'                    => array( "<?php\nnamespace Evt;\n\$a = \"x{\$b}\";\n", $p . '3: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
@@ -50,12 +50,19 @@ final class UnitReaderTest extends TestCase {
 			'interface with methods (G-08)'  => array( "<?php\nnamespace Evt;\ninterface Shape {\n\tconst A = 1;\n\tpublic function area(): int;\n}\n", $p . '3: la interfaz `Shape` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
 			'trait with methods (G-08)'      => array( "<?php\nnamespace Evt;\ntrait Named {\n\tpublic function &name(): string {}\n}\n", $p . '3: el trait `Named` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
 			'enum with methods (G-08)'       => array( "<?php\nnamespace Evt;\nenum Suit: string {\n\tcase A = 'a';\n\tpublic function label(): string { return 'x'; }\n}\n", $p . '3: el enum `Suit` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
-			'use function (G-09)'            => array( "<?php\nnamespace Evt;\nuse function strlen;\n", $p . '3: usa `use function`, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
-			'anonymous class extends (G-09)' => array( "<?php\nnamespace Evt;\n\$a = new class( foo() ) extends Base {};\n", $p . '3: la clase anónima extiende o implementa `Base` sin cualificar, y el validador de Code Snippets lo tomaría por una clase nueva; escriba su nombre completo' ),
-			'anonymous class implements'     => array( "<?php\nnamespace Evt;\n\$a = new class implements \\Countable, Shape {\n\tpublic function count(): int { return 0; }\n};\n", $p . '3: la clase anónima extiende o implementa `Shape` sin cualificar, y el validador de Code Snippets lo tomaría por una clase nueva; escriba su nombre completo' ),
+			'use function (G-09)'            => array( "<?php\nnamespace Evt;\nuse function strlen;\n", $p . '3: usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			'anonymous class arguments'      => array( "<?php\nnamespace Evt;\n\$a = new class( LIMIT ) {};\n", $p . '3: la clase anónima lleva `LIMIT` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
+			'anonymous class extends (G-09)' => array( "<?php\nnamespace Evt;\n\$a = new class( \\foo() ) extends Base {};\n", $p . '3: la clase anónima lleva `Base` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
+			'anonymous class implements'     => array( "<?php\nnamespace Evt;\n\$a = new class implements \\Countable, Shape {\n\tpublic function count(): int { return 0; }\n};\n", $p . '3: la clase anónima lleva `Shape` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			'R-5.8 the kit namespace'        => array( "<?php\nnamespace Evt\\Kit;\n", $p . '2: declara `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'R-5.8 below it, any case'       => array( "<?php\nnamespace evt\\KIT\\Util;\n", $p . '2: declara `evt\\KIT\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'R-4.1.2 not PHP'                => array( "<?php\nnamespace Evt;\n\$a = ;\n", $p . '3: no es PHP válido: syntax error, unexpected token ";"' ),
+			'R-4.1.2 a compile error'        => array( "<?php\nnamespace Evt;\nfinal final class A {}\n", $p . '3: no es PHP válido: Multiple final modifiers are not allowed' ),
+			'group use function (G-09)'      => array( "<?php\nnamespace Evt;\nuse Evt\\Helpers\\{Shape, function bold};\n", $p . '3: usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			'R-2.4.3 CRLF'                   => array( "<?php\nnamespace Evt;\r\n\$a = 1;\r\n", $p . '2: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guarde la unidad con LF' ),
+			'R-2.4.3 CRLF from the start'    => array( "<?php\r\nnamespace Evt;\r\n", $p . '1: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guarde la unidad con LF' ),
+			'code before namespace'          => array( "<?php\n\$a = 1;\nnamespace Evt;\n", $p . '2: tiene código antes de su `namespace`, y PHP solo lo acepta como primera sentencia' ),
+			'namespace ended by ?>'          => array( "<?php\nnamespace Evt ?>\n<?php\n\$a = 1;\n", $p . '2: cierra el `namespace` con `?>` en lugar de `;`, y el bundle no sabría dónde poner su guarda' ),
 		);
 	}
 
@@ -86,12 +93,13 @@ final class UnitReaderTest extends TestCase {
 			'interpolation without braces'    => array( "<?php\nnamespace Evt;\n\$a = \"x \$b \$c->d\";\n", "namespace Evt;\n\$a = \"x \$b \$c->d\";" ),
 			'interface without methods'       => array( "<?php\nnamespace Evt;\ninterface Marker {\n\tconst A = 1;\n}\n", "namespace Evt;\ninterface Marker {\n\tconst A = 1;\n}" ),
 			'enum without methods, closure'   => array( "<?php\nnamespace Evt;\nenum Flag {\n\tcase On;\n}\n\$f = function () {};\n", "namespace Evt;\nenum Flag {\n\tcase On;\n}\n\$f = function () {};" ),
-			'use for classes and closures'    => array( "<?php\nnamespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {};\n", "namespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {};" ),
+			'use for classes and closures'    => array( "<?php\nnamespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {\n\treturn function () {};\n};\n", "namespace Evt;\nuse Evt\\B;\n\$f = function () use ( \$a ) {\n\treturn function () {};\n};" ),
 			'qualified anonymous class'       => array( "<?php\nnamespace Evt;\n\$a = new class extends \\Evt\\Base implements Sub\\Shape {};\n", "namespace Evt;\n\$a = new class extends \\Evt\\Base implements Sub\\Shape {};" ),
-			'anonymous class without parents' => array( "<?php\nnamespace Evt;\n\$a = new class( \$b ) {};\n", "namespace Evt;\n\$a = new class( \$b ) {};" ),
+			'anonymous class without parents' => array( "<?php\nnamespace Evt;\n\$a = new class( \$b, \\Evt\\Foo::CLASS ) {};\n", "namespace Evt;\n\$a = new class( \$b, \\Evt\\Foo::CLASS ) {};" ),
 			'::class is not a class'          => array( "<?php\nnamespace Evt;\n\$a = Foo::class;\n", "namespace Evt;\n\$a = Foo::class;" ),
 			'G-10 a constant named NAMESPACE' => array( "<?php\nnamespace Evt;\nfinal class A {\n\tconst NAMESPACE = 'x';\n}\n\$b = A::NAMESPACE;\n", "namespace Evt;\nfinal class A {\n\tconst NAMESPACE = 'x';\n}\n\$b = A::NAMESPACE;" ),
 			'a namespace like the kit one'    => array( "<?php\nnamespace Evt\\Kitchen;\n", 'namespace Evt\\Kitchen;' ),
+			'a trait used in a class'         => array( "<?php\nnamespace Evt;\nfinal class A {\n\tuse Named;\n\tpublic function f() {}\n}\n", "namespace Evt;\nfinal class A {\n\tuse Named;\n\tpublic function f() {}\n}" ),
 		);
 	}
 
@@ -144,6 +152,19 @@ final class UnitReaderTest extends TestCase {
 		$this->assertSame(
 			array( 'src/Evt/Unit.php:3: el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ),
 			self::read( "<?php\nnamespace Evt;\n\$a = 1 ?>\n" )[1]
+		);
+	}
+
+	/**
+	 * A `namespace` that only its final `?>` ends is two problems, not a crash.
+	 */
+	public function test_namespace_closed_at_the_end(): void {
+		$this->assertSame(
+			array(
+				'src/Evt/Unit.php:2: el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`',
+				'src/Evt/Unit.php:2: cierra el `namespace` con `?>` en lugar de `;`, y el bundle no sabría dónde poner su guarda',
+			),
+			self::read( "<?php\nnamespace Evt ?>\n" )[1]
 		);
 	}
 

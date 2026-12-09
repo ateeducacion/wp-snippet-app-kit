@@ -32,7 +32,7 @@ final class LoadOrder {
 		try {
 			$order = self::load( $path );
 		} catch ( \Throwable $error ) {
-			return array( array(), array( new Diagnostic( $file, $error->getFile() === $path ? $error->getLine() : 1, 'no se puede cargar: ' . $error->getMessage() ) ) );
+			return array( array(), array( new Diagnostic( $file, realpath( $path ) === $error->getFile() ? $error->getLine() : 1, 'no se puede cargar: ' . $error->getMessage() ) ) );
 		}
 		$paths    = array_values( array_filter( $order, 'is_string' ) );
 		$tokens   = Tokens::parse( Files::read( $path ) );

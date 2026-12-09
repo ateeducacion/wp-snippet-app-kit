@@ -31,7 +31,7 @@ final class Postconditions {
 	public static function check( string $bundle, string $header, ?string $prefix ): array {
 		try {
 			$tokens = Tokens::parse( $bundle );
-		} catch ( \ParseError $error ) {
+		} catch ( \CompileError $error ) {
 			return array( 'no es PHP válido: ' . $error->getMessage() );
 		}
 		$comments = array_filter(
@@ -72,6 +72,6 @@ final class Postconditions {
 	 */
 	private static function guarded( string $body, string $prefix ): bool {
 		$constant = strtoupper( $prefix ) . '_BUNDLE_LOADED';
-		return 1 === preg_match( '/\A\s*namespace [^;]+;\s*defined\( \'ABSPATH\' \) \|\| exit;\s*if \( \\\\defined\( \'' . $constant . '\' \) \) \{\n\treturn;\n\}\n\\\\define\( \'' . $constant . '\', true \);/', $body );
+		return 1 === preg_match( '/\A\s*namespace\s[^;]+;\s*defined\( \'ABSPATH\' \) \|\| exit;\s*if \( \\\\defined\( \'' . $constant . '\' \) \) \{\n\treturn;\n\}\n\\\\define\( \'' . $constant . '\', true \);/', $body );
 	}
 }

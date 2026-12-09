@@ -22,6 +22,7 @@ final class TokensTest extends TestCase {
 		$tokens = Tokens::parse( "<?php\n\$a; // end\n" );
 		$this->assertSame( count( $tokens ), Tokens::next( $tokens, 2 ) );
 		$this->assertSame( -1, Tokens::previous( $tokens, 0 ) );
+		$this->assertSame( count( $tokens ), Tokens::find( $tokens, 0, '}' ) );
 	}
 
 	/**

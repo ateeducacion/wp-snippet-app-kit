@@ -92,12 +92,13 @@ final class Tokens {
 	 * @param list<\PhpToken>     $tokens Tokens.
 	 * @param int                 $i      Index to start at.
 	 * @param string|list<string> $text   Character to find, such as `{`, or any of several.
-	 * @return int Its index. The callers look for what valid PHP must have, so it is there.
+	 * @return int Its index, or the number of tokens if there is none: a
+	 *             `namespace X ?>` ends without `;` or `{`.
 	 */
 	public static function find( array $tokens, int $i, string|array $text ): int {
 		$ids = array_map( 'ord', (array) $text );
 		$j   = $i;
-		while ( ! $tokens[ $j ]->is( $ids ) ) {
+		while ( false === ( $tokens[ $j ] ?? null )?->is( $ids ) ) {
 			++$j;
 		}
 		return $j;
@@ -148,11 +149,11 @@ final class Tokens {
 	}
 
 	/**
-	 * The name a `function` keyword declares.
+	 * The name a `function` or `class` keyword declares.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens.
-	 * @param int             $i      Index of a T_FUNCTION token.
-	 * @return string|null The name, or null for a closure.
+	 * @param int             $i      Index of a T_FUNCTION or T_CLASS token.
+	 * @return string|null The name, or null for a closure or an anonymous class.
 	 */
 	public static function function_name( array $tokens, int $i ): ?string {
 		$j = self::next( $tokens, $i );

@@ -28,9 +28,30 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   avisar (R-4.1.3): BOM o texto antes de `<?php`, `?>` final seguido de algo o
   que hace de `;`, `declare()`, `__halt_compiler()`, unidades sin `namespace`
   o con llaves, interpolación con llaves, métodos en interfaces, traits y
-  enums, `use function`, clases anónimas que extienden un nombre sin
-  cualificar y el namespace `<Ns>\Kit`. Un aplicativo que tenga alguno lo verá
-  al adoptar el kit.
+  enums, `use function` (también dentro de un `use` agrupado), clases
+  anónimas con un nombre sin cualificar entre `class` y `{`, código antes del
+  `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR y el
+  namespace `<Ns>\Kit`. También avisa de dos clases o dos funciones con el
+  mismo nombre corto en unidades distintas, que Code Snippets 3.9.6 confunde, y
+  de dos bundles con la misma salida. Un aplicativo que tenga alguno lo verá al
+  adoptar el kit.
+- En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
+  `img/` e `img` son la misma carpeta. Una ruta absoluta o una URL se rechaza
+  porque no está en la carpeta de imágenes.
+
+### Limitaciones conocidas
+
+- Una función que el bundle envuelve en `function_exists()` no existe hasta
+  que se ejecuta su `if`. Si al cargarse una unidad llama a una función
+  declarada más abajo en el bundle, sin el kit PHP la encuentra y con el kit
+  da «Call to undefined function». Una llamada desde dentro de otra función o
+  de un hook no tiene el problema. El empaquetador no lo detecta, así que
+  `load-order.php` tiene que poner la declaración antes de esa llamada.
+- La comprobación de nombres cortos solo mira el propio bundle. Code Snippets
+  3.9.6 también rechaza una clase o función que se llame como una que ya
+  existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
+  sitio, no del código: el empaquetador no puede saberlo sin perder el
+  determinismo de R-2.4.
 
 ### Cambiado
 

@@ -180,6 +180,22 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\TokensTest::test_find_skips_html' ),
 	),
 	array(
+		'name'   => 'dos clases con el mismo nombre corto pasan por buenas',
+		'breaks' => 'R-4.4.1',
+		'file'   => 'src/Build/ShortNames.php',
+		'from'   => 'array_keys( array_diff_key( $names, array_flip( $firsts ) ) )',
+		'to'     => 'array()',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\ShortNamesTest::test_repeated', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_repeated_names_and_outputs' ),
+	),
+	array(
+		'name'   => 'el `function` de un `use` pasa por una declaración',
+		'breaks' => 'R-4.2.5',
+		'file'   => 'src/Build/Scopes.php',
+		'from'   => "! \$tokens[ Tokens::next( \$tokens, \$i ) ]->is( '(' )",
+		'to'     => 'false',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\DeclarationGuardTest::test_guards', 'SnippetAppKit\\Tests\\Unit\\Build\\UnitReaderTest::test_rejected' ),
+	),
+	array(
 		'name'   => 'un objeto del manifiesto pasa por lista',
 		'breaks' => 'R-3.2',
 		'file'   => 'src/Manifest/Field.php',
