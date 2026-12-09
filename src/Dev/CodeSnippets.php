@@ -32,16 +32,15 @@ final class CodeSnippets implements Plugin {
 	 * Saves a snippet. A stored one is cloned before its managed fields
 	 * change: the plugin hands out the instance it caches, and a new object
 	 * would bring the defaults of every field that the repository does not
-	 * manage (R-6.4, R-6.5).
+	 * manage (R-6.4, R-6.5). Code Snippets 4.2.0 may hand out none, through
+	 * the `code_snippets/get_snippet` filter.
 	 *
 	 * @param Fields   $fields The managed fields.
 	 * @param int|null $id     The stored snippet, or null for a new one.
 	 * @return int Its id, or 0 if it was not saved.
 	 */
 	public function save( array $fields, ?int $id ): int {
-		$snippet = null === $id ? self::model( $fields ) : clone \Code_Snippets\get_snippet( $id );
-		$snippet->set_fields( $fields );
-		return (int) \Code_Snippets\save_snippet( $snippet )?->id;
+		return null === $id ? self::saved( self::model( $fields ), $fields ) : self::updated( \Code_Snippets\get_snippet( $id ), $fields );
 	}
 
 	/**
@@ -52,7 +51,7 @@ final class CodeSnippets implements Plugin {
 	 * @return bool Whether it is.
 	 */
 	public function active( int $id ): bool {
-		return (bool) \Code_Snippets\get_snippet( $id )->active;
+		return (bool) \Code_Snippets\get_snippet( $id )?->active;
 	}
 
 	/**
@@ -69,10 +68,14 @@ final class CodeSnippets implements Plugin {
 	/**
 	 * Activates a snippet in the table, past the validator (R-6.6). The table
 	 * is named as the plugin has always named it, because its accessors
-	 * change between versions.
+	 * change between versions. Whether it is active is read from the column:
+	 * an update that changes no row says nothing, and the model of 4.2.0
+	 * calls a snippet with a condition inactive. Then it does what
+	 * activate_snippet() does after its own update, so that the flat files
+	 * of Code Snippets, if they are on, run the snippet too.
 	 *
 	 * @param int $id The snippet.
-	 * @return bool Whether it did.
+	 * @return bool Whether it is active now.
 	 */
 	public function force( int $id ): bool {
 		/**
@@ -82,9 +85,13 @@ final class CodeSnippets implements Plugin {
 		 */
 		global $wpdb;
 		$table = $wpdb->prefix . 'snippets';
-		$done  = $wpdb->update( $table, array( 'active' => 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no API that skips its validator; the next line empties its cache.
+		$wpdb->update( $table, array( 'active' => 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no API that skips its validator; the next line empties its cache.
 		\Code_Snippets\clean_snippets_cache( $table );
-		return false !== $done;
+		$active = '1' === $wpdb->get_var( $wpdb->prepare( 'SELECT active FROM %i WHERE id = %d', $table, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The column, not the model, which 4.2.0 changes for a condition.
+		if ( $active ) {
+			\do_action( 'code_snippets/activate_snippet', \Code_Snippets\get_snippet( $id ), false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- The plugin's own hook, under its name.
+		}
+		return $active;
 	}
 
 	/**
@@ -131,6 +138,47 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
+	 * Saves a copy of a stored snippet with its managed fields.
+	 *
+	 * @param \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet|null $stored The snippet, if the plugin handed it out.
+	 * @param Fields                                                   $fields The managed fields.
+	 * @return int Its id, or 0 if it was not saved.
+	 */
+	private static function updated( \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet|null $stored, array $fields ): int {
+		return null === $stored ? 0 : self::saved( clone $stored, $fields );
+	}
+
+	/**
+	 * Saves a snippet with its managed fields. Code Snippets 3.9.6 runs the
+	 * code of an active snippet before it saves it, and lets out every error
+	 * but a ParseError, with the output buffer it opened (4.2.0 catches them
+	 * all): the snippet is then not saved, and the sync goes on (R-6.8).
+	 *
+	 * @param \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet $snippet The snippet.
+	 * @param Fields                                              $fields  The managed fields.
+	 * @return int Its id, or 0 if it was not saved.
+	 */
+	private static function saved( \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet $snippet, array $fields ): int {
+		$snippet->set_fields( $fields );
+		$level = ob_get_level();
+		try {
+			return (int) \Code_Snippets\save_snippet( $snippet )?->id;
+		} catch ( \Throwable $thrown ) {
+			self::close( $level );
+			return 0;
+		}
+	}
+
+	/**
+	 * Closes the output buffers opened since a level.
+	 *
+	 * @param int $level The level before.
+	 */
+	private static function close( int $level ): void {
+		array_map( static fn (): bool => ob_end_clean(), array_fill( 0, max( 0, ob_get_level() - $level ), 0 ) );
+	}
+
+	/**
 	 * A new snippet of the model class: Code_Snippets\Model\Snippet since
 	 * 3.10, Code_Snippets\Snippet before (R-6.7).
 	 *
@@ -142,13 +190,20 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
-	 * What test_snippet_code() says of a snippet, as wp-eventos prints it.
+	 * What test_snippet_code() says of a snippet, as wp-eventos prints it. An
+	 * error that 3.9.6 lets out is written as 4.2.0 writes it.
 	 *
 	 * @param \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet $snippet The plugin's snippet.
 	 * @return string Nothing, or the problem.
 	 */
 	private static function verdict( \Code_Snippets\Snippet|\Code_Snippets\Model\Snippet $snippet ): string {
-		\Code_Snippets\test_snippet_code( $snippet );
+		$level = ob_get_level();
+		try {
+			\Code_Snippets\test_snippet_code( $snippet );
+		} catch ( \Throwable $thrown ) {
+			self::close( $level );
+			return (string) \wp_json_encode( array( ucfirst( rtrim( $thrown->getMessage(), '.' ) ) . '.', $thrown->getLine() ), JSON_UNESCAPED_UNICODE );
+		}
 		return empty( $snippet->code_error ) ? '' : (string) \wp_json_encode( $snippet->code_error, JSON_UNESCAPED_UNICODE );
 	}
 }

@@ -93,6 +93,7 @@ jobs:
           printf '{ "plugins": [ "https://downloads.wordpress.org/plugin/code-snippets.%s.zip" ] }\n' "$CODE_SNIPPETS" > .wp-env.override.json
           npx --yes @wordpress/env@11.3.0 start --xdebug=coverage
           test "$(npx --yes @wordpress/env@11.3.0 run tests-cli wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"
+          test "$(npx --yes @wordpress/env@11.3.0 run tests-cli wp core version)" = "$(jq -r '.core | capture("wordpress-(?<v>[0-9.]+)\\.zip").v' .wp-env.json)"
       # The suite runs twice: the lines join the PCOV report, the paths the
       # Xdebug one, and php-code-coverage counts methods from the paths when
       # a report has them (ADR-0008).
@@ -166,10 +167,14 @@ jobs:
           done
           php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/lines.cov --clover build/coverage/clover.xml build/coverage/lines
           php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/paths.cov build/coverage/paths
+      # The unit suite alone still covers every branch and path of src/ but
+      # the adapter, which only runs under WordPress, and load.php, which
+      # loads it (R-6.11, ADR-0008).
       - name: Cobertura al 100 %
         run: |
           php scripts/coverage-gate.php build/coverage/lines.cov
           php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli
+          php scripts/coverage-gate.php build/coverage/paths/unit.cov --metrics=lines,methods,branches,paths --except=src/Dev/CodeSnippets.php,src/Dev/load.php
           php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths
       - name: Codecov
         # Forks and Dependabot get no token; the gate above already decides.

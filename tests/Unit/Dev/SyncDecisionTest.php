@@ -278,7 +278,7 @@ final class SyncDecisionTest extends TestCase {
 		);
 		$this->assertSame(
 			array(
-				array( 'a.php', 'EVT A', 0, 'error', false, 'Code Snippets tiene más de un snippet con este nombre y no se sabe cuál es el del repositorio; deje uno solo.' ),
+				array( 'a.php', 'EVT A', 0, 'error', false, 'Code Snippets tiene más de un snippet con este nombre, contando los de la papelera, y no se sabe cuál es el del repositorio; deje uno solo.' ),
 				array( 'b.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
 				array( 'c.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
 				array( 'd.php', 'EVT D', 7, 'created', true, '' ),

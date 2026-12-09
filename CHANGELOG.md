@@ -112,8 +112,15 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   guarda sobre un clon del snippet para conservar lo que el repositorio no
   gestiona (activo, bloqueo, condición, revisión y `cloud_id`), relee la fila
   tras guardar y, si el validador del plugin rechaza activar un snippet que PHP
-  acepta, lo activa en la tabla y lo avisa. Se prueba contra el plugin real en
-  wp-env, en las dos versiones (ADR-0008).
+  acepta, lo activa en la tabla, lo avisa y lanza la misma acción que el plugin
+  al activar, para que los ficheros planos de Code Snippets, si están puestos,
+  también lo ejecuten. Con la 3.9.6, un snippet cuyo código lanza un error al
+  ejecutarse da error en su línea y la sincronización sigue con los demás, en
+  vez de pararse; la comprobación lo muestra como lo muestra la 4.2.0. Se
+  prueba contra el plugin real en wp-env, en las dos versiones y con WordPress
+  6.9.5, el de producción (ADR-0008).
+- Si Code Snippets tiene dos snippets con el nombre de un fichero, el error
+  recuerda que también cuentan los de la papelera.
 
 ### Limitaciones conocidas
 

@@ -3,12 +3,11 @@
  * Moves a coverage report to this checkout (R-13.1.3).
  *
  * The suite `wordpress` runs inside wp-env, where the kit is mounted at
- * /var/www/html/wp-content/snippet-app-kit, and php-code-coverage writes
- * absolute paths, as keys and inside the names that Xdebug gives closures
- * (`{closure:/path/File.php:12-14}`). phpcov merge joins reports by those
- * names, so the report of that suite has to use the ones of the other reports.
- * The report is a serialized object: each string is read by its length and
- * written again with the new one.
+ * /var/www/html/wp-content/snippet-app-kit, and php-code-coverage keys each
+ * file by its absolute path. phpcov merge joins reports by those keys, so the
+ * report of that suite has to use the paths of the other reports. The report
+ * is a serialized object: each string is read by its length and written
+ * again with the new one.
  *
  * Usage: php scripts/coverage-rebase.php <report.cov> <from> <to>
  *
@@ -22,7 +21,7 @@ namespace SnippetAppKit\Scripts\CoverageRebase;
 
 /**
  * Rewrites <from> in every serialized string that is <from> or holds a path
- * under it.
+ * under it, wherever in the string.
  *
  * Between two strings a serialization holds only its own tokens, so the next
  * `s:<length>:"` is always the start of a string, and its bytes are skipped

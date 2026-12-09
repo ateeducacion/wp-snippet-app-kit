@@ -124,12 +124,12 @@ final class WorkflowPolicyTest extends TestCase {
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['golden'] );
 		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=golden', $jobs['golden'] );
-		foreach ( array( "code-snippets: ['3.9.6', '4.2.0']", '--xdebug=coverage', 'wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"', '-c phpunit.wordpress.xml.dist --coverage-php', '-c phpunit.wordpress.xml.dist --path-coverage', 'scripts/mutation.php --wordpress', 'actions/upload-artifact' ) as $step ) {
+		foreach ( array( "code-snippets: ['3.9.6', '4.2.0']", '--xdebug=coverage', 'wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"', 'wp core version)" = "$(jq -r \'.core', '-c phpunit.wordpress.xml.dist --coverage-php', '-c phpunit.wordpress.xml.dist --path-coverage', 'scripts/mutation.php --wordpress', 'actions/upload-artifact' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['wordpress'], "job de WordPress: {$step}" );
 		}
 		preg_match( '/^    needs: \[(.*)\]$/m', $jobs['verify'], $needs );
 		$this->assertSame( array( 'wordpress' ), explode( ', ', $needs[1] ?? '' ) );
-		foreach ( array( 'actions/download-artifact', 'scripts/coverage-rebase.php', 'phpcov merge --php build/coverage/lines.cov', 'phpcov merge --php build/coverage/paths.cov', 'coverage-gate.php build/coverage/lines.cov', 'coverage-gate.php build/coverage/paths.cov' ) as $step ) {
+		foreach ( array( 'actions/download-artifact', 'scripts/coverage-rebase.php', 'phpcov merge --php build/coverage/lines.cov', 'phpcov merge --php build/coverage/paths.cov', 'coverage-gate.php build/coverage/lines.cov', 'coverage-gate.php build/coverage/paths/unit.cov --metrics=lines,methods,branches,paths --except=src/Dev/CodeSnippets.php,src/Dev/load.php', 'coverage-gate.php build/coverage/paths.cov' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['verify'], "verify: {$step}" );
 		}
 		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {

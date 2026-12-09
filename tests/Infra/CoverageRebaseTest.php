@@ -28,14 +28,14 @@ final class CoverageRebaseTest extends TestCase {
 
 	/**
 	 * <from> changes where it is the string or a directory of a path, also
-	 * inside the name of a closure; each string gets its new length, and a
+	 * in the middle of a string; each string gets its new length, and a
 	 * string with quotes and `s:1:"` inside is read whole.
 	 */
 	public function test_rebase(): void {
 		$strings = array(
 			'/w/kit'                             => '/checkout/kit',
 			'/w/kit/src/A.php'                   => '/checkout/kit/src/A.php',
-			'Ns\\{closure:/w/kit/src/A.php:3-5}' => 'Ns\\{closure:/checkout/kit/src/A.php:3-5}',
+			'test of /w/kit/src/A.php:3-5'       => 'test of /checkout/kit/src/A.php:3-5',
 			'/w/kit-other/src/A.php'             => '/w/kit-other/src/A.php',
 			'test with data set "s:6:"/w/kit";"' => 'test with data set "s:6:"/w/kit";"',
 			'é /w/kit/src/Ñ.php'                 => 'é /checkout/kit/src/Ñ.php',

@@ -162,6 +162,87 @@ final class SnippetSyncTest extends TestCase {
 			self::outcomes( self::sync( $dir ) )
 		);
 		$this->assertSame( '1', self::columns( 'KIT F', 'active' )[0] );
+		$this->assertSame( array( 'create_snippet', 'activate_snippet' ), $this->calls, 'la activación forzada avisa como activate_snippet(), para los ficheros planos' );
+
+		$this->calls = array();
+		$this->assertFalse( ( new CodeSnippets() )->force( 0 ), 'sin fila no hay nada activo' );
+		$this->assertSame( array(), $this->calls );
+	}
+
+	/**
+	 * R-6.8, R-6.9: code that throws when it runs. Code Snippets 3.9.6 lets
+	 * the error out of save_snippet() and test_snippet_code(), with an output
+	 * buffer open: the sync reports that snippet and goes on with the next
+	 * one, and the check says what 4.2.0 says.
+	 */
+	public function test_thrown(): void {
+		$level = ob_get_level();
+		$ok    = self::snippet( 'KIT V', 'Lanza al ejecutarse.', 'kit_missing();' );
+		self::sync(
+			TempDir::project(
+				array(
+					't.php' => self::snippet( 'KIT T', 'Lanzará.', '$kit_t = 1;' ),
+					'v.php' => $ok,
+				)
+			)
+		);
+		$this->calls = array();
+		$outcomes    = self::outcomes(
+			self::sync(
+				TempDir::project(
+					array(
+						't.php' => self::snippet( 'KIT T', 'Lanzará.', 'kit_missing();' ),
+						'u.php' => self::snippet( 'KIT U', 'Después.', '$kit_u = 1;' ),
+						'v.php' => $ok,
+					)
+				)
+			)
+		);
+		$this->assertSame(
+			class_exists( \Code_Snippets\Model\Snippet::class )
+				? array( array( 't.php', 'updated', true, '', false ), array( 'u.php', 'created', true, '', false ), array( 'v.php', 'unchanged', true, '', false ) )
+				: array( array( 't.php', 'error', false, 'No se pudo guardar el snippet en la base de datos.', false ), array( 'u.php', 'created', true, '', false ), array( 'v.php', 'unchanged', true, '', false ) ),
+			$outcomes
+		);
+		$this->assertSame( $level, ob_get_level() );
+
+		[ $lines ] = Check::run( new CodeSnippets(), array(), 'kit' );
+		$this->assertCount( 1, (array) preg_grep( '/^✗ KIT V: \["Call to undefined function kit_missing\(\)\.",\d+\]$/', $lines ) );
+		$this->assertSame( $level, ob_get_level() );
+	}
+
+	/**
+	 * A `code_snippets/get_snippet` filter that returns nothing: 4.2.0 hands
+	 * it on, and the snippet is neither saved nor active; 3.9.6 does not
+	 * allow it.
+	 */
+	public function test_filtered_out(): void {
+		self::sync( TempDir::project( array( 'a.php' => self::snippet( 'KIT A', 'Uno.', '$kit_a = 1;' ) ) ) );
+		$plugin = new CodeSnippets();
+		$id     = self::id( 'KIT A' );
+		add_filter( 'code_snippets/get_snippet', '__return_null' );
+		try {
+			if ( ! class_exists( \Code_Snippets\Model\Snippet::class ) ) {
+				$this->expectException( \TypeError::class );
+			}
+			$this->assertFalse( $plugin->active( $id ) );
+			$this->assertSame(
+				0,
+				$plugin->save(
+					array(
+						'name'     => 'KIT A',
+						'desc'     => '',
+						'code'     => '$kit_a = 1;',
+						'tags'     => array(),
+						'scope'    => 'global',
+						'priority' => 10,
+					),
+					$id
+				)
+			);
+		} finally {
+			remove_filter( 'code_snippets/get_snippet', '__return_null' );
+		}
 	}
 
 	/**

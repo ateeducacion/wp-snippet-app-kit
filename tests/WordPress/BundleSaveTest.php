@@ -20,9 +20,23 @@ use SnippetAppKit\Dev\ManagedState;
 final class BundleSaveTest extends TestCase {
 
 	/**
+	 * Starts without snippets of the test, even if a run was cut short.
+	 */
+	protected function setUp(): void {
+		self::clean();
+	}
+
+	/**
 	 * Leaves no snippet of the test behind.
 	 */
 	protected function tearDown(): void {
+		self::clean();
+	}
+
+	/**
+	 * Deletes the snippets of the test.
+	 */
+	private static function clean(): void {
 		foreach ( \Code_Snippets\get_snippets() as $snippet ) {
 			if ( str_starts_with( $snippet->name, 'KIT ' ) ) {
 				\Code_Snippets\delete_snippet( $snippet->id );

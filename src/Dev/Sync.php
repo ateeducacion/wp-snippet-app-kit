@@ -66,7 +66,7 @@ final class Sync {
 	private static function clashes( array $stored, array $files ): array {
 		$twice = static fn ( string ...$names ): array => array_filter( array_count_values( $names ), static fn ( int $count ): bool => 1 < $count );
 		return array_map( static fn (): string => 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.', $twice( ...$files ) )
-			+ array_map( static fn (): string => 'Code Snippets tiene más de un snippet con este nombre y no se sabe cuál es el del repositorio; deje uno solo.', $twice( ...$stored ) );
+			+ array_map( static fn (): string => 'Code Snippets tiene más de un snippet con este nombre, contando los de la papelera, y no se sabe cuál es el del repositorio; deje uno solo.', $twice( ...$stored ) );
 	}
 
 	/**

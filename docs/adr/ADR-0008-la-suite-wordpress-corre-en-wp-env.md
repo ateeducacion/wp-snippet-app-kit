@@ -4,8 +4,8 @@ title: "La suite wordpress corre en wp-env y su cobertura se une a la del anfitr
 status: Propuesta
 date: 2026-12-09
 related:
-  issues: []
-  prs: []
+  issues: [15]
+  prs: [14]
   adrs: [ADR-0005, ADR-0007]
 supersedes: []
 superseded_by: []
@@ -40,10 +40,9 @@ cuatro problemas, cada uno con su experimento:
 
 1. **Las rutas.** wp-env monta el kit en
    `/var/www/html/wp-content/snippet-app-kit`, y `phpcov merge` une los ficheros
-   por su ruta. El informe `.cov` es un objeto serializado, y la ruta aparece en
-   las claves y también dentro del nombre que Xdebug da a cada closure
-   (`{closure:/ruta/Fichero.php:12-14}`). Sin cambiar esas rutas, la unión tiene
-   cada fichero dos veces, una cubierta por cada lado.
+   por su ruta absoluta, que es la clave de cada uno en el informe `.cov`, un
+   objeto serializado. Sin cambiar esas rutas, la unión tiene cada fichero dos
+   veces, una cubierta por cada lado.
 2. **Los métodos.** php-code-coverage 12.5.8 da un método por probado según sus
    ramas si el informe las tiene, y si no, según sus líneas
    (`src/Node/File.php`, línea 393). Al unir el informe de PCOV, que no tiene
@@ -99,15 +98,18 @@ donde el contrato pide una.
   de PCOV y el de caminos con el de Xdebug de la suite `unit`. Así no se cruzan
   el problema 2 ni el criterio con el que cada extensión cuenta las líneas.
 - `scripts/coverage-rebase.php` reescribe en cada informe la ruta del contenedor
-  por la del checkout, cadena a cadena y con su longitud nueva, también dentro de
-  los nombres de las closures.
+  por la del checkout, cadena a cadena y con su longitud nueva.
 - El adaptador solo se compila bajo WordPress. `LoadTest` comprueba en un
   subproceso que `load.php` no declara nada dos veces tras el autoload, y
   `SnippetSyncTest` lo hace dentro de WordPress.
 - Los mutantes con nombre del adaptador corren dentro del contenedor, con
   `scripts/mutation.php --wordpress`.
-- `verify` espera a las dos patas, baja sus informes y aplica las tres puertas a
-  la unión.
+- `verify` espera a las dos patas, baja sus informes y aplica las puertas a la
+  unión. La de ramas y caminos se aplica también a la suite `unit` sola, sobre
+  todo `src/` menos el adaptador y `load.php`, que solo se cargan bajo
+  WordPress. Así las decisiones de `src/Dev/` siguen teniendo que cubrirse con
+  el doble del adaptador (R-6.11), y la suite `wordpress` no puede tapar una
+  rama que les falte.
 
 ### Opción 4: turbocov en vez de PCOV
 
@@ -132,8 +134,11 @@ Se elige la **opción 3**, con estos detalles:
 - La dependencia nueva es `phpunit/phpcov` 11.0.4, la que va con PHPUnit 12 y
   PHP 8.3 (`docs/dependencias.md`).
 - El job `wordpress` fija Node 22 por el problema 4.
-- `.wp-env.json` fija Code Snippets 3.9.6, la de producción (pregunta abierta
-  1), y `.wp-env.override.json` queda fuera de git.
+- `.wp-env.json` fija Code Snippets 3.9.6 y WordPress 6.9.5, las versiones de
+  producción (pregunta abierta 1), hasta que producción se actualice: así lo
+  decidió quien mantiene el kit en el PR #14. Cada pata comprueba las dos
+  versiones antes de seguir, y `.wp-env.override.json`, que cambia la del
+  plugin en la matriz, queda fuera de git.
 - Los tipos de WordPress y de Code Snippets que lee PHPStan están en
   `tests/Support/WordPress.stub`, escrito a mano y solo con lo que usa el
   adaptador. No hay stubs publicados de Code Snippets, y los de WordPress
@@ -152,7 +157,9 @@ Se elige la **opción 3**, con estos detalles:
   versiones del plugin.
 - Un informe sin mover, o movido a otra raíz, hace fallar la puerta en vez de
   pasarla.
-- La versión de Code Snippets de cada pata se comprueba, no se supone.
+- Las versiones de Code Snippets y de WordPress de cada pata se comprueban, no
+  se suponen, y una versión nueva de WordPress no pone la CI en rojo sin un
+  cambio en el repositorio.
 
 ### Negativas
 
@@ -164,14 +171,19 @@ Se elige la **opción 3**, con estos detalles:
 - El stub de PHPStan puede quedarse atrás respecto a WordPress o a Code
   Snippets. Si lo hace, PHPStan no se entera, y es la suite `wordpress` la que
   falla.
-- La rama exclusiva de cada versión (la clase del modelo, el bloqueo) solo se
-  cubre con la unión de las dos patas. Una pata sola no pasa la puerta de
-  caminos.
+- La rama exclusiva de cada versión (la clase del modelo, el bloqueo, el error
+  que 3.9.6 deja escapar) solo se cubre con la unión de las dos patas. Una pata
+  sola no pasa la puerta de caminos.
+- Mientras WordPress esté fijado, la suite no se entera de lo que cambie una
+  versión nueva. Hay que subirlo a mano cuando suba producción.
 
 ### Neutras
 
 - Para quien desarrolla, `make`, la CLI y los aplicativos no cambian: esto solo
   toca la CI del kit.
+- La puerta de ramas y caminos no cuenta las de las closures, con o sin la suite
+  `wordpress`, porque php-code-coverage junta todas las de un fichero bajo un
+  mismo nombre. Se estudia aparte, en la issue #15.
 
 ## Fuentes
 

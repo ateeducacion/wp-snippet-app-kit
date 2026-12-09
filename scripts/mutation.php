@@ -8,6 +8,9 @@
  *
  * Usage: php scripts/mutation.php [--wordpress]
  *
+ * Any other argument is a usage error (exit 2): a mistyped option must not
+ * run the default mutants and pass.
+ *
  * Without options it runs the mutants against the suites of phpunit.xml.dist.
  * With --wordpress it runs the mutants of the suite `wordpress`, those of the
  * adapter of Code Snippets, with the PHPUnit configuration of that suite,
@@ -287,8 +290,8 @@ const MUTANTS = array(
 		'name'   => 'al actualizar se guarda un snippet nuevo en vez del que hay',
 		'breaks' => 'R-6.5',
 		'file'   => 'src/Dev/CodeSnippets.php',
-		'from'   => '$snippet = null === $id ? self::model( $fields ) : clone \\Code_Snippets\\get_snippet( $id );',
-		'to'     => '$snippet = self::model( $fields );',
+		'from'   => ': self::updated( \\Code_Snippets\\get_snippet( $id ), $fields );',
+		'to'     => ': self::saved( self::model( $fields ), $fields );',
 		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_kept_fields', 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_states' ),
 		'suite'  => 'wordpress',
 	),
@@ -296,7 +299,7 @@ const MUTANTS = array(
 		'name'   => 'tras guardar no se relee la fila y se da por activa',
 		'breaks' => 'R-6.4',
 		'file'   => 'src/Dev/CodeSnippets.php',
-		'from'   => 'return (bool) \\Code_Snippets\\get_snippet( $id )->active;',
+		'from'   => 'return (bool) \\Code_Snippets\\get_snippet( $id )?->active;',
 		'to'     => 'return true;',
 		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\SnippetSyncTest::test_states' ),
 		'suite'  => 'wordpress',
@@ -374,6 +377,9 @@ function mutant_problems( array $mutant, string $root, bool $repeated ): array {
 	}
 	if ( array() === $mutant['tests'] ) {
 		$problems[] = "{$label}: no lista ningún test";
+	}
+	if ( isset( $mutant['suite'] ) && ! in_array( $mutant['suite'], array_column( SUITES, 0 ), true ) ) {
+		$problems[] = "{$label}: la suite «{$mutant['suite']}» no tiene opción en SUITES";
 	}
 	return $problems;
 }
@@ -624,7 +630,7 @@ function preflight_problems( array $mutants, array $chosen, array $exempt, strin
 function run_gate( array $mutants, array $exempt, string $root, array $phpunit, int $timeout, $out = STDOUT, $err = STDERR, string $suite = '' ): int {
 	$all      = $mutants;
 	$mutants  = array_values( array_filter( $all, static fn ( array $mutant ): bool => ( $mutant['suite'] ?? '' ) === $suite ) );
-	$problems = preflight_problems( $all, $mutants, $exempt, $root, $phpunit );
+	$problems = array() === $mutants ? array( 'Ningún mutante con nombre es de esta suite: la puerta no mediría nada.' ) : preflight_problems( $all, $mutants, $exempt, $root, $phpunit );
 	fwrite( $err, implode( '', array_map( static fn ( string $problem ): string => $problem . "\n", $problems ) ) );
 	if ( array() !== $problems ) {
 		return 2;
@@ -648,7 +654,11 @@ function run_gate( array $mutants, array $exempt, string $root, array $phpunit, 
 }
 
 if ( isset( $argv ) && realpath( $argv[0] ) === __FILE__ ) {
-	$kit_root           = dirname( __DIR__ );
+	$kit_root = dirname( __DIR__ );
+	if ( count( $argv ) > 2 || ( isset( $argv[1] ) && ! isset( SUITES[ $argv[1] ] ) ) ) {
+		fwrite( STDERR, 'Uso: php scripts/mutation.php [' . implode( '|', array_keys( SUITES ) ) . "]\n" );
+		exit( 2 );
+	}
 	[ $suite, $config ] = SUITES[ $argv[1] ?? '' ] ?? array( '', 'phpunit.xml.dist' );
 	exit( run_gate( mutants(), EXEMPT, $kit_root, array( PHP_BINARY, $kit_root . '/vendor/bin/phpunit', '-c', $kit_root . '/' . $config ), TIMEOUT, STDOUT, STDERR, $suite ) );
 }
