@@ -11,9 +11,10 @@
 Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
-> **Estado: en construcción.** Están el andamiaje, las puertas de calidad y el
-> esquema del manifiesto (hito 3 de 11). El empaquetador, la sincronización y la
-> CLI llegan en los hitos siguientes de
+> **Estado: en construcción.** Están el andamiaje, las puertas de calidad, el
+> esquema del manifiesto y el empaquetador como biblioteca (hito 4 de 11, sin
+> las comparaciones golden). La reescritura de namespace, la sincronización y
+> la CLI llegan en los hitos siguientes de
 > [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye

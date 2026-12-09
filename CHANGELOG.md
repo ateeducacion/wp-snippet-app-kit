@@ -16,6 +16,82 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   2020-12). Un aplicativo puede apuntar a él con `"$schema"` en su
   `snippet-app.json` para que el editor lo valide mientras escribe. Ningún
   subcomando lo usa todavía: la CLI llega en el hito 7.
+- El empaquetador, `SnippetAppKit\Build\Packer`, todavía sin CLI que lo
+  llame. Junta las unidades de `src/<Ns>/` en el orden de `load-order.php`,
+  quita los comentarios sin unir dos tokens, envuelve cada clase y cada función
+  en su `class_exists()` o `function_exists()`, pone `ABSPATH` y la guarda de
+  doble evaluación tras el primer `namespace` y añade los assets y el arranque.
+  También genera bundles `html` como la ayuda de formación. Cada bundle pasa
+  los validadores de Code Snippets 3.9.6 y 4.2.0, con nada declarado y al
+  volver a guardarlo, y se puede evaluar dos veces.
+- El empaquetador rechaza, con fichero y línea, lo que hoy rompe un bundle sin
+  avisar (R-4.1.3): BOM o texto antes de `<?php`, `?>` final seguido de algo o
+  que hace de `;`, `declare()`, `__halt_compiler()`, unidades sin `namespace`
+  o con llaves, interpolación con llaves, métodos en interfaces, traits y
+  enums, `use function` (también dentro de un `use` agrupado),
+  `class_exists()` o `function_exists()` sin un nombre entre comillas fuera de
+  un cuerpo de clase, que hace que Code Snippets tome la guarda siguiente por
+  ese nombre (se arregla
+  escribiendo `\class_exists()`), un `return` fuera de una función, que en
+  el bundle acabaría el snippet entero y no solo su unidad, HTML entre `?>` y
+  `<?php` fuera de una función, clases
+  anónimas con un nombre sin cualificar o una llave (la de un cierre) entre
+  `class` y `{`, código antes del
+  `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR
+  (también en la página `html` y en los assets) y el namespace `<Ns>\Kit`.
+  También avisa de dos clases o dos funciones con el mismo nombre corto en
+  unidades distintas, que Code Snippets 3.9.6 confunde, de dos del mismo
+  namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
+  una, de una clase que extiende otra declarada más abajo en el bundle, que con
+  la guarda pararía el sitio con «Class not found» (no de una declarada dentro
+  de una función, que no existe hasta que esta se ejecuta), de una entrada de
+  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe, de dos
+  bundles con la misma salida, aunque la escriban distinto, y de un segundo
+  bundle `src`, que compartiría la guarda `<PREFIJO>_BUNDLE_LOADED` con el
+  primero y no cargaría nunca. También avisa,
+  en su línea, de lo que nombre el código de desarrollo del kit en una
+  unidad (aunque sea con un `use` agrupado, un alias, un nombre relativo o una
+  clase declarada en `namespace SnippetAppKit`), en la página `html`, en un
+  asset o en su nombre, o en el manifiesto. Cada aviso sale una vez, aunque
+  dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
+  al adoptar el kit.
+- El tiempo de empaquetar crece en proporción al tamaño de cada unidad: una
+  de 16 000 líneas con 8000 declaraciones se lee y se comprueba en menos de
+  medio segundo.
+- En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
+  `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
+  una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen
+  nombrada fuera de un `src` (en un `srcset`, un enlace o un estilo), que en
+  producción sería una ruta rota. El espacio o el salto de línea que hay
+  delante de cada `src` se conserva. Las imágenes pueden estar junto a la
+  página, también en la raíz del proyecto: solo cuentan como imágenes sin usar
+  los `.webp`, `.png` y `.jpg`, con la extensión en mayúsculas o minúsculas. Una subcarpeta de las
+  imágenes, o de `assets/css` o `assets/js`, ya no cuenta como un fichero.
+- `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre, y
+  tampoco lo son los ficheros ni las carpetas ocultos de `source`. Un `.PHP`
+  sí es una unidad, y las entradas de `ignore` se comparan normalizadas.
+- Los ficheros de una carpeta se recorren ordenados por bytes, así que los
+  avisos de las imágenes salen en el mismo orden en cualquier sistema.
+
+### Limitaciones conocidas
+
+- Una función que el bundle envuelve en `function_exists()` no existe hasta
+  que se ejecuta su `if`. Si al cargarse una unidad llama a una función
+  declarada más abajo en el bundle, sin el kit PHP la encuentra y con el kit
+  da «Call to undefined function». Una llamada desde dentro de otra función o
+  de un hook no tiene el problema. El empaquetador no lo detecta, así que
+  `load-order.php` tiene que poner la declaración antes de esa llamada. Con
+  las clases sí avisa, pero solo del `extends`: una clase que se instancia al
+  cargarse una unidad anterior tiene el mismo problema que una función. Una
+  clase que implementa una interfaz o usa un trait declarados más abajo
+  también falla («Interface not found», «Trait not found») si esa interfaz o
+  ese trait dependen a su vez de otro, porque PHP ya no los adelanta, y el
+  empaquetador tampoco lo detecta.
+- La comprobación de nombres cortos solo mira el propio bundle. Code Snippets
+  3.9.6 también rechaza una clase o función que se llame como una que ya
+  existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
+  sitio, no del código: el empaquetador no puede saberlo sin perder el
+  determinismo de R-2.4.
 
 ### Cambiado
 

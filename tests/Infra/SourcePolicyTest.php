@@ -121,6 +121,27 @@ final class SourcePolicyTest extends TestCase {
 		$this->assertSame( array(), $problems );
 	}
 
+
+	/**
+	 * R-4.1.2: every unit is tokenized with TOKEN_PARSE, by `token_get_all()`
+	 * or by `PhpToken::tokenize()`.
+	 */
+	public function test_tokenizer_uses_token_parse(): void {
+		$this->assertSame(
+			array( 2, 3, 5, 6, 7 ),
+			Tokens::tokenizer_without_parse(
+				"<?php\n\$a = token_get_all( \$c );\n\$b = \\PhpToken::tokenize( \$c );\n\$d = \\PhpToken::tokenize( \$c, TOKEN_PARSE );\n\$e = \\PhpToken::tokenize( \$c )[0];\n\$f = \\token_get_all( \"<?php \\\$a;\" . \$c );\n\$g = array_merge( \\PhpToken::tokenize( \$a, TOKEN_PARSE ), \\PhpToken::tokenize( \$b ) );\n"
+			)
+		);
+		$problems = array();
+		foreach ( self::files( 'src' ) as $path => $code ) {
+			foreach ( Tokens::tokenizer_without_parse( $code ) as $line ) {
+				$problems[] = "{$path}:{$line}: tokeniza sin TOKEN_PARSE";
+			}
+		}
+		$this->assertSame( array(), $problems );
+	}
+
 	/**
 	 * The name finder sees date and random classes and superglobals.
 	 */

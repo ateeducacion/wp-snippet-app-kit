@@ -19,7 +19,7 @@ final class Tokens {
 	 * @return list<array{name: string, line: int, args: string}> Calls.
 	 */
 	public static function calls( string $code ): array {
-		$tokens = array_values( \PhpToken::tokenize( $code, TOKEN_PARSE ) );
+		$tokens = \PhpToken::tokenize( $code, TOKEN_PARSE );
 		$calls  = array();
 		foreach ( $tokens as $i => $token ) {
 			$next = self::meaningful( $tokens, $i, 1 );
@@ -71,7 +71,7 @@ final class Tokens {
 	 * @return list<array{text: string, line: int}> Each use.
 	 */
 	public static function names( string $code, string $pattern ): array {
-		$tokens = array_values( \PhpToken::tokenize( $code, TOKEN_PARSE ) );
+		$tokens = \PhpToken::tokenize( $code, TOKEN_PARSE );
 		$names  = array();
 		foreach ( $tokens as $i => $token ) {
 			$next = self::meaningful( $tokens, $i, 1 );
@@ -84,5 +84,32 @@ final class Tokens {
 			}
 		}
 		return $names;
+	}
+
+	/**
+	 * Calls to the tokenizer in some code that do not pass TOKEN_PARSE.
+	 *
+	 * @param string $code PHP code.
+	 * @return list<int> Line of each.
+	 */
+	public static function tokenizer_without_parse( string $code ): array {
+		$tokens = \PhpToken::tokenize( $code, TOKEN_PARSE );
+		$lines  = array();
+		foreach ( $tokens as $i => $token ) {
+			$next = self::meaningful( $tokens, $i, 1 );
+			if ( ! in_array( strtolower( ltrim( $token->text, '\\' ) ), array( 'token_get_all', 'tokenize' ), true ) || null === $next || '(' !== $tokens[ $next ]->text ) {
+				continue;
+			}
+			$depth = 0;
+			$args  = '';
+			for ( $j = $next; isset( $tokens[ $j ] ) && ( $j === $next || $depth > 0 ); $j++ ) {
+				$depth += ( '(' === $tokens[ $j ]->text ) - ( ')' === $tokens[ $j ]->text );
+				$args  .= $tokens[ $j ]->text;
+			}
+			if ( ! str_contains( $args, 'TOKEN_PARSE' ) ) {
+				$lines[] = $token->line;
+			}
+		}
+		return $lines;
 	}
 }
