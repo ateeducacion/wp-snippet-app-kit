@@ -85,10 +85,11 @@ final class Sync {
 	 * Contents of a snippet file.
 	 *
 	 * @param string $path Its path.
-	 * @return string|false Its contents, or false if it cannot be read.
+	 * @return string|false Its contents, or false if it cannot be read or is
+	 *                      not a file, such as a directory called `x.php`.
 	 */
 	private static function read( string $path ): string|false {
-		return is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A snippet file of the repository.
+		return is_file( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A snippet file of the repository.
 	}
 
 	/**

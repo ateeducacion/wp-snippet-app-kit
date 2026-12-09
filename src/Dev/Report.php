@@ -28,7 +28,9 @@ final class Report {
 	);
 
 	/**
-	 * The lines of a sync, and whether it failed.
+	 * The lines of a sync, and whether it failed. A snippet that was saved
+	 * but is left inactive counts under what was done to it and also as an
+	 * error, as the apps count it today.
 	 *
 	 * @param list<Result> $results As Sync::run() gives them.
 	 * @return array{list<string>, bool} The lines, and whether it failed.

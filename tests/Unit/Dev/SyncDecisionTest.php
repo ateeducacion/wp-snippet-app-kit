@@ -192,11 +192,12 @@ final class SyncDecisionTest extends TestCase {
 				'C.php'     => "<?php\n// Snippet Name: EVT C\n",
 				'l.php'     => "<?php\n// Snippet Name: EVT L\necho '\xe9';\n",
 				'sub/s.php' => self::FILE,
+				'y.php/a'   => self::FILE,
 			)
 		);
 		symlink( $dir . '/missing', $dir . '/z.php' );
 		$results = Sync::run( new FakePlugin(), $dir, 'evt' );
-		$this->assertSame( array( 'C.php', 'a.php', 'b.php', 'l.php', 'n.php', 'z.php' ), array_column( $results, 'file' ) );
+		$this->assertSame( array( 'C.php', 'a.php', 'b.php', 'l.php', 'n.php', 'y.php', 'z.php' ), array_column( $results, 'file' ) );
 		$this->assertSame( array( 'EVT C', 'EVT A', 'EVT B' ), array_column( array_slice( $results, 0, 3 ), 'name' ) );
 		$this->assertSame( array( 'created', 'created', 'created' ), array_column( array_slice( $results, 0, 3 ), 'status' ) );
 		$this->assertSame(
@@ -217,6 +218,15 @@ final class SyncDecisionTest extends TestCase {
 					'status'      => 'error',
 					'active'      => false,
 					'error'       => 'Falta la cabecera "Snippet Name:" en el fichero.',
+					'reactivated' => false,
+				),
+				array(
+					'file'        => 'y.php',
+					'name'        => '',
+					'id'          => 0,
+					'status'      => 'error',
+					'active'      => false,
+					'error'       => 'No se pudo leer el fichero.',
 					'reactivated' => false,
 				),
 				array(
