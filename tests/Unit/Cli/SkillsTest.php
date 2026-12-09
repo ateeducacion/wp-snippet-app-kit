@@ -134,8 +134,30 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
+	 * R-11.3: when .claude/skills is .agents/skills through a link, each
+	 * skill is written once, and the link stays.
+	 */
+	public function test_sync_linked(): void {
+		foreach ( array(
+			'.claude/skills' => '../.agents/skills',
+			'.claude'        => '.agents',
+		) as $link => $target ) {
+			$root = TempDir::project( array( '.agents/skills/uno/SKILL.md' => "vieja\n" ) );
+			if ( ! is_dir( dirname( $root . '/' . $link ) ) ) {
+				mkdir( dirname( $root . '/' . $link ) );
+			}
+			symlink( $target, $root . '/' . $link );
+			$this->assertSame( array(), Skills::sync( $root, self::kit() ), $link );
+			$this->assertSame( self::files( self::kit() ), array( 'README.md' => "No es una skill.\n" ) + self::files( $root . '/.agents/skills' ), $link );
+			$this->assertTrue( is_link( $root . '/' . $link ), $link );
+			$this->assertSame( array(), Skills::check( $root, self::kit() ), $link );
+		}
+	}
+
+	/**
 	 * R-11.3, R-2.5.4: a folder that cannot be written is one problem for
-	 * each skill, and nothing is written.
+	 * each skill, and nothing is written, not even the folders that were not
+	 * there.
 	 */
 	public function test_sync_all_or_nothing(): void {
 		$root   = TempDir::project(
@@ -150,6 +172,17 @@ final class SkillsTest extends TestCase {
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
 		);
 		$this->assertSame( $before, self::files( $root ) );
+		foreach ( array( '.claude/skills', '.agents/skills' ) as $file ) {
+			$root   = TempDir::project(
+				array(
+					$file              => "un fichero\n",
+					'.claude/notas.md' => "notas\n",
+				)
+			);
+			$before = self::files( $root );
+			$this->assertCount( 2, Skills::sync( $root, self::kit() ), $file );
+			$this->assertSame( $before, self::files( $root ), $file );
+		}
 	}
 
 	/**

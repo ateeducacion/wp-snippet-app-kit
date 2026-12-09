@@ -41,17 +41,32 @@ final class Skills {
 	/**
 	 * `skills:sync`: each skill of the kit, into both folders, in place of the
 	 * one there was, all or none (R-2.5.4). Each is written beside its place
-	 * and renamed over it once every one is written.
+	 * and renamed over it once every one is written. If one cannot be written,
+	 * what was written goes, and so do the folders that were not there.
 	 *
 	 * @param string $root The app.
 	 * @param string $kit  The kit's skills.
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
+		$fresh    = array_filter( array_map( static fn ( string $folder ): string => self::fresh( $root, $folder ), self::FOLDERS ) );
 		$places   = array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
 		$written  = array_map( static fn ( string $place ): bool => self::write( $root . '/' . self::staged( $place ), self::tree( $kit . '/' . basename( $place ) ) ), $places );
 		$problems = array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ), array_diff_key( $places, array_filter( $written ) ) ) );
-		return array() === $problems ? self::place( $root, $places ) : self::discard( $root, $places, $problems );
+		$made     = array_merge( array_map( static fn ( string $place ): string => self::staged( $place ), $places ), $fresh );
+		return array() === $problems ? self::place( $root, $places ) : self::discard( $root, $made, $problems );
+	}
+
+	/**
+	 * What writing into a folder makes that was not there: the folder, or its
+	 * parent if that is not there either.
+	 *
+	 * @param string $root   The app.
+	 * @param string $folder The folder, relative to the app.
+	 * @return string What, relative to the app, or nothing if the folder is there.
+	 */
+	private static function fresh( string $root, string $folder ): string {
+		return file_exists( "{$root}/{$folder}" ) ? '' : ( file_exists( $root . '/' . dirname( $folder ) ) ? $folder : dirname( $folder ) );
 	}
 
 	/**
@@ -62,20 +77,25 @@ final class Skills {
 	 * @return list<Diagnostic> None.
 	 */
 	private static function place( string $root, array $places ): array {
-		array_map( static fn ( string $place ): bool => self::swap( $root, $place ), $places );
+		array_walk(
+			$places,
+			static function ( string $place ) use ( $root ): void {
+				self::swap( $root, $place );
+			}
+		);
 		return array();
 	}
 
 	/**
-	 * Removes what was written, and says why.
+	 * Removes what was made, and says why.
 	 *
 	 * @param string           $root     The app.
-	 * @param list<string>     $places   The places of the skills, relative to the app.
+	 * @param list<string>     $made     What was made, relative to the app.
 	 * @param list<Diagnostic> $problems Why.
 	 * @return list<Diagnostic> The same problems.
 	 */
-	private static function discard( string $root, array $places, array $problems ): array {
-		array_map( static fn ( string $place ): bool => self::remove( $root . '/' . self::staged( $place ) ), $places );
+	private static function discard( string $root, array $made, array $problems ): array {
+		array_map( static fn ( string $path ): bool => self::remove( "{$root}/{$path}" ), $made );
 		return $problems;
 	}
 
@@ -208,19 +228,32 @@ final class Skills {
 	}
 
 	/**
+	 * Puts a written skill in its place, unless it is there already: when
+	 * one folder is the other through a link, both places are one, and the
+	 * first swap took the written skill.
+	 *
+	 * @param string $root  The app.
+	 * @param string $place Its place, relative to the app.
+	 */
+	private static function swap( string $root, string $place ): void {
+		if ( is_dir( $root . '/' . self::staged( $place ) ) ) {
+			self::replace( $root, $place );
+		}
+	}
+
+	/**
 	 * Puts a written skill in its place, and removes the one that was there.
 	 *
 	 * @param string $root  The app.
 	 * @param string $place Its place, relative to the app.
-	 * @return bool Whether what was there is gone.
 	 */
-	private static function swap( string $root, string $place ): bool {
+	private static function replace( string $root, string $place ): void {
 		$old = $root . '/' . dirname( $place ) . '/.' . basename( $place ) . '.old';
 		self::remove( $old );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A place with nothing in it has nothing to move away.
 		@rename( "{$root}/{$place}", $old );
 		rename( $root . '/' . self::staged( $place ), "{$root}/{$place}" );
-		return self::remove( $old );
+		self::remove( $old );
 	}
 
 	/**

@@ -338,7 +338,7 @@ const MUTANTS = array(
 		'name'   => 'skills:sync escribe las skills que puede aunque falle otra',
 		'breaks' => 'R-2.5.4',
 		'file'   => 'src/Cli/Skills.php',
-		'from'   => 'self::discard( $root, $places, $problems )',
+		'from'   => 'self::discard( $root, $made, $problems )',
 		'to'     => 'array_merge( self::place( $root, $places ), $problems )',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\SkillsTest::test_sync_all_or_nothing', 'SnippetAppKit\\Tests\\Cli\\CliProcessTest::test_skills_sync' ),
 	),

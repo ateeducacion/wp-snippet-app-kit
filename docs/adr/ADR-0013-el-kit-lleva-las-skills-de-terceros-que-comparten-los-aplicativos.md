@@ -111,7 +111,7 @@ Se elige el token del job. El PR lo dice en su descripción.
   `skills-sync` copia `.agents/skills/` en `.claude/skills/`.
 - **Subcomandos de la CLI** (R-11.3), que tocan solo las skills del kit y se
   prueban sin make. `make check` ya llama a `snippet-app check`, que corre
-  `skills:check`, así que el CI del aplicativo se entera de una copia vieja.
+  `skills:check`, así que avisa de una copia vieja.
 
 ## Decisión
 
@@ -132,7 +132,10 @@ Se elige el token del job. El PR lo dice en su descripción.
   borra esos directorios y no toca nada más (R-2.5.4). Si se escriben todas, cada
   una pasa a su sitio con `rename()` y lo que hubiera allí (una copia vieja,
   un fichero o un enlace) se borra sin seguir enlaces. Las demás skills del
-  aplicativo no se tocan.
+  aplicativo no se tocan. Si `.claude/skills` (o `.claude`) es un enlace a
+  `.agents/skills`, las dos carpetas son una: cada skill se escribe una vez y
+  el enlace se queda. Si algo falla, también se borran las carpetas que no
+  estaban.
 - `skills:check` da un diagnóstico por cada copia que difiere, en el primer
   fichero, ordenado por bytes, que falta, sobra o es distinto. Para una skill
   del kit propone `snippet-app skills:sync` y para una del aplicativo,
@@ -159,6 +162,8 @@ Se elige el token del job. El PR lo dice en su descripción.
   con su intérprete (`bash script.sh`), o copiar también el bit.
 - `snippet-app check` falla en un aplicativo que adopta el kit hasta que corre
   `skills:sync`.
+- El CI común, `app-ci.yml`, no corre `make check` ni `skills:check`: una
+  copia vieja solo la ve quien corre `make check`. Añadirlo es cambiar R-10.1.
 - Solo se compararon los cuatro aplicativos públicos. Si el privado tiene una
   versión distinta de alguna, la recibirá al migrar.
 - Los aplicativos siguen teniendo su `update-agent-skills.yml`. Al migrar, el
