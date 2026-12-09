@@ -112,8 +112,30 @@ final class Scopes {
 	 * @return string Its name, or nothing before the first one.
 	 */
 	public static function space( array $tokens, int $i ): string {
-		$before = Tokens::indices( array_slice( $tokens, 0, $i ), T_NAMESPACE );
-		return array() === $before ? '' : $tokens[ Tokens::next( $tokens, max( $before ) ) ]->text;
+		return self::in( self::spaces( $tokens ), $i );
+	}
+
+	/**
+	 * Each `namespace` of a unit, to look up many tokens in one pass.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @return array<int, string> Name of each, by the index of its `namespace`.
+	 */
+	public static function spaces( array $tokens ): array {
+		$at = Tokens::indices( $tokens, T_NAMESPACE );
+		return array_combine( $at, array_map( static fn ( int $i ): string => $tokens[ Tokens::next( $tokens, $i ) ]->text, $at ) );
+	}
+
+	/**
+	 * The namespace a token is in, from spaces().
+	 *
+	 * @param array<int, string> $spaces The namespaces of its unit.
+	 * @param int                $i      Index of the token.
+	 * @return string Its name, or nothing before the first one.
+	 */
+	public static function in( array $spaces, int $i ): string {
+		$before = array_filter( array_keys( $spaces ), static fn ( int $at ): bool => $at < $i );
+		return array() === $before ? '' : $spaces[ max( $before ) ];
 	}
 
 	/**

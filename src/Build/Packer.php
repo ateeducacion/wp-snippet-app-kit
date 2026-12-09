@@ -164,7 +164,9 @@ final class Packer {
 			...array_map(
 				static fn ( string $path, string $content ): array => array_merge(
 					array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
-					Postconditions::lines( 'assets/' . $path, $content )
+					Postconditions::lines( 'assets/' . $path, $content ),
+					// The name goes into the bundle too, as a key of the assets.
+					Postconditions::lines( 'assets/' . $path, $path )
 				),
 				array_keys( $assets ),
 				$assets

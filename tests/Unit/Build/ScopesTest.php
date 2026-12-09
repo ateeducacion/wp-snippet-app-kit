@@ -17,6 +17,19 @@ use SnippetAppKit\Build\Tokens;
 final class ScopesTest extends TestCase {
 
 	/**
+	 * A token is in the namespace of the last `namespace` before it; the
+	 * keyword itself is still in the one before.
+	 */
+	public function test_space(): void {
+		$tokens = Tokens::parse( "<?php\nnamespace Evt\\A;\nnamespace Evt\\B;\n" );
+		$second = Tokens::indices( $tokens, T_NAMESPACE )[1];
+		$this->assertSame(
+			array( '', 'Evt\\A', 'Evt\\A', 'Evt\\B' ),
+			array( Scopes::space( $tokens, 1 ), Scopes::space( $tokens, $second - 1 ), Scopes::space( $tokens, $second ), Scopes::space( $tokens, $second + 1 ) )
+		);
+	}
+
+	/**
 	 * Every form of `use` gives its classes by alias; functions, constants,
 	 * traits and closures import none.
 	 */

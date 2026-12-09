@@ -49,10 +49,13 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   bundle `src`, que compartiría la guarda `<PREFIJO>_BUNDLE_LOADED` con el
   primero y no cargaría nunca. También avisa,
   en su línea, de lo que nombre el código de desarrollo del kit en una
-  unidad (aunque sea con un `use` agrupado o un alias), en la página `html`,
-  en un asset o en el manifiesto. Cada aviso sale una vez, aunque
+  unidad (aunque sea con un `use` agrupado, un alias, un nombre relativo o una
+  clase declarada en `namespace SnippetAppKit`), en la página `html`, en un
+  asset o en su nombre, o en el manifiesto. Cada aviso sale una vez, aunque
   dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
   al adoptar el kit.
+- El tiempo de empaquetar crece en proporción al tamaño de cada unidad: una
+  de 6400 líneas se lee en una décima de segundo.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
   `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
   una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen

@@ -65,20 +65,24 @@ final class RuntimeSeparationTest extends TestCase {
 	public function test_packer_stops(): void {
 		$root = TempDir::project(
 			array(
-				'CHANGELOG.md'           => "## [1.0.0]\n",
-				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
-				'src/Evt/A.php'          => "<?php\nnamespace Evt;\nuse SnippetAppKit\\{Manifest\\Field};\nuse SnippetAppKit as K;\n// SnippetAppKit\\Cli\n\\SnippetAppKit\\Build\\Packer::pack( '', array() );\nconst X = 'SnippetAppKit\\\\Dev';\nK\\Cli\\Main::run();\n",
-				'assets/js/a.js'         => "SnippetAppKit.Cli\nSnippetAppKit\\Cli",
+				'CHANGELOG.md'                      => "## [1.0.0]\n",
+				'src/Evt/load-order.php'            => "<?php\nreturn array( 'A.php', 'B.php' );\n",
+				'src/Evt/A.php'                     => "<?php\nnamespace Evt;\nuse SnippetAppKit\\{Manifest\\Field};\nuse SnippetAppKit as K;\n// SnippetAppKit\\Cli\n\\SnippetAppKit\\Build\\Packer::pack( '', array() );\nconst X = 'SnippetAppKit\\\\Dev';\nK\\Cli\\Main::run();\n",
+				'src/Evt/B.php'                     => "<?php\nnamespace SnippetAppKit;\nclass Build {}\n",
+				'assets/js/a.js'                    => "SnippetAppKit.Cli\nSnippetAppKit\\Cli",
+				'assets/css/SnippetAppKit\\Cli.css' => 'a{}',
 			)
 		);
 		$this->assertSame(
 			array(
+				'assets/css/SnippetAppKit\\Cli.css:1: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'assets/js/a.js:2: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:6: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:8: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'src/Evt/B.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 			),
 			array_map(
 				static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(),

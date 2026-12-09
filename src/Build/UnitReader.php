@@ -110,9 +110,18 @@ final class UnitReader {
 	private static function kit( array $tokens ): array {
 		$imports = Scopes::statements( $tokens );
 		$aliases = Scopes::aliases( $tokens );
+		$spaces  = Scopes::spaces( $tokens );
 		$lines   = array_merge(
 			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
-			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::space( $tokens, $i ), $aliases ), ARRAY_FILTER_USE_BOTH ) )
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases ), ARRAY_FILTER_USE_BOTH ) ),
+			// A guard names what it guards: `class Build` in `namespace SnippetAppKit`.
+			array_map(
+				static fn ( int $i ): int => $tokens[ $i ]->line,
+				array_filter(
+					array_diff( Tokens::indices( $tokens, array( T_CLASS, T_FUNCTION ) ), Scopes::bodies( $tokens ) ),
+					static fn ( int $i ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, Scopes::in( $spaces, $i ) . '\\' . $tokens[ Tokens::next( $tokens, $i ) ]->text )
+				)
+			)
 		);
 		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
 	}
@@ -211,23 +220,25 @@ final class UnitReader {
 	 * @return array<int, array{int, string}> Line and message of each problem.
 	 */
 	private static function forbidden( array $tokens ): array {
-		return array_filter( array_map( static fn ( int $i ): ?array => self::forbidden_at( $tokens, $i ), array_keys( $tokens ) ) );
+		$imports = array_flip( Scopes::imports( $tokens ) );
+		return array_filter( array_map( static fn ( int $i ): ?array => self::forbidden_at( $tokens, $i, $imports ), array_keys( $tokens ) ) );
 	}
 
 	/**
 	 * Whether one token is a construction that is wrong wherever it appears.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
-	 * @param int             $i      Index of the token.
+	 * @param list<\PhpToken> $tokens  Tokens of the unit.
+	 * @param int             $i       Index of the token.
+	 * @param array<int, int> $imports The tokens of its `use`, as keys.
 	 * @return array{int, string}|null Line and message, or null.
 	 */
-	private static function forbidden_at( array $tokens, int $i ): ?array {
+	private static function forbidden_at( array $tokens, int $i, array $imports ): ?array {
 		$line = $tokens[ $i ]->line;
 		return match ( true ) {
 			$tokens[ $i ]->is( T_DECLARE ) => array( $line, 'usa `declare(...)`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( T_HALT_COMPILER ) => array( $line, 'usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) => array( $line, 'interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
-			self::is_use_function( $tokens, $i ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			self::is_use_function( $tokens[ $i ], isset( $imports[ $i ] ) ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			self::is_bare_exists( $tokens, $i ) => array( $line, 'llama a `' . $tokens[ $i ]->text . '` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\' . $tokens[ $i ]->text . '`, que no interpreta' ),
 			default => null,
 		};
@@ -237,12 +248,12 @@ final class UnitReader {
 	 * Whether a token is the `function` of `use function` or of a group
 	 * `use X\{function y}`.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
-	 * @param int             $i      Index of the token.
+	 * @param \PhpToken $token  The token.
+	 * @param bool      $import Whether it is inside a `use`.
 	 * @return bool True if it is.
 	 */
-	private static function is_use_function( array $tokens, int $i ): bool {
-		return $tokens[ $i ]->is( T_FUNCTION ) && in_array( $i, Scopes::imports( $tokens ), true );
+	private static function is_use_function( \PhpToken $token, bool $import ): bool {
+		return $token->is( T_FUNCTION ) && $import;
 	}
 
 	/**

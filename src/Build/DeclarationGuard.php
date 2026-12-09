@@ -40,9 +40,10 @@ final class DeclarationGuard {
 	public static function guard( string $code ): string {
 		$tokens     = Tokens::parse( '<?php ' . $code );
 		$attributes = array_map( static fn ( int $i ): int => Tokens::close( $tokens, $i ), Tokens::indices( $tokens, T_ATTRIBUTE ) );
-		$inside     = array_merge( Scopes::bodies( $tokens ), Scopes::imports( $tokens ) );
+		$inside     = array_flip( array_merge( Scopes::bodies( $tokens ), Scopes::imports( $tokens ) ) );
+		$spaces     = Scopes::spaces( $tokens );
 		$guards     = array_map(
-			static fn ( int $i ): ?array => self::guard_at( $tokens, $i, $attributes, $inside ),
+			static fn ( int $i ): ?array => self::guard_at( $tokens, $i, $attributes, $inside, Scopes::in( $spaces, $i ) . '\\' ),
 			Tokens::indices( $tokens, self::STARTS )
 		);
 		$before     = array_column( $guards, 1, 0 );
@@ -66,16 +67,15 @@ final class DeclarationGuard {
 	 * @param list<\PhpToken> $tokens     Tokens of the unit.
 	 * @param int             $i          Index of an attribute, a modifier, `class` or `function`.
 	 * @param list<int>       $attributes Index of the `]` that closes each attribute.
-	 * @param list<int>       $inside     Index of each token in a class, interface, trait or enum body, or in a `use` that imports.
+	 * @param array<int, int> $inside     Each token in a class, interface, trait or enum body, or in a `use` that imports, as keys.
+	 * @param string          $prefix     The namespace it is in, followed by `\`.
 	 * @return array{int, string, int, string}|null Where the guard opens and
 	 *                                              with what, and where it
 	 *                                              closes and with what.
 	 */
-	private static function guard_at( array $tokens, int $i, array $attributes, array $inside ): ?array {
+	private static function guard_at( array $tokens, int $i, array $attributes, array $inside, string $prefix ): ?array {
 		$keyword  = self::keyword( $tokens, $i );
 		$function = self::global_function( $tokens, $keyword, $inside );
-		$current  = array_slice( Tokens::indices( array_slice( $tokens, 0, $i ), T_NAMESPACE ), -1 );
-		$prefix   = implode( '', array_map( static fn ( int $at ): string => $tokens[ Tokens::next( $tokens, $at ) ]->text, $current ) ) . '\\';
 		return match ( true ) {
 			self::continues( $tokens, Tokens::previous( $tokens, $i ), $attributes ) => null,
 			self::is_named_class( $tokens, $keyword ) => self::wrap( $i, Tokens::close( $tokens, Tokens::body( $tokens, $keyword ) ), "class_exists( '" . ltrim( $prefix . $tokens[ Tokens::next( $tokens, $keyword ) ]->text, '\\' ) . "', false )" ),
@@ -113,12 +113,12 @@ final class DeclarationGuard {
 	 *
 	 * @param list<\PhpToken> $tokens  Tokens of the unit.
 	 * @param int             $keyword Index of the keyword.
-	 * @param list<int>       $inside  Index of each token in a class, interface, trait or enum body, or in a `use` that imports.
+	 * @param array<int, int> $inside  Each token in a class, interface, trait or enum body, or in a `use` that imports, as keys.
 	 * @return string|null Its name, or null for a method, an imported function, a closure or anything else.
 	 */
 	private static function global_function( array $tokens, int $keyword, array $inside ): ?string {
 		return match ( true ) {
-			! $tokens[ $keyword ]->is( T_FUNCTION ), in_array( $keyword, $inside, true ) => null,
+			! $tokens[ $keyword ]->is( T_FUNCTION ), isset( $inside[ $keyword ] ) => null,
 			default => Tokens::function_name( $tokens, $keyword ),
 		};
 	}
