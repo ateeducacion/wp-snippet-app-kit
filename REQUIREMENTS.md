@@ -742,14 +742,18 @@ aplicativos y poder usarse por referencia.
 
 **R-10.1** `.github/workflows/app-ci.yml` **DEBE** dispararse con
 `workflow_call`, y sus entradas (`php-version`, por defecto `"8.3"`; `runner`,
-por defecto `ubuntu-latest`) **DEBEN** estar documentadas con tipo y valor por
-defecto en el README.
+por defecto `ubuntu-latest`; `path`, el directorio del aplicativo dentro del
+repositorio, por defecto `"."`) **DEBEN** estar documentadas con tipo y valor
+por defecto en el README.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
 **R-10.2** **DEBE** ejecutar `composer validate`, PHPCS, PHPMD, `php -l` sobre
 el código, PHPUnit con cobertura en wp-env, `snippet-app bundle --check` y `php
 -l` sobre cada bundle con la versión `php` del manifiesto.
-*Prueba:* `tests/Infra/WorkflowPolicyTest.php` y su uso en el job `consumers`.
+*Prueba:* `tests/Infra/WorkflowPolicyTest.php` y el job `app-ci` de `ci.yml`,
+que lo llama sobre el aplicativo de `tests/fixtures/apps/ci` con el kit del
+propio checkout. El job `consumers` no puede llamarlo, porque un workflow
+reutilizable trabaja sobre el repositorio que lo llama y no sobre un clon.
 
 **R-10.3** Los nombres de sus jobs son parte del contrato, porque el aplicativo
 los marca como comprobaciones obligatorias (ADR-0034 de los aplicativos).
@@ -930,7 +934,9 @@ alterado.
 **R-14.1** Cada workflow de `.github/workflows/` **DEBE** fijar sus acciones por
 SHA completo con la versión en un comentario en la misma línea, declarar
 `permissions` mínimos por job, usar `concurrency` con cancelación y poner
-`timeout-minutes` en cada job. Hay dos excepciones a la concurrencia:
+`timeout-minutes` en cada job, salvo en el que llama a un workflow reutilizable,
+donde GitHub no lo admite y lo ponen los jobs del llamado. Hay dos excepciones
+a la concurrencia:
 `release.yml`, que no se cancela, y `app-ci.yml`, cuya concurrencia la pone el
 workflow que lo llama. Dentro de un workflow reutilizable, el contexto `github`
 es el del que llama, y el mismo grupo en los dos bloquearía la ejecución.
@@ -942,7 +948,7 @@ es el del que llama, y el mismo grupo en los dos bloquearía la ejecución.
 (PHP 8.3, 8.4, 8.5 y 8.6, `php -l` y suite `unit`), `verify` (PHPCS, PHPMD,
 PHPStan, cobertura con PCOV y con Xdebug, Infection y mutantes con nombre),
 `golden`, `wordpress` (wp-env con Code Snippets 3.9.6 y 4.2.0), `consumers`,
-`workflows` y un resumen en `$GITHUB_STEP_SUMMARY`. `dependency-review.yml`
+`app-ci`, `workflows` y un resumen en `$GITHUB_STEP_SUMMARY`. `dependency-review.yml`
 **DEBE** correr en cada PR.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
