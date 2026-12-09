@@ -5,7 +5,7 @@ status: Propuesta
 date: 2026-12-09
 related:
   issues: []
-  prs: [12]
+  prs: [12, 13]
   adrs: [ADR-0004]
 supersedes: []
 superseded_by: []
@@ -23,106 +23,120 @@ Propuesta
 ## Contexto
 
 La sincronización de `src/Dev/` reproduce la de `wp-eventos`
-(`scripts/lib/snippet-sync.php`, commit `8912227`), que es la que fija R-6.2 a
-R-6.4. Esa sincronización une cada fichero con su snippet por el nombre exacto
+(`scripts/lib/snippet-sync.php`, commit `8912227`), que es la que fijan R-6.2 a
+R-6.4. Hay dos casos en los que esa sincronización hace algo que nadie pidió.
+
+**Un nombre repetido.** Cada fichero se une con su snippet por el nombre exacto
 de la cabecera `Snippet Name:`:
 
-- Construye el índice una sola vez, antes de recorrer los ficheros:
-  `$existing[ (string) $snippet->name ] = $snippet;` (línea 319). Si la tabla
-  tiene dos snippets con el mismo nombre, el segundo pisa al primero en el
-  índice.
-- Busca cada fichero en ese índice, `$existing[ $header['name'] ] ?? null`
-  (línea 362), y no lo actualiza al crear. Dos ficheros con el mismo nombre
-  crean dos snippets en la primera pasada.
+- El índice se construye una sola vez, con todos los snippets de la tabla, sean
+  de la etiqueta que sean: `$existing[ (string) $snippet->name ] = $snippet;`
+  (línea 319). Si dos snippets se llaman igual, el segundo pisa al primero.
+- Cada fichero se busca en ese índice, `$existing[ $header['name'] ] ?? null`
+  (línea 362), y el índice no se actualiza al crear. Dos ficheros con el mismo
+  nombre crean dos snippets en la misma pasada.
 
-Code Snippets no impide repetir un nombre. La tabla de la versión 4.1.0 declara
-`name TINYTEXT NOT NULL` sin índice único (`php/Core/DB.php`, líneas 149 a
-168).
+Code Snippets no impide repetir un nombre: la columna es `name TINYTEXT NOT
+NULL` sin índice único, en la 3.9.6 (`src/php/class-db.php`, líneas 170 a 185)
+y en la 4.2.0 (`src/php/Core/DB.php`, líneas 178 a 197).
 
-Además, la huella de R-6.3 sale de `wp_json_encode()`. Con texto que no es
-UTF-8, `json_encode()` falla, y `wp_json_encode()` adivina la codificación de
-cada cadena para convertirla, con `mb_detect_encoding()` y el orden de
-detección que tenga configurado PHP. El kit no carga WordPress en sus
-decisiones (R-6.11), así que no puede llamarla.
+**Un fichero que no es UTF-8.** La huella de R-6.3 sale de `wp_json_encode()`.
+Con un texto que no es UTF-8, `json_encode()` falla y `wp_json_encode()`
+adivina la codificación de cada cadena para convertirla, con
+`mb_detect_encoding()` y el orden de detección de PHP. Pero ese texto no llega
+nunca a la tabla: `wpdb::insert()` y `wpdb::update()` pasan los datos por
+`process_fields()`, que quita lo que no es válido en el juego de caracteres de
+la columna y, si quitó algo, devuelve `false` y no escribe nada. Entonces
+`save_snippet()` devuelve `null`, en la 3.9.6 y en la 4.2.0. Hoy el fichero
+acaba en «No se pudo guardar el snippet en la base de datos.» en cada pasada,
+sin decir por qué.
 
-La revisión del PR #12 encontró los dos casos.
+La revisión de los PR #12 y #13 encontró los dos casos.
 
 ## Problema
 
 ¿Qué hace la sincronización cuando un nombre no dice a qué snippet se refiere,
-y cómo calcula la huella de un texto que no es UTF-8?
+o cuando un fichero no es UTF-8?
 
 ## Factores de decisión
 
-- **No perder un cambio sin avisar.** Un fichero que se guarda en otro snippet,
-  o un cambio que la huella no ve, deja el sitio con código viejo y la salida
-  diciendo que todo fue bien.
-- **No tocar lo que no está claro.** Un snippet guardado no se puede recuperar
-  desde el repositorio.
+- **No perder un cambio sin avisar.** Un fichero que se guarda en otro snippet
+  deja el sitio con código viejo y la salida diciendo que todo fue bien.
+- **No tocar lo que no está claro.** Un snippet guardado no se recupera desde el
+  repositorio.
+- **Un error dice qué arreglar.** «No se pudo guardar» no lo dice.
 - **La misma huella que hoy para todo lo que hoy funciona** (R-6.3).
 
 ## Alternativas consideradas
 
 ### Opción 1: hacer lo mismo que hoy
 
-Gana el último snippet del índice, dos ficheros iguales crean dos snippets y la
-huella cambia los bytes que no son UTF-8 por U+FFFD. Dos snippets que declaran
-lo mismo acaban en `Cannot redeclare`, una copia queda sin actualizar para
-siempre, y dos versiones del mismo fichero que solo difieren en esos bytes
-tienen la misma huella, así que el cambio no se guarda.
+Gana el último snippet de la tabla y dos ficheros iguales crean dos snippets.
+Dos snippets que declaran lo mismo acaban en `Cannot redeclare`, o una copia
+queda sin actualizar para siempre. Con dos aplicativos en el mismo sitio, uno
+puede sobrescribir el snippet del otro. Un fichero que no es UTF-8 intenta
+guardarse en cada pasada y falla con un mensaje que no dice la causa.
 
 ### Opción 2: elegir uno por un criterio fijo
 
-Por ejemplo, el de menor id. Sigue tocando un snippet que puede no ser el del
-repositorio, y la persona no se entera de que hay dos.
+Por ejemplo, el snippet de menor id, o solo los de la etiqueta del aplicativo.
+Sigue tocando un snippet que puede no ser el del repositorio, y la persona no se
+entera de que hay dos.
 
-### Opción 3: error en cada fichero afectado, y huella de los bytes
+### Opción 3: error en cada fichero afectado, antes de llamar al plugin
 
-Un nombre que comparten dos ficheros, o dos snippets de la tabla, es un error
-en cada fichero con ese nombre, sin tocar nada de él. Los demás ficheros siguen
-(R-6.8). Si el JSON del estado falla porque un texto no es UTF-8, la huella es
-la del estado serializado tal cual, byte a byte.
+Un fichero que no es UTF-8, o cuyo nombre llevan otro fichero o más de un
+snippet de la tabla, es un error, y no se toca nada de él. Los demás ficheros
+siguen (R-6.8).
 
 ## Decisión
 
 Se elige la **opción 3**.
 
-- R-6.4 gana una fila: «Su nombre lo llevan dos ficheros, o más de un snippet
-  guardado», sin llamadas y con resultado `error`.
-- La huella de un estado que es UTF-8 es exactamente la de hoy, y los vectores
-  de R-6.3 lo comprueban. La de un estado que no lo es solo tiene que distinguir
-  dos estados distintos, porque nadie la guarda: se calcula a la vez para el
-  fichero y para el snippet y se comparan.
+- R-6.4 gana dos filas, que se comprueban antes que las demás: «El fichero no es
+  UTF-8» y «Su nombre lo llevan otro fichero, o más de un snippet de la tabla,
+  de cualquier etiqueta», las dos sin llamadas y con resultado `error`.
+- El índice sigue siendo el de hoy: todos los snippets de la tabla.
+- La huella de un estado UTF-8 es exactamente la de hoy, y los vectores de R-6.3
+  lo comprueban. Un fichero ya no puede dar un estado que no sea UTF-8, así que
+  eso solo puede venir de una fila de la tabla. Para ese caso, la huella tiene
+  que ser igual para dos estados iguales y distinta para dos distintos, y nada
+  más, porque nadie la guarda: se calcula a la vez para el fichero y para el
+  snippet y se comparan.
 
 ## Consecuencias
 
 ### Positivas
 
-- Un nombre repetido se ve en la salida, con el fichero y el motivo, en vez de
-  acabar en un error de PHP o en una copia olvidada.
-- Un cambio en un fichero que no es UTF-8 se guarda.
+- Un nombre repetido y un fichero en otra codificación se ven en la salida, con
+  el fichero y el motivo.
+- Ningún aplicativo puede sobrescribir el snippet de otro por llamarse igual.
 
 ### Negativas
 
 - Un aplicativo que hoy tenga dos snippets con el mismo nombre deja de
   sincronizar ese fichero hasta que borre uno. Es lo que se busca, pero el
   primer `sync-snippets` tras migrar puede fallar donde hoy no fallaba.
-- Para un fichero que no es UTF-8, la huella no coincide con la de
-  `wp_json_encode()`. No cambia qué se guarda: los dos métodos dicen «igual» a
-  dos estados iguales.
+- Dos aplicativos del mismo sitio no pueden tener un snippet con el mismo
+  nombre, aunque sus etiquetas sean distintas. Hoy tampoco funcionaría, pero en
+  silencio.
 
 ### Neutras
 
-- No cambia nada para quien no repite nombres ni guarda texto en otra
-  codificación.
+- No cambia nada para quien no repite nombres ni escribe en otra codificación.
 
 ## Fuentes
 
 - `scripts/lib/snippet-sync.php` de `wp-eventos` en el commit
   `8912227992b9505338613d98f87c8e083b237a6f`, líneas 309 a 362.
-- `php/Core/DB.php` de Code Snippets 4.1.0, líneas 149 a 168: la tabla no tiene
-  índice único sobre `name`.
-- `wp-includes/functions.php` de WordPress 7.1.5, líneas 4443 a 4544:
-  `wp_json_encode()`, `_wp_json_sanity_check()` y `_wp_json_convert_string()`,
-  que llama a `mb_detect_encoding()` con `mb_detect_order()`.
-- La revisión del PR #12.
+- `codesnippetspro/code-snippets`, etiqueta `v3.9.6` (commit `44f672a`):
+  `src/php/class-db.php`, líneas 170 a 185, y `save_snippet()` en
+  `src/php/snippet-ops.php`, líneas 601 a 692.
+- La misma, etiqueta `v4.2.0` (commit `11ee8f3`): `src/php/Core/DB.php`,
+  líneas 178 a 197, y `save_snippet()` en `src/php/snippet-ops.php`, líneas
+  1226 a 1376.
+- WordPress 7.1.5: `wp-includes/functions.php`, líneas 4443 a 4553
+  (`wp_json_encode()`, `_wp_json_sanity_check()` y `_wp_json_convert_string()`),
+  y `wp-includes/class-wpdb.php`, líneas 2586 a 2859 (`_insert_replace_helper()`
+  y `process_fields()`, que devuelve `false` si `strip_invalid_text()` cambió
+  algo).

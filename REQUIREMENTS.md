@@ -564,24 +564,27 @@ por su nombre exacto (el de la cabecera `Snippet Name:`) y leer `Description`,
 **R-6.3** El estado gestionado (código sin etiquetas PHP, descripción, ámbito,
 prioridad y etiquetas ordenadas y sin repetir) y su huella SHA-256 **DEBEN**
 calcularse igual que hoy, de modo que la primera sincronización tras migrar no
-actualice nada que no haya cambiado. Si un texto del estado no es UTF-8, la
-huella solo **DEBE** distinguir dos estados distintos, porque no se guarda
-(ADR-0007).
+actualice nada que no haya cambiado. Si un texto del estado no es UTF-8, cosa
+que solo puede venir de la tabla (R-6.4), la huella **DEBE** ser igual para dos
+estados iguales y distinta para dos distintos, porque no se guarda (ADR-0007).
 *Prueba:* `tests/Unit/Dev/ManagedStateTest.php`, con vectores calculados con
 las funciones de `wp-eventos` en el commit de la fixture.
 
 **R-6.4** Cada snippet **DEBE** acabar en uno de estos estados, y solo con
-estas llamadas al plugin:
+estas llamadas al plugin. Las dos primeras filas se comprueban antes que las
+demás, y el nombre se busca entre todos los snippets de la tabla, de cualquier
+etiqueta, como hoy (ADR-0007):
 
 | Situación | Llamadas | Resultado |
 |---|---|---|
+| El fichero no es UTF-8 | ninguna | `error`, sin tocar nada |
+| Su nombre lo llevan otro fichero, o más de un snippet de la tabla | ninguna | `error`, sin tocar nada |
 | No existe | `save_snippet()` y, si la fila releída no está activa, activar | `created` |
 | Existe y la huella difiere | `save_snippet()` sobre un **clon** con solo los campos gestionados cambiados; después, igual que arriba | `updated` |
 | Existe, misma huella, activo | ninguna | `unchanged` |
 | Existe, misma huella, inactivo | solo activar | `unchanged`, `reactivated` cierto solo si se activó |
 | Bloqueado y el código difiere | ninguna | `error`, sin tocar nada |
 | Bloqueado y solo cambian los metadatos | `save_snippet()` como en `updated` | `updated`, sigue bloqueado |
-| Su nombre lo llevan dos ficheros, o más de un snippet guardado | ninguna | `error`, sin tocar nada (ADR-0007) |
 
 Tras guardar, **DEBE** mandar la fila releída de la base de datos, no el objeto
 que devuelve `save_snippet()`.
