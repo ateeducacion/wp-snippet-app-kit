@@ -17,6 +17,12 @@ namespace SnippetAppKit\Build;
  */
 final class Postconditions {
 
+	/**
+	 * A name of the kit's development code, which never reaches a bundle
+	 * (R-2.3.2), with one `\` or two, as in a string.
+	 */
+	public const DEVELOPMENT = '/snippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i';
+
 	private const FOOTER_COMMENT = '// phpcs:enable';
 
 	/**
@@ -44,7 +50,7 @@ final class Postconditions {
 					'no empieza por su cabecera' => ! str_starts_with( $bundle, $header ),
 					'falta la guarda de ABSPATH y de doble evaluación tras el primer namespace' => null !== $prefix && ! self::guarded( substr( $bundle, strlen( $header ) ), $prefix ),
 					'quedan comentarios'         => array() !== $comments,
-					'nombra código de desarrollo del kit (R-2.3.2)' => 1 === preg_match( '/snippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i', $bundle ),
+					'nombra código de desarrollo del kit (R-2.3.2)' => 1 === preg_match( self::DEVELOPMENT, $bundle ),
 				)
 			)
 		);

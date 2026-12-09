@@ -37,12 +37,16 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
   una, de una clase que extiende otra declarada más abajo en el bundle, que con
   la guarda pararía el sitio con «Class not found», de una entrada de
-  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe y de dos
-  bundles con la misma salida. Un aplicativo que tenga alguno lo verá al
-  adoptar el kit.
+  `load-order.php` con `./` o `//`, de un CHANGELOG que no existe, de una
+  unidad que nombra el código de desarrollo del kit y de dos bundles con la
+  misma salida, aunque la escriban distinto. Cada aviso sale una vez, aunque
+  dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
+  al adoptar el kit.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
   `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
-  una ruta que sale de la carpeta de imágenes se rechaza. Una subcarpeta de las
+  una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen
+  nombrada fuera de un `src` (en un `srcset`, un enlace o un estilo), que en
+  producción sería una ruta rota. Una subcarpeta de las
   imágenes, o de `assets/css` o `assets/js`, ya no cuenta como un fichero.
 - `load-order.php` nunca es una unidad, aunque `ignore` no lo nombre.
 

@@ -57,6 +57,7 @@ final class HtmlBundle {
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
+			self::elsewhere( $html, explode( "\n", (string) $inlined ), Files::names( $root . '/' . $images ) ),
 			array_map(
 				static fn ( string $file ): Diagnostic => new Diagnostic( $images . '/' . $file, 1, 'ninguna imagen de ' . $html . ' la usa' ),
 				array_diff( Files::names( $root . '/' . $images ), array_map( 'basename', $used ) )
@@ -66,6 +67,29 @@ final class HtmlBundle {
 			$header . "\ndefined( 'ABSPATH' ) || exit;\n\nif ( ! function_exists( '" . $getter . "' ) ) {\n\tfunction " . $getter . "(): string {\n\t\treturn "
 				. var_export( trim( (string) $inlined ), true ) . ";\n\t}\n}\n\n// phpcs:enable\n", // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- It writes the page as a PHP literal.
 			Diagnostic::sort( $problems ),
+		);
+	}
+
+	/**
+	 * The lines that still name an image once the `src` are inlined: a
+	 * `srcset`, a link or a style keep a relative path that does not exist
+	 * where the bundle runs.
+	 *
+	 * @param string             $html  Path of the page.
+	 * @param list<string>       $lines Lines of the page with its `src` inlined.
+	 * @param array<int, string> $files Names of the files of its images.
+	 * @return list<Diagnostic> One problem for each line and image.
+	 */
+	private static function elsewhere( string $html, array $lines, array $files ): array {
+		return array_merge(
+			array(),
+			...array_map(
+				static fn ( string $file ): array => array_map(
+					static fn ( int $i ): Diagnostic => new Diagnostic( $html, $i + 1, 'nombra `' . $file . '` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`' ),
+					array_keys( array_filter( $lines, static fn ( string $line ): bool => str_contains( $line, $file ) ) )
+				),
+				$files
+			)
 		);
 	}
 

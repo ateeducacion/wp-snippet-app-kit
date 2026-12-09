@@ -170,6 +170,23 @@ final class UnitReaderTest extends TestCase {
 	}
 
 	/**
+	 * Code before `<?php` whose body does not parse alone is opening()'s
+	 * problem, and the unit gives no code.
+	 */
+	public function test_code_before_open_tag_that_does_not_parse_alone(): void {
+		$this->assertSame(
+			array(
+				array(
+					'src/Evt/Unit.php:1: no empieza por `<?php`: lo que vaya delante, también `<?=`, saldría como HTML al cargar el snippet',
+					'src/Evt/Unit.php:1: no declara `namespace` y heredaría el de la unidad anterior',
+				),
+				'',
+			),
+			array( self::read( '<?= 1; if (true) { ?>x<?php }' )[1], UnitReader::read( 'src/Evt/Unit.php', '<?= 1; if (true) { ?>x<?php }', 'Evt' )[0] )
+		);
+	}
+
+	/**
 	 * A braced declaration of the kit's namespace breaks both rules.
 	 */
 	public function test_braced_kit_namespace(): void {

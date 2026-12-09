@@ -53,7 +53,8 @@ final class HtmlBundleTest extends TestCase {
 	/**
 	 * R-4.6.2: `src` in any quotes and case is inlined; `./img/` and `img`
 	 * are one directory, also for a page at the root; an absolute path or a
-	 * URL is outside it.
+	 * URL is outside it; an image named anywhere else is reported on each
+	 * line that names it.
 	 */
 	public function test_quotes_and_paths(): void {
 		$root                     = TempDir::project(
@@ -61,7 +62,7 @@ final class HtmlBundleTest extends TestCase {
 				'help.html'     => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\"><img src=\"x/../img/a.png\">",
 				'img/old/a.png' => 'o',
 				'img/a.png'     => 'p',
-				'page.html'     => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n",
+				'page.html'     => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n<img srcset=\"img/a.png 2x\" src=\"img/b.webp\"><a href=\"img/a.png\">a</a>\n<p>a.png</p>\n",
 				'img/b.webp'    => 'w',
 			)
 		);
@@ -70,10 +71,11 @@ final class HtmlBundleTest extends TestCase {
 		$this->assertSame( array( 'img/b.webp:1: ninguna imagen de help.html la usa' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
 		$this->assertSame(
 			array(
-				'img/b.webp:1: ninguna imagen de page.html la usa',
 				'page.html:1: usa `/img/a.png`, que no está en img',
 				'page.html:2: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF',
 				'page.html:2: usa `https://example.org/a.png`, que no está en img',
+				'page.html:3: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
+				'page.html:4: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help' )[1] )
 		);

@@ -47,38 +47,70 @@ final class UnitReader {
 		}
 		$start    = ( Tokens::indices( $tokens, T_OPEN_TAG )[0] ?? count( $tokens ) ) + 1;
 		$body     = trim( Tokens::text( array_slice( $tokens, $start, self::tail( $tokens )[0] - $start ) ) );
-		$broken   = self::broken( $body, $tokens );
+		$parses   = self::parses( $body );
 		$problems = array_merge(
 			array_map( static fn ( int $line ): array => array( $line, Files::LINE_ENDS ), Files::line_ends( $code ) ),
 			self::opening( $code, $tokens ),
 			self::ending( $tokens ),
-			$broken,
+			self::broken( $parses, $start, $tokens ),
+			self::kit( $tokens ),
 			self::forbidden( $tokens ),
 			self::namespaces( $tokens, $start, $app_namespace ),
 			self::class_likes( $tokens )
 		);
 		return array(
-			array() === $broken ? $body : '',
+			$parses ? $body : '',
 			Diagnostic::sort( array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( $path, $problem[0], $problem[1] ), $problems ) ),
 		);
 	}
 
 	/**
-	 * Whether the code stops being PHP once its final `?>` is gone.
+	 * Whether the code of a unit, without `<?php` or a final `?>`, is PHP.
 	 *
-	 * A `?>` also ends a statement, so `$a = 1 ?>` loses its `;` with it.
+	 * @param string $body That code.
+	 * @return bool True if it parses.
+	 */
+	private static function parses( string $body ): bool {
+		try {
+			Tokens::parse( '<?php ' . $body );
+			return true;
+		} catch ( \CompileError ) {
+			return false;
+		}
+	}
+
+	/**
+	 * The problem of a unit whose code stops being PHP once its final `?>`
+	 * is gone: a `?>` also ends a statement, so `$a = 1 ?>` loses its `;`.
 	 *
-	 * @param string          $body   Code of the unit, without `<?php` or a final `?>`.
+	 * The whole unit parses, so if it starts with `<?php` and its body does
+	 * not, the body lost a final `?>`. If it does not start with `<?php`, what
+	 * comes before is opening()'s problem.
+	 *
+	 * @param bool            $parses Whether its body parses.
+	 * @param int             $start  Index of the first token after `<?php`.
 	 * @param list<\PhpToken> $tokens Tokens of the unit.
 	 * @return list<array{int, string}> Line and message of the problem, if any.
 	 */
-	private static function broken( string $body, array $tokens ): array {
-		try {
-			Tokens::parse( '<?php ' . $body );
-			return array();
-		} catch ( \CompileError ) {
-			return array( array( $tokens[ self::tail( $tokens )[0] ]->line, 'el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ) );
-		}
+	private static function broken( bool $parses, int $start, array $tokens ): array {
+		return match ( true ) {
+			$parses, 1 !== $start => array(),
+			default => array( array( $tokens[ self::tail( $tokens )[0] ]->line, 'el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ) ),
+		};
+	}
+
+	/**
+	 * Names of the kit's development code, which the postcondition of
+	 * R-2.3.2 would reject in the bundle.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @return array<int, array{int, string}> Line and message of each.
+	 */
+	private static function kit( array $tokens ): array {
+		return array_map(
+			static fn ( \PhpToken $token ): array => array( $token->line, 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			array_filter( $tokens, static fn ( \PhpToken $token ): bool => ! $token->is( array( T_COMMENT, T_DOC_COMMENT ) ) && 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ) )
+		);
 	}
 
 	/**

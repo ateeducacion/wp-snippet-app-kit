@@ -217,8 +217,9 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
-	 * Two bundles with one output, and two classes with one short name, are
-	 * diagnostics; `source` may end in `/`.
+	 * Two bundles with one output, however written, and two classes with one
+	 * short name, are diagnostics, each once although both bundles read the
+	 * units; `source` may end in `/`.
 	 */
 	public function test_repeated_names_and_outputs(): void {
 		$root                      = TempDir::project(
@@ -236,18 +237,23 @@ final class PackerTest extends TestCase {
 			$one,
 			array(
 				'source'  => 'src/Evt/',
-				'bundles' => array_merge( (array) $one['bundles'], (array) self::manifest( array( 'boot' => 'Evt\\Other::boot' ) )['bundles'] ),
+				'bundles' => array_merge(
+					(array) $one['bundles'],
+					(array) self::manifest(
+						array(
+							'boot'   => 'Evt\\Other::boot',
+							'output' => './snippets/evt.php',
+						)
+					)['bundles']
+				),
 			)
 		);
 		[ $bundles, $diagnostics ] = Packer::pack( $root, $manifest );
-		$this->assertSame( array( 'snippets/evt.php' ), array_keys( $bundles ) );
+		$this->assertSame( array( 'snippets/evt.php', './snippets/evt.php' ), array_keys( $bundles ) );
 		$this->assertSame(
 			array(
 				'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro',
 				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
-				'src/Evt/Bad.php:3: no es PHP válido: syntax error, unexpected token ";"',
-				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
-				'src/Evt/Sub/A.php:3: la clase `A` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Late.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',
 				'src/Evt/Sub/A.php:3: la clase `A` tiene el mismo nombre corto que la de src/Evt/A.php:3, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos',
 				'src/Evt/Sub/A.php:3: la clase `A` extiende `\\Evt\\Late`, que el bundle declara más abajo, en src/Evt/Late.php:3; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `\\Evt\\Late` tiene que ir antes, en load-order.php o en su unidad',
 			),
@@ -257,8 +263,9 @@ final class PackerTest extends TestCase {
 
 	/**
 	 * A bundle whose units declare no `namespace` has nowhere to put its
-	 * guard: a diagnostic, not a broken postcondition. Without a load order
-	 * that is not news, and a missing CHANGELOG says so.
+	 * guard: a diagnostic, not a broken postcondition. Without a load order,
+	 * or with a unit that does not parse, that is not news; a missing
+	 * CHANGELOG says so.
 	 */
 	public function test_without_namespace(): void {
 		$root = TempDir::project(
@@ -270,6 +277,11 @@ final class PackerTest extends TestCase {
 		);
 		$this->assertSame(
 			array( 'src/Evt/load-order.php:1: ninguna unidad declara un namespace, y el bundle no tendría dónde poner su guarda' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
+		);
+		file_put_contents( $root . '/src/Evt/A.php', "<?php\nnamespace Evt;\n\$a = ;\n" );
+		$this->assertSame(
+			array( 'src/Evt/A.php:3: no es PHP válido: syntax error, unexpected token ";"' ),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
 		);
 		unlink( $root . '/CHANGELOG.md' );

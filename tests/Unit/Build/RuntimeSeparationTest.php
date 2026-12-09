@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Build\Assembler;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Build\Postconditions;
+use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Tests\Support\TempDir;
 
 /**
@@ -55,18 +56,30 @@ final class RuntimeSeparationTest extends TestCase {
 	}
 
 	/**
-	 * R-2.3.2, R-4.5.4: the packer stops with an error and writes nothing.
+	 * R-2.3.2, R-4.5.4: a unit that names the kit's development code is a
+	 * problem on its line, in code or in a string, and not in a comment;
+	 * anything else that brings it into the bundle stops the packer.
 	 */
 	public function test_packer_stops(): void {
 		$root = TempDir::project(
 			array(
 				'CHANGELOG.md'           => "## [1.0.0]\n",
 				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
-				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n\\SnippetAppKit\\Build\\Packer::pack( '', array() );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n// SnippetAppKit\\Cli\n\\SnippetAppKit\\Build\\Packer::pack( '', array() );\nconst X = 'SnippetAppKit\\\\Dev';\n",
+				'assets/js/a.js'         => 'SnippetAppKit.Cli',
 			)
 		);
+		$this->assertSame(
+			array(
+				'src/Evt/A.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'src/Evt/A.php:5: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, PackerTest::manifest() )[1] )
+		);
+		file_put_contents( $root . '/src/Evt/A.php', "<?php\nnamespace Evt;\n" );
+		file_put_contents( $root . '/assets/js/a.js', 'SnippetAppKit\\Cli' );
 		$this->expectException( \RuntimeException::class );
 		$this->expectExceptionMessage( 'snippets/evt.php: nombra código de desarrollo del kit (R-2.3.2)' );
-		Packer::pack( $root, PackerTest::manifest() );
+		Packer::pack( $root, PackerTest::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) );
 	}
 }

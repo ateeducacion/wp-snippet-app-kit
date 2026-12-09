@@ -42,7 +42,7 @@ final class Packer {
 		$bundles                = array_map( static fn ( array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version ), Field::objects( $manifest, 'bundles' ) );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			Diagnostic::sort( array_merge( $problems, self::outputs( array_column( $bundles, 0 ) ), ...array_column( $bundles, 2 ) ) ),
+			self::unique( array_merge( $problems, self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
 		);
 	}
 
@@ -128,7 +128,7 @@ final class Packer {
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes, $problems ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}
@@ -151,6 +151,16 @@ final class Packer {
 	}
 
 	/**
+	 * The problems, sorted and each once: two `src` bundles read the same units.
+	 *
+	 * @param list<Diagnostic> $problems The problems of every bundle.
+	 * @return list<Diagnostic> The same, without repeats.
+	 */
+	private static function unique( array $problems ): array {
+		return Diagnostic::sort( array_combine( array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $problems ), $problems ) );
+	}
+
+	/**
 	 * The version of the bundles and its problem (R-4.2.2).
 	 *
 	 * @param string $root      Absolute path of the project.
@@ -168,7 +178,7 @@ final class Packer {
 	 *
 	 * @param string           $source `source` of the manifest.
 	 * @param list<string>     $codes  Code of each unit.
-	 * @param list<Diagnostic> $order  Problems of the load order, which leave units out.
+	 * @param list<Diagnostic> $order  Problems of the load order and the units, which leave code out.
 	 * @return list<Diagnostic> The problem, if they declare none: the guard
 	 *                          of the bundle goes after the first one.
 	 */
