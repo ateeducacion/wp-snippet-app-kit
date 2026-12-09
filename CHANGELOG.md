@@ -50,8 +50,8 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   bundle `src`, que compartiría la guarda `<PREFIJO>_BUNDLE_LOADED` con el
   primero y no cargaría nunca. También avisa,
   en su línea, de lo que nombre el código de desarrollo del kit en una
-  unidad (aunque sea con un `use` agrupado, un alias, un nombre relativo o una
-  clase declarada en `namespace SnippetAppKit`), en la página `html`, en un
+  unidad (aunque sea con un `use` agrupado, un alias o un nombre relativo), en
+  la página `html`, en un
   asset o en su nombre, o en el manifiesto, también si lo escribe ya como
   `<Ns>\Kit\Build…`, donde lo dejaría la reescritura. Cada aviso sale una vez, aunque
   dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
@@ -72,7 +72,9 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   fichero y línea las dos formas en que cambiaría su significado:
   `use SnippetAppKit;` sin `as`, que en el bundle importaría `Kit`, y
   `SnippetAppKit\Foo` sin `\` delante fuera de un `use`, que PHP resuelve
-  contra el namespace de la unidad. También rechaza un asset o una página
+  contra el namespace de la unidad. Una unidad del aplicativo tampoco puede
+  declarar `namespace SnippetAppKit\…`, que acabaría en `<Ns>\Kit`, reservado
+  para el kit. También rechaza un asset o una página
   `html` que solo contenga un nombre del kit, porque el bundle lo llevaría
   como una cadena sin reescribir. Como el kit
   todavía no tiene código de ejecución, los bundles de los aplicativos no

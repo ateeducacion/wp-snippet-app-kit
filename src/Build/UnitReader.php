@@ -115,17 +115,10 @@ final class UnitReader {
 		$imports = Scopes::statements( $tokens );
 		$aliases = Scopes::aliases( $tokens );
 		$spaces  = Scopes::spaces( $tokens );
-		$lines   = array_merge(
+		// A class declared in the kit's namespace is declaration()'s (R-5.8).
+		$lines = array_merge(
 			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( $pattern, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
-			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases, $pattern ), ARRAY_FILTER_USE_BOTH ) ),
-			// A guard names what it guards: `class Build` in `namespace SnippetAppKit`.
-			array_map(
-				static fn ( int $i ): int => $tokens[ $i ]->line,
-				array_filter(
-					array_diff( Tokens::indices( $tokens, array( T_CLASS, T_FUNCTION ) ), Scopes::bodies( $tokens ) ),
-					static fn ( int $i ): bool => 1 === preg_match( $pattern, Scopes::in( $spaces, $i ) . '\\' . $tokens[ Tokens::next( $tokens, $i ) ]->text )
-				)
-			)
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases, $pattern ), ARRAY_FILTER_USE_BOTH ) )
 		);
 		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
 	}
@@ -335,7 +328,8 @@ final class UnitReader {
 	}
 
 	/**
-	 * Problems with one `namespace` declaration: braces, or the kit's reserved namespace.
+	 * Problems with one `namespace` declaration: braces, or the kit's reserved
+	 * namespace, also as `SnippetAppKit\…`, which rewriting moves there (R-5.8).
 	 *
 	 * @param list<\PhpToken> $tokens        Tokens of the unit.
 	 * @param int             $i             Index of the `namespace` token.
@@ -345,12 +339,13 @@ final class UnitReader {
 	private static function declaration( array $tokens, int $i, string $app_namespace ): array {
 		$name     = $tokens[ Tokens::next( $tokens, $i ) ];
 		$end      = $tokens[ Tokens::next( $tokens, Tokens::next( $tokens, $i ) ) ];
-		$reserved = str_starts_with( strtolower( $name->text . '\\' ), strtolower( $app_namespace . '\\Kit\\' ) );
+		$moved    = NamespaceRewriter::callable( $name->text, $app_namespace );
+		$reserved = str_starts_with( strtolower( $moved . '\\' ), strtolower( $app_namespace . '\\Kit\\' ) );
 		$line     = $tokens[ $i ]->line;
 		return array_filter(
 			array(
 				self::shape( $name, $end, $line ),
-				$reserved ? array( $line, 'declara `' . $name->text . '`, y `' . $app_namespace . '\\Kit` y lo que cuelga de él están reservados para el kit' ) : null,
+				$reserved ? array( $line, 'declara `' . $name->text . '`' . ( $moved === $name->text ? '' : ', que en el bundle es `' . $moved . '`' ) . ', y `' . $app_namespace . '\\Kit` y lo que cuelga de él están reservados para el kit' ) : null,
 			)
 		);
 	}

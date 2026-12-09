@@ -116,7 +116,7 @@ final class RuntimeSeparationTest extends TestCase {
 				'src/Evt/A.php:6: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
 				'src/Evt/A.php:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
 				'src/Evt/A.php:8: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
-				'src/Evt/B.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/B.php:2: declara `SnippetAppKit`, que en el bundle es `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit',
 				'src/Evt/C.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
 			),
 			array_map(

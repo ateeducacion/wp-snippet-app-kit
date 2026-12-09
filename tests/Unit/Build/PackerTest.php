@@ -318,23 +318,22 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
-	 * R-4.2.7, R-5.1: the kit's names move before the guards, so the guard of
-	 * a class of the kit carries its new name; `boot` moves too, and nothing
-	 * of the kit is left.
+	 * R-5.1: the kit's names move in the code, in a string and in `boot`,
+	 * which the footer calls, and nothing of the kit is left. An app does not
+	 * declare the kit's classes (R-5.8).
 	 */
 	public function test_kit_names(): void {
 		$root                   = TempDir::project(
 			array(
 				'CHANGELOG.md'           => "## [1.0.0]\n",
-				'src/Evt/load-order.php' => "<?php\nreturn array( 'Clock.php', 'App.php' );\n",
-				'src/Evt/Clock.php'      => "<?php\nnamespace SnippetAppKit\\Runtime;\nfinal class Clock {\n\tpublic static function boot() {}\n}\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'App.php' );\n",
 				'src/Evt/App.php'        => "<?php\nnamespace Evt;\nuse SnippetAppKit\\Runtime\\Clock;\nfinal class App {\n\tpublic static function now() {\n\t\treturn \\class_exists( 'SnippetAppKit\\Runtime\\Clock' ) ? Clock::class : '';\n\t}\n}\n",
 			)
 		);
 		[ $bundles, $problems ] = Packer::pack( $root, self::manifest( array( 'boot' => 'SnippetAppKit\\Runtime\\Clock::boot' ) ) );
 		$this->assertSame( array(), $problems );
 		$bundle = $bundles['snippets/evt.php'];
-		foreach ( array( 'namespace Evt\\Kit\\Runtime;', "if ( ! class_exists( 'Evt\\Kit\\Runtime\\Clock', false ) ) {", 'use Evt\\Kit\\Runtime\\Clock;', "\\class_exists( 'Evt\\Kit\\Runtime\\Clock' )", "if ( \\class_exists( \\Evt\\Kit\\Runtime\\Clock::class ) ) {\n\t\\Evt\\Kit\\Runtime\\Clock::boot();" ) as $expected ) {
+		foreach ( array( 'use Evt\\Kit\\Runtime\\Clock;', "\\class_exists( 'Evt\\Kit\\Runtime\\Clock' )", "if ( \\class_exists( \\Evt\\Kit\\Runtime\\Clock::class ) ) {\n\t\\Evt\\Kit\\Runtime\\Clock::boot();" ) as $expected ) {
 			$this->assertStringContainsString( $expected, $bundle );
 		}
 		$this->assertStringNotContainsStringIgnoringCase( 'SnippetAppKit', $bundle );
