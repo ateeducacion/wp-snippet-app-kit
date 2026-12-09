@@ -29,8 +29,9 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   que hace de `;`, `declare()`, `__halt_compiler()`, unidades sin `namespace`
   o con llaves, interpolación con llaves, métodos en interfaces, traits y
   enums, `use function` (también dentro de un `use` agrupado),
-  `class_exists()` o `function_exists()` sin un nombre entre comillas, que
-  hace que Code Snippets tome la guarda siguiente por ese nombre (se arregla
+  `class_exists()` o `function_exists()` sin un nombre entre comillas fuera de
+  un cuerpo de clase, que hace que Code Snippets tome la guarda siguiente por
+  ese nombre (se arregla
   escribiendo `\class_exists()`), un `return` fuera de una función, que en
   el bundle acabaría el snippet entero y no solo su unidad, HTML entre `?>` y
   `<?php` fuera de una función, clases
@@ -55,7 +56,8 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
   al adoptar el kit.
 - El tiempo de empaquetar crece en proporción al tamaño de cada unidad: una
-  de 6400 líneas se lee en una décima de segundo.
+  de 16 000 líneas con 8000 declaraciones se lee y se comprueba en menos de
+  medio segundo.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
   `img/`, `x/../img` e `img` son la misma carpeta. Una ruta absoluta, una URL o
   una ruta que sale de la carpeta de imágenes se rechaza, y también una imagen

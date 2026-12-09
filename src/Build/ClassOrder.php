@@ -52,10 +52,11 @@ final class ClassOrder {
 		$aliases = Scopes::aliases( $tokens );
 		$at      = array_diff( Tokens::indices( $tokens, T_CLASS ), Scopes::functions( $tokens ) );
 		$names   = array_filter( array_map( static fn ( int $i ): ?string => Tokens::function_name( $tokens, $i ), array_combine( $at, $at ) ) );
+		$spaces  = Scopes::spaces( $tokens );
 		return array_map(
 			static fn ( int $i, string $name ): array => array(
-				strtolower( ltrim( Scopes::space( $tokens, $i ) . '\\' . $name, '\\' ) ),
-				self::parent( $tokens, $i, $aliases ),
+				strtolower( ltrim( Scopes::in( $spaces, $i ) . '\\' . $name, '\\' ) ),
+				self::parent( $tokens, $i, Scopes::in( $spaces, $i ), $aliases ),
 				$path,
 				$tokens[ $i ]->line,
 				$name,
@@ -70,12 +71,13 @@ final class ClassOrder {
 	 *
 	 * @param list<\PhpToken>       $tokens  Tokens of the unit.
 	 * @param int                   $i       Index of its `class`.
+	 * @param string                $space   The namespace it is in.
 	 * @param array<string, string> $aliases What the unit imports, by alias.
 	 * @return array{string, string} Its full name in lower case and as written, or two empty strings without one.
 	 */
-	private static function parent( array $tokens, int $i, array $aliases ): array {
+	private static function parent( array $tokens, int $i, string $space, array $aliases ): array {
 		$extends = array_filter( range( $i, Tokens::body( $tokens, $i ) ), static fn ( int $j ): bool => $tokens[ $j ]->is( T_EXTENDS ) );
 		$written = implode( '', array_map( static fn ( int $j ): string => $tokens[ Tokens::next( $tokens, $j ) ]->text, $extends ) );
-		return array( Scopes::resolve( $written, Scopes::space( $tokens, $i ), $aliases ), $written );
+		return array( Scopes::resolve( $written, $space, $aliases ), $written );
 	}
 }

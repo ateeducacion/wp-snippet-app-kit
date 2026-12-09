@@ -62,7 +62,6 @@ final class LoadOrderTest extends TestCase {
 			array(
 				array( 'A.php', 'B.php' ),
 				array(
-					'src/Evt/Sub/A.php:1: no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle',
 					'src/Evt/load-order.php:4: `Sub\A.php` separa con `\`; las rutas van con `/`',
 					'src/Evt/load-order.php:5: `/abs/A.php` es una ruta absoluta; tiene que ser relativa a src/Evt',
 					'src/Evt/load-order.php:6: `C:/A.php` es una ruta absoluta; tiene que ser relativa a src/Evt',

@@ -4,7 +4,8 @@
  * active snippet is saved again (R-4.4.2).
  *
  * Usage: php evaluate-twice.php <bundle>. Prints, as JSON, every error or
- * notice PHP raised and what the second evaluation declared.
+ * notice PHP raised, what the first evaluation declared and what the second
+ * one did.
  *
  * @package SnippetAppKit
  */
@@ -30,6 +31,7 @@ function snippet_app_declared(): array {
 
 $snippet_app_args = $argv ?? array();
 $snippet_app_code = (string) file_get_contents( $snippet_app_args[1] );
+$snippet_app_none = snippet_app_declared();
 eval( '?>' . $snippet_app_code ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Code Snippets evaluates the bundle; so does this test.
 $snippet_app_first = snippet_app_declared();
 eval( '?>' . $snippet_app_code ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- The second evaluation is what is tested.
@@ -37,7 +39,7 @@ eval( '?>' . $snippet_app_code ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- 
 echo json_encode(
 	array(
 		'errors'   => $snippet_app_errors,
-		'first'    => count( $snippet_app_first ),
+		'first'    => array_values( array_diff( $snippet_app_first, $snippet_app_none ) ),
 		'declared' => array_values( array_diff( snippet_app_declared(), $snippet_app_first ) ),
 	)
 );

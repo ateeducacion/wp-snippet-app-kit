@@ -48,7 +48,7 @@ final class LoadOrder {
 					),
 					array_map(
 						static fn ( string $unit ): Diagnostic => new Diagnostic( $source . '/' . $unit, 1, 'no está en load-order.php ni en ignore del manifiesto, y no llegaría al bundle' ),
-						array_diff( self::units( $root . '/' . $source ), $paths, array_map( static fn ( string $path ): string => Files::normal( $path ), $ignore ), array( 'load-order.php' ) )
+						array_diff( self::units( $root . '/' . $source ), array_map( static fn ( string $path ): string => Files::normal( $path ), $paths ), array_map( static fn ( string $path ): string => Files::normal( $path ), $ignore ), array( 'load-order.php' ) )
 					)
 				)
 			),

@@ -93,7 +93,8 @@ final class ShortNames {
 		$kinds   = array_filter( array_map( static fn ( int $i ): ?string => self::kind( $tokens[ $i ], isset( $outside[ $i ] ) ), array_keys( $tokens ) ) );
 		$at      = array_keys( $kinds );
 		$names   = array_filter( array_map( static fn ( int $i ): ?string => Tokens::function_name( $tokens, $i ), array_combine( $at, $at ) ) );
-		return array_map( static fn ( int $i, string $name ): array => array( $kinds[ $i ], $name, $path, $tokens[ $i ]->line, strtolower( Scopes::space( $tokens, $i ) . '\\' . $name ) ), array_keys( $names ), $names );
+		$spaces  = Scopes::spaces( $tokens );
+		return array_map( static fn ( int $i, string $name ): array => array( $kinds[ $i ], $name, $path, $tokens[ $i ]->line, strtolower( Scopes::in( $spaces, $i ) . '\\' . $name ) ), array_keys( $names ), $names );
 	}
 
 	/**

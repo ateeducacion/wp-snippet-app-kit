@@ -20,12 +20,13 @@ final class ScopesTest extends TestCase {
 	 * A token is in the namespace of the last `namespace` before it; the
 	 * keyword itself is still in the one before.
 	 */
-	public function test_space(): void {
+	public function test_in(): void {
 		$tokens = Tokens::parse( "<?php\nnamespace Evt\\A;\nnamespace Evt\\B;\n" );
 		$second = Tokens::indices( $tokens, T_NAMESPACE )[1];
+		$spaces = Scopes::spaces( $tokens );
 		$this->assertSame(
 			array( '', 'Evt\\A', 'Evt\\A', 'Evt\\B' ),
-			array( Scopes::space( $tokens, 1 ), Scopes::space( $tokens, $second - 1 ), Scopes::space( $tokens, $second ), Scopes::space( $tokens, $second + 1 ) )
+			array( Scopes::in( $spaces, 1 ), Scopes::in( $spaces, $second - 1 ), Scopes::in( $spaces, $second ), Scopes::in( $spaces, $second + 1 ) )
 		);
 	}
 

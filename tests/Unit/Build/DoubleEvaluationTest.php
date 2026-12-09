@@ -16,7 +16,8 @@ use SnippetAppKit\Tests\Support\Process;
 final class DoubleEvaluationTest extends TestCase {
 
 	/**
-	 * R-4.4.2: no error or notice, and the second evaluation declares nothing.
+	 * R-4.4.2: no error or notice, the first evaluation declares the app and
+	 * the second one declares nothing.
 	 */
 	public function test_twice(): void {
 		$run = Process::run( array( PHP_BINARY, '-d', 'error_reporting=-1', __DIR__ . '/../../Support/bin/evaluate-twice.php', __DIR__ . '/../../fixtures/apps/eje/snippets/eje-app.php' ) );
@@ -25,7 +26,8 @@ final class DoubleEvaluationTest extends TestCase {
 		$this->assertIsArray( $result );
 		$this->assertSame( array(), $result['errors'] );
 		$this->assertSame( array(), $result['declared'] );
-		$this->assertGreaterThan( 0, $result['first'] );
+		$this->assertIsArray( $result['first'] );
+		$this->assertContains( 'Eje\\App', $result['first'] );
 	}
 
 	/**

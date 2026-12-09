@@ -105,17 +105,6 @@ final class Scopes {
 	}
 
 	/**
-	 * The namespace a token is in: that of the last `namespace` before it.
-	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
-	 * @param int             $i      Index of the token.
-	 * @return string Its name, or nothing before the first one.
-	 */
-	public static function space( array $tokens, int $i ): string {
-		return self::in( self::spaces( $tokens ), $i );
-	}
-
-	/**
 	 * Each `namespace` of a unit, to look up many tokens in one pass.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens of the unit.

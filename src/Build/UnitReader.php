@@ -56,6 +56,7 @@ final class UnitReader {
 			self::kit( $tokens ),
 			self::forbidden( $tokens ),
 			self::top_level( $tokens ),
+			self::bare_exists( $tokens ),
 			self::namespaces( $tokens, $start, $app_namespace ),
 			self::class_likes( $tokens )
 		);
@@ -160,9 +161,24 @@ final class UnitReader {
 	}
 
 	/**
+	 * Each `class_exists` or `function_exists` without a quoted name next,
+	 * outside class-like bodies, which both validators skip whole: Code
+	 * Snippets takes the next quoted string of the bundle for the name, which
+	 * may be the guard of another declaration.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @return array<int, array{int, string}> Line and message of each.
+	 */
+	private static function bare_exists( array $tokens ): array {
+		return array_map(
+			static fn ( int $i ): array => array( $tokens[ $i ]->line, 'llama a `' . $tokens[ $i ]->text . '` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\' . $tokens[ $i ]->text . '`, que no interpreta' ),
+			array_filter( array_diff( array_keys( $tokens ), Scopes::bodies( $tokens ) ), static fn ( int $i ): bool => self::is_bare_exists( $tokens, $i ) )
+		);
+	}
+
+	/**
 	 * Whether a token is `class_exists` or `function_exists` without a quoted
-	 * name next: Code Snippets takes the next quoted string of the bundle for
-	 * the name, which may be the guard of another declaration.
+	 * name next.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens.
 	 * @param int             $i      Index of the token.
@@ -239,7 +255,6 @@ final class UnitReader {
 			$tokens[ $i ]->is( T_HALT_COMPILER ) => array( $line, 'usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) => array( $line, 'interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
 			self::is_use_function( $tokens[ $i ], isset( $imports[ $i ] ) ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
-			self::is_bare_exists( $tokens, $i ) => array( $line, 'llama a `' . $tokens[ $i ]->text . '` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\' . $tokens[ $i ]->text . '`, que no interpreta' ),
 			default => null,
 		};
 	}
