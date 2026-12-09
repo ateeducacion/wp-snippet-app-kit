@@ -1,0 +1,194 @@
+# The CI every app calls (R-10). It installs the app's dependencies, the kit
+# among them, and runs the same make targets a person runs, so an app that
+# redefines one in SNIPPET_APP_OVERRIDES gets its own here too. The job names
+# are a contract: apps mark them as required checks, so renaming one is a
+# major version (R-10.3).
+#
+# An app calls it by full SHA, with the tag in a comment (R-10.4):
+#   jobs:
+#     ci:
+#       uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.0.0
+#       permissions:
+#         contents: read
+#
+# Its concurrency is the caller's: inside a reusable workflow the github
+# context is the caller's, and the same group in both would deadlock (R-14.1).
+name: App CI
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        description: PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y php -l. Los tests corren con el de .wp-env.json.
+        type: string
+        default: '8.3'
+      runner:
+        description: Runner de los dos jobs, por ejemplo self-hosted.
+        type: string
+        default: ubuntu-latest
+      path:
+        description: Directorio del aplicativo dentro del repositorio.
+        type: string
+        default: '.'
+
+permissions: {}
+
+env:
+  COMPOSER_NO_INTERACTION: 1
+  COMPOSER_NO_AUDIT: 1
+  # The version of the kit this workflow belongs to. The kit Composer installs
+  # must be at least this one, because the workflow may use what it brought
+  # (R-10.5, ADR-0002).
+  KIT_WORKFLOW_VERSION: '1.0.0'
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.path }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.environment == 'github-hosted'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ inputs.php-version }}
+          tools: composer:v2
+          coverage: none
+      # A self-hosted runner brings its own PHP. Without Composer, it gets one
+      # in its temporary directory, checked against the installer's signature.
+      - name: PHP y Composer del runner propio
+        if: runner.environment != 'github-hosted'
+        run: |
+          php -v | head -1
+          if ! command -v composer > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
+            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Dependencias
+        env:
+          # Composer reads the kit's tags and zips from the GitHub API, which
+          # limits anonymous requests; the job's token is enough (ADR-0002).
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+        run: composer install --prefer-dist --no-progress
+      # Only a tagged release is compared: a branch or a path repository has
+      # no version to compare.
+      - name: Versión del kit
+        run: |
+          installed=$(composer show ateeducacion/wp-snippet-app-kit --format=json | php -r 'echo json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? "";')
+          if [[ ! "$installed" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::notice::El kit instalado ($installed) no es una versión publicada: no se compara con la $KIT_WORKFLOW_VERSION de este workflow."
+          elif ! INSTALLED="${installed#v}" php -r 'exit(version_compare(getenv("INSTALLED"), getenv("KIT_WORKFLOW_VERSION"), ">=") ? 0 : 1);'; then
+            echo "::error::Este workflow es de la versión $KIT_WORKFLOW_VERSION del kit y Composer ha instalado la $installed. Actualice el kit con composer update ateeducacion/wp-snippet-app-kit, o llame al workflow de la $installed."
+            exit 1
+          fi
+      - name: composer validate
+        run: composer validate --no-check-publish
+      - name: PHPCS
+        run: make lint
+      - name: PHPMD
+        run: make phpmd
+      - name: php -l
+        run: find . \( -path ./vendor -o -path ./node_modules -o -path ./wp -o -path ./.local \) -prune -o -name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l > /dev/null
+      - name: Bundles al día
+        run: vendor/bin/snippet-app bundle --check
+      - name: PHP del manifiesto
+        id: manifest
+        run: echo "php=$(php -r 'echo json_decode((string) file_get_contents("snippet-app.json"), true)["php"];')" >> "$GITHUB_OUTPUT"
+      - if: runner.environment == 'github-hosted'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ steps.manifest.outputs.php }}
+          tools: none
+          coverage: none
+      # The bundles must run on the oldest PHP the app supports (R-2.1).
+      - name: php -l de los bundles
+        env:
+          MANIFEST_PHP: ${{ steps.manifest.outputs.php }}
+        run: |
+          actual=$(php -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')
+          [ "$actual" = "$MANIFEST_PHP" ] || echo "::warning::El manifiesto pide PHP $MANIFEST_PHP y este runner tiene $actual: los bundles se comprueban con $actual."
+          php -r 'echo implode("\n", array_column(json_decode((string) file_get_contents("snippet-app.json"), true)["bundles"], "output")), "\n";' | while IFS= read -r bundle; do
+            php -d display_errors=stderr -l "$bundle" > /dev/null
+          done
+
+  test:
+    name: test
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.path }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.environment == 'github-hosted'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ inputs.php-version }}
+          tools: composer:v2
+          coverage: none
+      # A self-hosted runner brings its own PHP. Without Composer, it gets one
+      # in its temporary directory, checked against the installer's signature.
+      - name: PHP y Composer del runner propio
+        if: runner.environment != 'github-hosted'
+        run: |
+          php -v | head -1
+          if ! command -v composer > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
+            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+      # On every runner: with Node 26, wp-env 11.3.0 stops halfway through
+      # unzipping WordPress and still exits 0 (ADR-0008).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Dependencias
+        env:
+          # Composer reads the kit's tags and zips from the GitHub API, which
+          # limits anonymous requests; the job's token is enough (ADR-0002).
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+        run: |
+          composer install --prefer-dist --no-progress
+          [ ! -f package.json ] || npm install
+      - name: Versión del kit
+        run: |
+          installed=$(composer show ateeducacion/wp-snippet-app-kit --format=json | php -r 'echo json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? "";')
+          if [[ ! "$installed" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::notice::El kit instalado ($installed) no es una versión publicada: no se compara con la $KIT_WORKFLOW_VERSION de este workflow."
+          elif ! INSTALLED="${installed#v}" php -r 'exit(version_compare(getenv("INSTALLED"), getenv("KIT_WORKFLOW_VERSION"), ">=") ? 0 : 1);'; then
+            echo "::error::Este workflow es de la versión $KIT_WORKFLOW_VERSION del kit y Composer ha instalado la $installed. Actualice el kit con composer update ateeducacion/wp-snippet-app-kit, o llame al workflow de la $installed."
+            exit 1
+          fi
+      # Starts wp-env and provisions: the bundles, the snippets synced and
+      # checked in a request of their own, and the manifest's scripts.
+      - name: make up
+        run: make up
+      # CI is set, so coverage does not restart wp-env without Xdebug.
+      - name: make coverage
+        run: make coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: ${{ inputs.path }}/coverage.xml
+          if-no-files-found: error
+          retention-days: 14
+      # A self-hosted runner keeps its containers between runs.
+      - name: make down
+        if: always()
+        run: make down || true

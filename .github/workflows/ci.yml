@@ -293,6 +293,19 @@ jobs:
         run: |
           printf '| Aplicativo | Migrado | Veredicto | Bundles iguales al versionado |\n|---|---|---|---|\n| %s | - | sin token, no se clona | - |\n' "$APP" >> "$GITHUB_STEP_SUMMARY"
 
+  # The reusable workflow on an app of its own, with this kit (R-10.2). A
+  # job that calls a reusable workflow takes no timeout-minutes: the called
+  # jobs have theirs. zizmor asks for the self-repository form, `$/`, which
+  # actionlint 1.7.12 rejects. Its reason, an action cloned by an earlier
+  # step, does not apply here: GitHub reads a called workflow from the
+  # caller's commit, and this job has no steps (ADR-0012).
+  app-ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/app-ci.yml # zizmor: ignore[self-repository]
+    with:
+      path: tests/fixtures/apps/ci
+
   workflows:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -314,7 +327,7 @@ jobs:
 
   summary:
     if: always()
-    needs: [matrix, golden, wordpress, verify, consumers, workflows]
+    needs: [matrix, golden, wordpress, verify, consumers, app-ci, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -326,6 +339,7 @@ jobs:
           WORDPRESS: ${{ needs.wordpress.result }}
           VERIFY: ${{ needs.verify.result }}
           CONSUMERS: ${{ needs.consumers.result }}
+          APP_CI: ${{ needs.app-ci.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
         run: |
           {
@@ -336,8 +350,9 @@ jobs:
             echo "| wordpress | $WORDPRESS |"
             echo "| verify | $VERIFY |"
             echo "| consumers | $CONSUMERS |"
+            echo "| app-ci | $APP_CI |"
             echo "| workflows | $WORKFLOWS |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$MATRIX" "$GOLDEN" "$WORDPRESS" "$VERIFY" "$CONSUMERS" "$WORKFLOWS"; do
+          for result in "$MATRIX" "$GOLDEN" "$WORDPRESS" "$VERIFY" "$CONSUMERS" "$APP_CI" "$WORKFLOWS"; do
             [ "$result" = success ] || exit 1
           done
