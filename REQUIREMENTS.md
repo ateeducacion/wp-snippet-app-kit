@@ -564,7 +564,9 @@ por su nombre exacto (el de la cabecera `Snippet Name:`) y leer `Description`,
 **R-6.3** El estado gestionado (código sin etiquetas PHP, descripción, ámbito,
 prioridad y etiquetas ordenadas y sin repetir) y su huella SHA-256 **DEBEN**
 calcularse igual que hoy, de modo que la primera sincronización tras migrar no
-actualice nada que no haya cambiado.
+actualice nada que no haya cambiado. Si un texto del estado no es UTF-8, la
+huella solo **DEBE** distinguir dos estados distintos, porque no se guarda
+(ADR-0007).
 *Prueba:* `tests/Unit/Dev/ManagedStateTest.php`, con vectores calculados con
 las funciones de `wp-eventos` en el commit de la fixture.
 
@@ -579,6 +581,7 @@ estas llamadas al plugin:
 | Existe, misma huella, inactivo | solo activar | `unchanged`, `reactivated` cierto solo si se activó |
 | Bloqueado y el código difiere | ninguna | `error`, sin tocar nada |
 | Bloqueado y solo cambian los metadatos | `save_snippet()` como en `updated` | `updated`, sigue bloqueado |
+| Su nombre lo llevan dos ficheros, o más de un snippet guardado | ninguna | `error`, sin tocar nada (ADR-0007) |
 
 Tras guardar, **DEBE** mandar la fila releída de la base de datos, no el objeto
 que devuelve `save_snippet()`.
