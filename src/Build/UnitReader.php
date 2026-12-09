@@ -112,7 +112,7 @@ final class UnitReader {
 		$aliases = Scopes::aliases( $tokens );
 		$lines   = array_merge(
 			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
-			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token ): bool => self::names_kit( $token, $aliases ) ) )
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::space( $tokens, $i ), $aliases ), ARRAY_FILTER_USE_BOTH ) )
 		);
 		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
 	}
@@ -138,13 +138,14 @@ final class UnitReader {
 	 * qualified name also through what the unit imports.
 	 *
 	 * @param \PhpToken             $token   The token.
+	 * @param string                $space   The namespace it is in.
 	 * @param array<string, string> $aliases What the unit imports, by alias.
 	 * @return bool Whether it does, outside a comment.
 	 */
-	private static function names_kit( \PhpToken $token, array $aliases ): bool {
+	private static function names_kit( \PhpToken $token, string $space, array $aliases ): bool {
 		return match ( true ) {
 			$token->is( array( T_COMMENT, T_DOC_COMMENT ) ) => false,
-			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text . ' ' . Scopes::resolve( $token->text, '', $aliases ) ),
+			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text . ' ' . Scopes::resolve( $token->text, $space, $aliases ) ),
 			default => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ),
 		};
 	}
@@ -378,13 +379,19 @@ final class UnitReader {
 	 * @return array<int, array{int, string}> Line and message of each problem.
 	 */
 	private static function anonymous( array $tokens, int $i ): array {
-		$names = array_filter(
-			range( Tokens::next( $tokens, $i ), Tokens::body( $tokens, $i ) ),
-			static fn ( int $j ): bool => $tokens[ $j ]->is( T_STRING ) && 'class' !== strtolower( $tokens[ $j ]->text )
-		);
-		return array_map(
-			static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima lleva `' . $tokens[ $j ]->text . '` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
-			$names
+		$body    = Tokens::body( $tokens, $i );
+		$between = array_diff( range( Tokens::next( $tokens, $i ), $body ), array( $body ) );
+		return array_merge(
+			array_map(
+				static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima lleva `' . $tokens[ $j ]->text . '` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
+				array_filter( $between, static fn ( int $j ): bool => $tokens[ $j ]->is( T_STRING ) && 'class' !== strtolower( $tokens[ $j ]->text ) )
+			),
+			// The validator skips to the first `{` after `class`: one in the
+			// arguments, as a closure's, leaves the body as loose code.
+			array_map(
+				static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima lleva una llave entre `class` y su cuerpo, y el validador de Code Snippets tomaría ese cuerpo por código suelto y sus métodos por funciones; pase los argumentos en variables' ),
+				array_filter( $between, static fn ( int $j ): bool => $tokens[ $j ]->is( ord( '{' ) ) )
+			)
 		);
 	}
 }
