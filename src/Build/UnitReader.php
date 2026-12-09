@@ -54,6 +54,7 @@ final class UnitReader {
 			self::ending( $tokens ),
 			self::broken( $parses, $start, $tokens ),
 			self::kit( $tokens ),
+			self::rewritten( $tokens ),
 			self::forbidden( $tokens ),
 			self::top_level( $tokens ),
 			self::bare_exists( $tokens ),
@@ -227,6 +228,28 @@ final class UnitReader {
 		return true === ( $tokens[ $close ] ?? null )?->is( T_CLOSE_TAG )
 			? array( $close, Tokens::text( array_slice( $tokens, $close + 1 ) ) )
 			: array( count( $tokens ), '' );
+	}
+
+	/**
+	 * The names of the kit that rewriting would point elsewhere, as it reads
+	 * their text and not what they resolve to (R-4.1.3, R-5.1): a
+	 * `use SnippetAppKit` without `as`, which would import `Kit`, and a
+	 * qualified name without a leading `\` outside a `use` and the
+	 * `namespace`, which PHP resolves against the unit's namespace.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @return list<array{int, string}> Line and message of each problem.
+	 */
+	private static function rewritten( array $tokens ): array {
+		$names    = NamespaceRewriter::names( $tokens );
+		$imports  = Scopes::imports( $tokens );
+		$declared = array_map( static fn ( int $i ): int => Tokens::next( $tokens, $i ), Tokens::indices( $tokens, T_NAMESPACE ) );
+		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) ) );
+		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) );
+		return array_merge(
+			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'importa `' . ltrim( $tokens[ $i ]->text, '\\' ) . '` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ), array_values( $bare ) ),
+			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'escribe `' . $tokens[ $i ]->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $tokens[ $i ]->text . '`' ), array_values( $relative ) )
+		);
 	}
 
 	/**

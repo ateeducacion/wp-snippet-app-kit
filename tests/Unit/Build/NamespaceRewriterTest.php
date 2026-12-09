@@ -47,6 +47,7 @@ final class NamespaceRewriterTest extends TestCase {
 			'string with \\\\'             => array( "\$a = 'SnippetAppKit\\\\Foo\\\\Bar';", "\$a = 'Evt\\\\Kit\\\\Foo\\\\Bar';" ),
 			'double quotes'                => array( '$a = "SnippetAppKit\\\\Foo";', '$a = "Evt\\\\Kit\\\\Foo";' ),
 			'double quotes, leading \\\\'  => array( '$a = "\\\\SnippetAppKit\\\\Foo";', '$a = "\\\\Evt\\\\Kit\\\\Foo";' ),
+			'double quotes with one \\'    => array( '$a = "SnippetAppKit\Runtime\Name"; $b = "\SnippetAppKit\xyz";', '$a = "Evt\\\\Kit\Runtime\Name"; $b = "\\\\Evt\\\\Kit\xyz";' ),
 			'callable string'              => array( "\$a = 'SnippetAppKit\\Foo::bar';", "\$a = 'Evt\\Kit\\Foo::bar';" ),
 			'binary strings'               => array( "\$a = b'SnippetAppKit\\Foo';\n\$b = B\"SnippetAppKit\\\\Foo\";", "\$a = b'Evt\\Kit\\Foo';\n\$b = B\"Evt\\\\Kit\\\\Foo\";" ),
 			'several names in one go'      => array( "namespace SnippetAppKit\\R;\nuse SnippetAppKit\\A;\n\\SnippetAppKit\\B::c( 'SnippetAppKit\\D' );", "namespace Evt\\Kit\\R;\nuse Evt\\Kit\\A;\n\\Evt\\Kit\\B::c( 'Evt\\Kit\\D' );" ),
@@ -72,7 +73,7 @@ final class NamespaceRewriterTest extends TestCase {
 	public static function kept(): array {
 		return array(
 			'relative name'                 => array( 'namespace\SnippetAppKit\Q::r();' ),
-			'double quotes with one \\'     => array( '$a = "SnippetAppKit\Foo";' ),
+			'escapes in double quotes'      => array( '$a = "SnippetAppKit\nombre"; $b = "SnippetAppKit\x41b"; $c = "SnippetAppKit\X4"; $d = "SnippetAppKit\e"; $e = "SnippetAppKit\\\\\\Foo";' ),
 			'text that names it'            => array( "\$a = 'Usa SnippetAppKit\\Foo';" ),
 			'name and something else'       => array( "\$a = 'SnippetAppKit\\Foo ';\n\$b = 'SnippetAppKit\\Foo::';\n\$c = 'SnippetAppKit\\\\';" ),
 			'interpolation'                 => array( '$a = "SnippetAppKit\\\\$x";' ),

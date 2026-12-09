@@ -25,6 +25,12 @@ final class Properties {
 	private const SPACE = 'Eje';
 
 	/**
+	 * The tokens that may name the kit and change: names and strings, never
+	 * comments, heredocs or nowdocs (R-5.3, R-5.4).
+	 */
+	private const NAMES = array( T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_CONSTANT_ENCAPSED_STRING );
+
+	/**
 	 * Lists the properties of comment removal that fail for a unit.
 	 *
 	 * The result parses (R-13.3.2), has no comments (R-4.3.1), keeps every
@@ -57,9 +63,11 @@ final class Properties {
 	 * Lists the properties of rewriting that fail for a unit.
 	 *
 	 * The result parses and keeps the same tokens, each with its type and
-	 * line; only the text of one that names the kit changes, and a bare
-	 * `SnippetAppKit` becomes a qualified name (R-5.6). Rewriting again
-	 * changes nothing (R-13.3.2).
+	 * line; only the text of a name or string that names the kit changes, and
+	 * a bare `SnippetAppKit` becomes a qualified name (R-5.6). No qualified
+	 * name of the kit is left, as the generator writes none inside the braces
+	 * of a group import (R-5.1), and rewriting again changes nothing
+	 * (R-13.3.2).
 	 *
 	 * @param string $code Unit in PHP mode, without `<?php`.
 	 * @return list<string> Problems, empty when every property holds.
@@ -74,6 +82,9 @@ final class Properties {
 		$problems = array();
 		if ( count( $before ) !== count( $after ) || array() !== array_filter( array_map( self::moved( ... ), $before, $after ), static fn ( bool $moved ): bool => ! $moved ) ) {
 			$problems[] = 'cambia un token que no nombra el kit, o el número de tokens, su tipo o su línea';
+		}
+		if ( array() !== array_filter( $after, static fn ( \PhpToken $token ): bool => $token->is( array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED ) ) && 1 === preg_match( '/^\\\\?snippetappkit(?:\\\\|$)/i', $token->text ) ) ) {
+			$problems[] = 'queda un nombre del kit sin reescribir';
 		}
 		if ( NamespaceRewriter::rewrite( $out, self::SPACE ) !== $out ) {
 			$problems[] = 'reescribir otra vez cambia algo';
@@ -150,7 +161,7 @@ final class Properties {
 	 * @return bool True if only a name of the kit changed, and how it may.
 	 */
 	private static function moved( \PhpToken $before, \PhpToken $after ): bool {
-		$kit  = false !== stripos( $before->text, 'SnippetAppKit' );
+		$kit  = false !== stripos( $before->text, 'SnippetAppKit' ) && $before->is( self::NAMES );
 		$type = $before->id === $after->id || ( $kit && $before->is( T_STRING ) && $after->is( T_NAME_QUALIFIED ) );
 		return $type && $before->line === $after->line && ( $kit || $before->text === $after->text );
 	}

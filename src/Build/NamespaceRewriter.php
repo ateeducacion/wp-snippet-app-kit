@@ -26,18 +26,28 @@ final class NamespaceRewriter {
 	private const KIT = 'snippetappkit';
 
 	/**
-	 * A string literal in single quotes that is a name of the kit: an
-	 * optional `b`, an optional leading separator, `SnippetAppKit`, one or
-	 * more segments and an optional `::method`. A separator is `\` or `\\`.
-	 * The second group is the first separator.
+	 * A segment of a name.
 	 */
-	private const SINGLE = '/^([bB]?\'(?:\\\\{1,2})?)snippetappkit(?=(\\\\{1,2})[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\\{1,2}[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*(?:::[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?\'$)/i';
+	private const SEGMENT = '[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*';
 
 	/**
-	 * The same in double quotes, where a separator is only `\\`: `\n` and the
-	 * like are escapes there.
+	 * What separates two segments in a string literal, by its quote. In
+	 * single quotes it is `\` or `\\`. In double quotes it is `\\`, or a `\`
+	 * that starts no escape: `\e`, `\f`, `\n`, `\r`, `\t`, `\v`, and `\x` or `\X`
+	 * before a hex digit (R-5.3). These are case-sensitive, as `\N` is no
+	 * escape; `\u{` cannot come before a segment.
 	 */
-	private const DOUBLE = '/^([bB]?"(?:\\\\\\\\)?)snippetappkit(?=(\\\\\\\\)[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\\\\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*(?:::[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)?"$)/i';
+	private const SEPARATORS = array(
+		"'" => '\\\\{1,2}',
+		'"' => '(?:\\\\\\\\|\\\\(?-i:(?![efnrtv]|[xX][0-9A-Fa-f])))',
+	);
+
+	/**
+	 * What joins the segments of the new name, and goes before it, in double
+	 * quotes, where a single `\` could start an escape with the app's
+	 * namespace. In single quotes it is the first separator of the string.
+	 */
+	private const JOINS = array( '"' => '\\\\' );
 
 	/**
 	 * Rewrites the names of the kit in code.
@@ -66,13 +76,23 @@ final class NamespaceRewriter {
 	}
 
 	/**
+	 * The tokens that name the kit where rewriting changes them.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of a file.
+	 * @return list<int> Their indices.
+	 */
+	public static function names( array $tokens ): array {
+		return array_keys( self::changes( $tokens, 'Kit' ) );
+	}
+
+	/**
 	 * Whether a file still names the kit where rewriting would (R-5.7).
 	 *
 	 * @param list<\PhpToken> $tokens Tokens of the file.
 	 * @return bool True if a name or string of the kit is left.
 	 */
 	public static function remains( array $tokens ): bool {
-		return array() !== self::changes( $tokens, 'Kit' );
+		return array() !== self::names( $tokens );
 	}
 
 	/**
@@ -150,8 +170,15 @@ final class NamespaceRewriter {
 	 * @return string|null The new literal, or null for any other.
 	 */
 	private static function literal( string $text, string $target ): ?string {
-		$pattern = '"' === ltrim( $text, 'bB' )[0] ? self::DOUBLE : self::SINGLE;
-		$moved   = preg_replace_callback( $pattern, static fn ( array $found ): string => $found[1] . str_replace( '\\', $found[2], $target ), $text ) ?? $text;
+		$quote     = ltrim( $text, 'bB' )[0];
+		$separator = self::SEPARATORS[ $quote ];
+		$pattern   = '/^([bB]?' . $quote . ')(' . $separator . ')?snippetappkit(?=(' . $separator . ')' . self::SEGMENT
+			. '(?:' . $separator . self::SEGMENT . ')*(?:::' . self::SEGMENT . ')?' . $quote . '$)/i';
+		$moved     = preg_replace_callback(
+			$pattern,
+			static fn ( array $found ): string => $found[1] . str_replace( '\\', self::JOINS[ $quote ] ?? $found[3], ( '' === $found[2] ? '' : '\\' ) . $target ),
+			$text
+		) ?? $text;
 		return $moved === $text ? null : $moved;
 	}
 

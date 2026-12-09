@@ -16,9 +16,10 @@ use SnippetAppKit\Manifest\Field;
  * Builds every bundle of a manifest in memory (§4).
  *
  * The steps follow ADR-0004: read and check each unit, rewrite the kit's
- * namespace (§5, ADR-0003), guard each declaration, join the units, guard the bundle, add the assets, strip the
- * comments, add header and footer, and check the postconditions (R-4.2.7).
- * Linting and writing are the CLI's (R-4.5.1, R-2.5.4).
+ * namespace (§5, ADR-0003), guard each declaration, join the units, guard
+ * the bundle, add the assets, strip the comments, add header and footer, and
+ * check the postconditions (R-4.2.7). Linting and writing are the CLI's
+ * (R-4.5.1, R-2.5.4).
  */
 final class Packer {
 

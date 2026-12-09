@@ -19,7 +19,7 @@ namespace SnippetAppKit\Tests\Support;
  */
 final class PhpGenerator {
 
-	private const COMMENTS = array( '/* c */', '/**/', "/* a\n b */", '/** d */', "// c\n", "# c\n", "#\n" );
+	private const COMMENTS = array( '/* c */', '/**/', "/* a\n b */", '/** d */', "// c\n", "# c\n", "#\n", '/* \\SnippetAppKit\\Kit */', "// SnippetAppKit\\Kit\n" );
 
 	private const SPACES = array( ' ', "\n", "\t", "\n\t" );
 
@@ -112,8 +112,8 @@ final class PhpGenerator {
 			0       => "#[Attr]·final·class·C{$n}·{·const·X·=·1·;·public·function·m·(·\$a·)·{·return·{$e}·;·}·}",
 			1       => "function·f{$n}·(·\$a·)·{·return·{$e}·;·}",
 			2       => "enum·E{$n}·:·string·{·case·A·=·'a'·;·}",
-			3       => "\$h{$n}·=·<<<EOT\n  /* not a comment */ # nor this {\$a}\n  EOT·;",
-			4       => "\$n{$n}·=·<<<'EOT'\n// nor this /* */\nEOT·;",
+			3       => "\$h{$n}·=·<<<EOT\n  /* not a comment */ # nor this {\$a} \\SnippetAppKit\\Kit\n  EOT·;",
+			4       => "\$n{$n}·=·<<<'EOT'\n// nor this /* */ SnippetAppKit\\Kit\nEOT·;",
 			5       => "?>\n<p>/* html */ <?= {$e} ?> # still html</p>\n<?php ",
 			6       => "if·(·{$e}·)·{·" . $this->statements( $depth + 1, 2 ) . '}',
 			7       => "echo·{$e}·;",

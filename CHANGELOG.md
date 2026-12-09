@@ -60,12 +60,18 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   versiones distintas del kit no compartan sus clases (§5, ADR-0003). Cambia
   los nombres del código, los de `namespace` y `use` (también el prefijo de un
   `use` agrupado), `boot` y `assets.setter`, y las cadenas cuyo contenido
-  entero es un nombre del kit, con `::método` o sin él. No toca comentarios,
-  heredoc ni nowdoc, nombres relativos (`namespace\SnippetAppKit\…`) ni
-  parecidos (`SnippetAppKitX`), propiedades, métodos ni claves de array. Si
-  después queda algún nombre del kit, el empaquetador se para sin escribir.
-  Como el kit todavía no tiene código de ejecución, los bundles de los
-  aplicativos no cambian.
+  entero es un nombre del kit, con `::método` o sin él (en comillas dobles,
+  `"SnippetAppKit\Foo"` también lo es, porque `\F` no es un escape). No toca
+  comentarios, heredoc ni nowdoc, nombres relativos
+  (`namespace\SnippetAppKit\…`) ni parecidos (`SnippetAppKitX`), alias,
+  propiedades, métodos ni claves de array. Si después queda algún nombre del
+  kit, el empaquetador se para sin escribir. Como la reescritura mira el
+  texto y no a qué apunta cada nombre, rechaza con fichero y línea las dos
+  formas en que cambiaría su significado: `use SnippetAppKit;` sin `as`, que
+  en el bundle importaría `Kit`, y `SnippetAppKit\Foo` sin `\` delante fuera
+  de un `use`, que PHP resuelve contra el namespace de la unidad. Como el kit
+  todavía no tiene código de ejecución, los bundles de los aplicativos no
+  cambian.
 - El tiempo de empaquetar crece en proporción al tamaño de cada unidad: una
   de 16 000 líneas con 8000 declaraciones se lee y se comprueba en menos de
   medio segundo.
@@ -98,13 +104,6 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   también falla («Interface not found», «Trait not found») si esa interfaz o
   ese trait dependen a su vez de otro, porque PHP ya no los adelanta, y el
   empaquetador tampoco lo detecta.
-- La reescritura del namespace mira el texto de cada nombre, no a qué apunta.
-  `SnippetAppKit\Foo` sin `\` delante pasa a `<Ns>\Kit\Foo` igual que
-  `\SnippetAppKit\Foo`, aunque PHP lo resuelva contra el namespace de la
-  unidad. Con un `use SnippetAppKit;` delante, que funcionaba, deja de
-  funcionar, porque el `use` pasa a importar `Kit`. Escriba
-  `\SnippetAppKit\Foo` o importe el namespace que use
-  (`use SnippetAppKit\Runtime;`).
 - La comprobación de nombres cortos solo mira el propio bundle. Code Snippets
   3.9.6 también rechaza una clase o función que se llame como una que ya
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
