@@ -194,6 +194,102 @@ jobs:
       - name: Mutantes con nombre
         run: php scripts/mutation.php
 
+  consumers:
+    name: consumers ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [eventos, formacion, procedimientos, psicologia-educativa, privado]
+    env:
+      APP: ${{ matrix.app }}
+      # `secrets` cannot be read in an `if`. Pull requests from forks and
+      # Dependabot get no secrets, so they skip the private app (R-14.3).
+      PRIVATE_TOKEN: ${{ secrets.CONSUMERS_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kit
+          persist-credentials: false
+      - id: clone
+        if: matrix.app != 'privado' || env.PRIVATE_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The name of the private app is a secret too (R-4.7.3).
+          repository: ${{ matrix.app == 'privado' && secrets.CONSUMERS_PRIVATE_REPO || format('ateeducacion/wp-{0}', matrix.app) }}
+          token: ${{ matrix.app == 'privado' && env.PRIVATE_TOKEN || github.token }}
+          ref: main
+          path: app
+          persist-credentials: false
+      - if: steps.clone.outcome == 'success'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      # The kit of this checkout, installed as a path repository, generates the
+      # bundles of the app's main. Until the app has its own snippet-app.json,
+      # the kit's copy of it stands in and the result only informs (R-14.3).
+      # The private app prints only the verdict and the counts (R-4.7.3).
+      - name: Bundles del main con este kit
+        if: steps.clone.outcome == 'success'
+        working-directory: app
+        run: |
+          summary() {
+            printf '| Aplicativo | Migrado | Veredicto | Bundles iguales al versionado |\n|---|---|---|---|\n| %s | %s |\n' "$APP" "$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          log=/dev/stdout
+          if [ "$APP" = privado ]; then
+            log=/dev/null
+          fi
+          migrated=no
+          if [ -f snippet-app.json ]; then
+            migrated=sí
+          elif [ -f "../kit/tests/fixtures/consumers/$APP/snippet-app.json" ]; then
+            cp "../kit/tests/fixtures/consumers/$APP/snippet-app.json" .
+          else
+            summary 'no | sin snippet-app.json | -'
+            exit 0
+          fi
+          composer config platform.php 8.3.0
+          composer config repositories.kit '{"type": "path", "url": "../kit", "options": {"symlink": true}}'
+          if ! composer require --dev --no-interaction --no-progress 'ateeducacion/wp-snippet-app-kit:*@dev' > "$log" 2>&1; then
+            summary "$migrated | el kit no se instala | -"
+            [ "$migrated" = no ]
+            exit
+          fi
+          mapfile -t outputs < <(jq -r '.bundles[].output' snippet-app.json)
+          mkdir -p "$RUNNER_TEMP/versioned"
+          for i in "${!outputs[@]}"; do
+            cp "${outputs[$i]}" "$RUNNER_TEMP/versioned/$i" 2> /dev/null || true
+          done
+          code=0
+          vendor/bin/snippet-app bundle > "$log" 2> "$RUNNER_TEMP/diagnostics" || code=$?
+          if [ "$APP" != privado ]; then
+            cat "$RUNNER_TEMP/diagnostics"
+          fi
+          same=0
+          for i in "${!outputs[@]}"; do
+            if cmp -s "${outputs[$i]}" "$RUNNER_TEMP/versioned/$i"; then
+              same=$((same + 1))
+            fi
+          done
+          counts="$same de ${#outputs[@]}"
+          case "$code" in
+            0) verdict='bundles generados' ;;
+            1) verdict="$(wc -l < "$RUNNER_TEMP/diagnostics") diagnóstico(s)" ; counts='-' ;;
+            *) verdict="sale con $code" ; counts='-' ;;
+          esac
+          summary "$migrated | $verdict | $counts"
+          [ "$migrated" = no ] || [ "$code" = 0 ]
+      - name: Sin token para el aplicativo privado
+        if: steps.clone.outcome == 'skipped'
+        run: |
+          printf '| Aplicativo | Migrado | Veredicto | Bundles iguales al versionado |\n|---|---|---|---|\n| %s | - | sin token, no se clona | - |\n' "$APP" >> "$GITHUB_STEP_SUMMARY"
+
   workflows:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -215,7 +311,7 @@ jobs:
 
   summary:
     if: always()
-    needs: [matrix, golden, wordpress, verify, workflows]
+    needs: [matrix, golden, wordpress, verify, consumers, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -226,6 +322,7 @@ jobs:
           GOLDEN: ${{ needs.golden.result }}
           WORDPRESS: ${{ needs.wordpress.result }}
           VERIFY: ${{ needs.verify.result }}
+          CONSUMERS: ${{ needs.consumers.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
         run: |
           {
@@ -235,8 +332,9 @@ jobs:
             echo "| golden | $GOLDEN |"
             echo "| wordpress | $WORDPRESS |"
             echo "| verify | $VERIFY |"
+            echo "| consumers | $CONSUMERS |"
             echo "| workflows | $WORKFLOWS |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$MATRIX" "$GOLDEN" "$WORDPRESS" "$VERIFY" "$WORKFLOWS"; do
+          for result in "$MATRIX" "$GOLDEN" "$WORDPRESS" "$VERIFY" "$CONSUMERS" "$WORKFLOWS"; do
             [ "$result" = success ] || exit 1
           done
