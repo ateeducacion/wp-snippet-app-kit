@@ -39,10 +39,10 @@ final class PostconditionTest extends TestCase {
 	 * Good bundles pass.
 	 */
 	public function test_good_bundles(): void {
-		$this->assertSame( array(), Postconditions::check( self::bundle(), self::header(), 'evt' ) );
-		$this->assertSame( array(), Postconditions::check( self::header() . "\n// phpcs:enable\n", self::header(), null ) );
+		$this->assertSame( array(), Postconditions::check( self::bundle(), self::header(), 'evt', 'Evt' ) );
+		$this->assertSame( array(), Postconditions::check( self::header() . "\n// phpcs:enable\n", self::header(), null, 'Evt' ) );
 		$tab = Assembler::src( self::header(), 'evt', array( "namespace\tEvt;\n\$a = 1;" ), '', array(), 'Evt\\App::boot' );
-		$this->assertSame( array(), Postconditions::check( $tab, self::header(), 'evt' ) );
+		$this->assertSame( array(), Postconditions::check( $tab, self::header(), 'evt', 'Evt' ) );
 	}
 
 	/**
@@ -77,6 +77,6 @@ final class PostconditionTest extends TestCase {
 	 */
 	#[DataProvider( 'broken' )]
 	public function test_broken( callable $damage, ?string $prefix, string $expected ): void {
-		$this->assertSame( array( $expected ), Postconditions::check( $damage( self::bundle() ), self::header(), $prefix ) );
+		$this->assertSame( array( $expected ), Postconditions::check( $damage( self::bundle() ), self::header(), $prefix, 'Evt' ) );
 	}
 }

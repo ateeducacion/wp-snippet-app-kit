@@ -53,7 +53,7 @@ final class UnitReader {
 			self::opening( $code, $tokens ),
 			self::ending( $tokens ),
 			self::broken( $parses, $start, $tokens ),
-			self::kit( $tokens ),
+			self::kit( $tokens, $app_namespace ),
 			self::rewritten( $tokens ),
 			self::forbidden( $tokens ),
 			self::top_level( $tokens ),
@@ -104,24 +104,26 @@ final class UnitReader {
 
 	/**
 	 * Names of the kit's development code, which the postcondition of
-	 * R-2.3.2 would reject in the bundle.
+	 * R-2.3.2 would reject in the bundle, also as `<Ns>\Kit\…`.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @param list<\PhpToken> $tokens        Tokens of the unit.
+	 * @param string          $app_namespace The app's root namespace.
 	 * @return array<int, array{int, string}> Line and message of each.
 	 */
-	private static function kit( array $tokens ): array {
+	private static function kit( array $tokens, string $app_namespace ): array {
+		$pattern = Postconditions::development( $app_namespace );
 		$imports = Scopes::statements( $tokens );
 		$aliases = Scopes::aliases( $tokens );
 		$spaces  = Scopes::spaces( $tokens );
 		$lines   = array_merge(
-			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
-			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases ), ARRAY_FILTER_USE_BOTH ) ),
+			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( $pattern, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases, $pattern ), ARRAY_FILTER_USE_BOTH ) ),
 			// A guard names what it guards: `class Build` in `namespace SnippetAppKit`.
 			array_map(
 				static fn ( int $i ): int => $tokens[ $i ]->line,
 				array_filter(
 					array_diff( Tokens::indices( $tokens, array( T_CLASS, T_FUNCTION ) ), Scopes::bodies( $tokens ) ),
-					static fn ( int $i ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, Scopes::in( $spaces, $i ) . '\\' . $tokens[ Tokens::next( $tokens, $i ) ]->text )
+					static fn ( int $i ): bool => 1 === preg_match( $pattern, Scopes::in( $spaces, $i ) . '\\' . $tokens[ Tokens::next( $tokens, $i ) ]->text )
 				)
 			)
 		);
@@ -151,13 +153,14 @@ final class UnitReader {
 	 * @param \PhpToken             $token   The token.
 	 * @param string                $space   The namespace it is in.
 	 * @param array<string, string> $aliases What the unit imports, by alias.
+	 * @param string                $pattern Postconditions::development().
 	 * @return bool Whether it does, outside a comment.
 	 */
-	private static function names_kit( \PhpToken $token, string $space, array $aliases ): bool {
+	private static function names_kit( \PhpToken $token, string $space, array $aliases, string $pattern ): bool {
 		return match ( true ) {
 			$token->is( array( T_COMMENT, T_DOC_COMMENT ) ) => false,
-			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text . ' ' . Scopes::resolve( $token->text, $space, $aliases ) ),
-			default => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ),
+			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( $pattern, $token->text . ' ' . Scopes::resolve( $token->text, $space, $aliases ) ),
+			default => 1 === preg_match( $pattern, $token->text ),
 		};
 	}
 

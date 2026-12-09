@@ -24,7 +24,7 @@ final class HtmlBundleTest extends TestCase {
 	 * @return array{string, list<string>} Bundle and formatted diagnostics.
 	 */
 	private static function build( array $files ): array {
-		[ $bundle, $diagnostics ] = HtmlBundle::build( TempDir::project( $files ), "HEADER\n", 'help/index.html', 'help/img', 'eje_help' );
+		[ $bundle, $diagnostics ] = HtmlBundle::build( TempDir::project( $files ), "HEADER\n", 'help/index.html', 'help/img', 'eje_help', 'Eje' );
 		return array( $bundle, array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
 	}
 
@@ -75,9 +75,9 @@ final class HtmlBundleTest extends TestCase {
 				'b.webp:1: ninguna imagen de page.html la usa',
 				'page.html:2: nombra `mia.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
 			),
-			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', '.', 'eje_help' )[1] )
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', '.', 'eje_help', 'Eje' )[1] )
 		);
-		$this->assertSame( array(), HtmlBundle::build( $root, "H\n", 'help/index.html', 'help/', 'eje_help' )[1] );
+		$this->assertSame( array(), HtmlBundle::build( $root, "H\n", 'help/index.html', 'help/', 'eje_help', 'Eje' )[1] );
 	}
 
 	/**
@@ -98,7 +98,7 @@ final class HtmlBundleTest extends TestCase {
 				'img/b.webp'    => 'w',
 			)
 		);
-		[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help.html', './img/', 'eje_help' );
+		[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help.html', './img/', 'eje_help', 'Eje' );
 		$this->assertStringContainsString( "return '<img src=\"data:image/png;base64,cA==\"><IMG src=\"data:image/png;base64,cA==\" alt=x><img src=\"data:image/png;base64,cA==\"><img src=\"data:image/png;base64,cA==\">';", $bundle );
 		$this->assertSame( array( 'img/b.webp:1: ninguna imagen de help.html la usa' ), array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics ) );
 		$this->assertSame(
@@ -110,7 +110,7 @@ final class HtmlBundleTest extends TestCase {
 				'page.html:6: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
 				'page.html:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 			),
-			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help' )[1] )
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help', 'Eje' )[1] )
 		);
 	}
 

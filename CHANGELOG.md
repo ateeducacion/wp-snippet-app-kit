@@ -64,7 +64,8 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   `"SnippetAppKit\Foo"` también lo es, porque `\F` no es un escape). No toca
   comentarios, heredoc ni nowdoc, nombres relativos
   (`namespace\SnippetAppKit\…`) ni parecidos (`SnippetAppKitX`), alias,
-  propiedades, métodos ni claves de array. Si después queda algún nombre del
+  propiedades, métodos ni la clave de array `'SnippetAppKit'` (una clave que
+  sea un nombre completo del kit sí cambia, como cualquier otra cadena). Si después queda algún nombre del
   kit, el empaquetador se para sin escribir. Como la reescritura mira el
   texto y no a qué apunta cada nombre, rechaza con fichero y línea las dos
   formas en que cambiaría su significado: `use SnippetAppKit;` sin `as`, que

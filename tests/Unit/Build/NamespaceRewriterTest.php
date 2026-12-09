@@ -100,6 +100,26 @@ final class NamespaceRewriterTest extends TestCase {
 	}
 
 	/**
+	 * A string that PCRE cannot check stops the packer instead of passing
+	 * for one that does not name the kit, which R-5.7 would then miss too.
+	 */
+	public function test_regular_expression_error(): void {
+		$jit   = (string) ini_get( 'pcre.jit' );
+		$limit = (string) ini_get( 'pcre.backtrack_limit' );
+		// phpcs:disable WordPress.PHP.IniSet.Risky -- PCRE has to fail here, and both values go back.
+		ini_set( 'pcre.jit', '0' );
+		ini_set( 'pcre.backtrack_limit', '1' );
+		try {
+			$this->expectExceptionObject( new \RuntimeException( 'no se pudo comprobar si una cadena nombra el kit: Backtrack limit exhausted' ) );
+			NamespaceRewriter::rewrite( "\$a = 'SnippetAppKit\\Foo';", 'Evt' );
+		} finally {
+			ini_set( 'pcre.jit', $jit );
+			ini_set( 'pcre.backtrack_limit', $limit );
+		}
+		// phpcs:enable
+	}
+
+	/**
 	 * An app with a namespace of two segments.
 	 */
 	public function test_long_namespace(): void {

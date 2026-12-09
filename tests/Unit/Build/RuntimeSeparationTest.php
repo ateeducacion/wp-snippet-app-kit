@@ -44,7 +44,17 @@ final class RuntimeSeparationTest extends TestCase {
 	public function test_rejected( string $code ): void {
 		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Evt', '1.0.0' );
 		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n" . $code ), '', array(), 'Evt\\App::boot' );
-		$this->assertSame( array( 'nombra código de desarrollo del kit (R-2.3.2)', 'queda un nombre del kit sin reescribir (R-5.7)' ), Postconditions::check( $bundle, $header, 'evt' ) );
+		$this->assertSame( array( 'nombra código de desarrollo del kit (R-2.3.2)', 'queda un nombre del kit sin reescribir (R-5.7)' ), Postconditions::check( $bundle, $header, 'evt', 'Evt' ) );
+	}
+
+	/**
+	 * R-2.3.2: rewriting moves them to `<Ns>\Kit`, and the bundle is checked
+	 * under that name too.
+	 */
+	public function test_rejected_once_rewritten(): void {
+		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Evt', '1.0.0' );
+		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n\\Evt\\Kit\\Cli\\Main::run( 'Evt\\\\Kit\\\\Dev' );" ), '', array(), 'Evt\\App::boot' );
+		$this->assertSame( array( 'nombra código de desarrollo del kit (R-2.3.2)' ), Postconditions::check( $bundle, $header, 'evt', 'Evt' ) );
 	}
 
 	/**
@@ -52,8 +62,8 @@ final class RuntimeSeparationTest extends TestCase {
 	 */
 	public function test_similar_names(): void {
 		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Evt', '1.0.0' );
-		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n\$a = 'Usa SnippetAppKit\\Builder y SnippetAppKitX\\Build';\n\\Evt\\Build\\X::y();" ), '', array(), 'Evt\\App::boot' );
-		$this->assertSame( array(), Postconditions::check( $bundle, $header, 'evt' ) );
+		$bundle = Assembler::src( $header, 'evt', array( "namespace Evt;\n\$a = 'Usa SnippetAppKit\\Builder y SnippetAppKitX\\Build';\n\\Evt\\Build\\X::y();\n\\Other\\Kit\\Build\\X::y();" ), '', array(), 'Evt\\App::boot' );
+		$this->assertSame( array(), Postconditions::check( $bundle, $header, 'evt', 'Evt' ) );
 	}
 
 	/**
@@ -67,10 +77,11 @@ final class RuntimeSeparationTest extends TestCase {
 		$root = TempDir::project(
 			array(
 				'CHANGELOG.md'                      => "## [1.0.0]\n",
-				'src/Evt/load-order.php'            => "<?php\nreturn array( 'A.php', 'B.php' );\n",
+				'src/Evt/load-order.php'            => "<?php\nreturn array( 'A.php', 'B.php', 'C.php' );\n",
 				'src/Evt/A.php'                     => "<?php\nnamespace Evt;\nuse SnippetAppKit\\{Manifest\\Field};\nuse SnippetAppKit as K;\n// SnippetAppKit\\Cli\n\\SnippetAppKit\\Build\\Packer::pack( '', array() );\nconst X = 'SnippetAppKit\\\\Dev';\nK\\Cli\\Main::run();\n",
 				'src/Evt/B.php'                     => "<?php\nnamespace SnippetAppKit;\nclass Build {}\n",
-				'assets/js/a.js'                    => "SnippetAppKit.Cli\nSnippetAppKit\\Cli",
+				'assets/js/a.js'                    => "SnippetAppKit.Cli\nSnippetAppKit\\Cli\nEvt\\Kit\\Dev",
+				'src/Evt/C.php'                     => "<?php\nnamespace Evt;\n\n\\Evt\\Kit\\Manifest\\Field::text();\n",
 				'assets/css/SnippetAppKit\\Cli.css' => 'a{}',
 			)
 		);
@@ -78,12 +89,14 @@ final class RuntimeSeparationTest extends TestCase {
 			array(
 				'assets/css/SnippetAppKit\\Cli.css:1: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'assets/js/a.js:2: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'assets/js/a.js:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:6: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/A.php:8: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 				'src/Evt/B.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'src/Evt/C.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
 			),
 			array_map(
 				static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(),
@@ -104,7 +117,7 @@ final class RuntimeSeparationTest extends TestCase {
 			)
 		);
 		$this->expectExceptionObject( new \RuntimeException( 'snippets/evt.php: nombra código de desarrollo del kit (R-2.3.2)' ) );
-		Postconditions::enforce( 'snippets/evt.php', "<?php\n\\SnippetAppKit\\Cli\\Main::run();\n", "<?php\n", null );
+		Postconditions::enforce( 'snippets/evt.php', "<?php\n\\SnippetAppKit\\Cli\\Main::run();\n", "<?php\n", null, 'Evt' );
 	}
 
 	/**

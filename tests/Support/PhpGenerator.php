@@ -131,7 +131,7 @@ final class PhpGenerator {
 	 */
 	private function expression( int $depth ): string {
 		$inner = 0 === $depth ? '$a' : $this->expression( $depth - 1 );
-		return match ( $this->random->getInt( 0, 0 === $depth ? 5 : 14 ) ) {
+		return match ( $this->random->getInt( 0, 0 === $depth ? 5 : 16 ) ) {
 			0       => '$a',
 			1       => '1',
 			2       => "'s /* c */ # d'",
@@ -146,6 +146,8 @@ final class PhpGenerator {
 			11      => "\$a·instanceof·Foo·?·{$inner}·:·1",
 			12      => "'SnippetAppKit\\Kit\\Util::name'",
 			13      => '"\\\\SnippetAppKit\\\\Kit"',
+			14      => '\\SnippetAppKitX\\Foo·::·a·(·)·.·\\Foo\\SnippetAppKit\\Bar·::·b·(·)',
+			15      => "'Usa SnippetAppKit\\Kit'",
 			default => "\$a·?·{$inner}·:·2",
 		};
 	}

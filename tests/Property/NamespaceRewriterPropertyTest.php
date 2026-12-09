@@ -20,6 +20,6 @@ final class NamespaceRewriterPropertyTest extends TestCase {
 	 * tests/fixtures/fuzz/.
 	 */
 	public function test_properties(): void {
-		$this->assertSame( array(), Properties::failures( Properties::rewrite( ... ) ) );
+		$this->assertSame( array(), Properties::failures( Properties::rewrite( ... ), Properties::rewritten( ... ) ) );
 	}
 }

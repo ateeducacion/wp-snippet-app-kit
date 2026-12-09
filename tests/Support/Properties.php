@@ -93,23 +93,33 @@ final class Properties {
 	}
 
 	/**
-	 * The units whose bundle code does not pass `php -l` (R-13.3.2): rewritten
-	 * and without comments, as the packer leaves them. `php -l` also
+	 * The units whose result does not pass `php -l` (R-13.3.2). `php -l` also
 	 * compiles, and a namespace that is not the first statement, for one,
 	 * parses but does not compile. One `php -l` checks them all.
 	 *
-	 * @param list<string> $units Units in PHP mode, without `<?php`.
+	 * @param list<string>             $units     Units in PHP mode, without `<?php`.
+	 * @param callable(string): string $operation What to lint of each unit.
 	 * @return list<int> Index of each that fails.
 	 */
-	public static function unlinted( array $units ): array {
+	public static function unlinted( array $units, callable $operation ): array {
 		$dir   = TempDir::create();
 		$files = array();
 		foreach ( $units as $i => $unit ) {
 			$files[ $i ] = "{$dir}/{$i}.php";
-			file_put_contents( $files[ $i ], '<?php ' . CommentStripper::strip( NamespaceRewriter::rewrite( $unit, self::SPACE ) ) );
+			file_put_contents( $files[ $i ], '<?php ' . $operation( $unit ) );
 		}
 		$run = Process::run( array_merge( array( PHP_BINARY, '-d', 'display_errors=stderr', '-l' ), $files ) );
 		return array_keys( array_filter( $files, static fn ( string $file ): bool => str_contains( $run['stdout'] . $run['stderr'], 'Errors parsing ' . $file . "\n" ) ) );
+	}
+
+	/**
+	 * A unit rewritten for the app of the property suite.
+	 *
+	 * @param string $unit Unit in PHP mode, without `<?php`.
+	 * @return string The unit with `Eje\Kit` for the kit.
+	 */
+	public static function rewritten( string $unit ): string {
+		return NamespaceRewriter::rewrite( $unit, self::SPACE );
 	}
 
 	/**
@@ -118,9 +128,10 @@ final class Properties {
 	 * once fixed (R-13.3.3).
 	 *
 	 * @param callable(string): list<string> $properties The properties of one unit.
+	 * @param callable(string): string       $operation  What `php -l` checks of each unit.
 	 * @return list<string> What the first unit breaks and where it is; empty if none.
 	 */
-	public static function failures( callable $properties ): array {
+	public static function failures( callable $properties, callable $operation ): array {
 		$seed      = PhpGenerator::seed();
 		$generator = new PhpGenerator( $seed );
 		$units     = array();
@@ -128,7 +139,7 @@ final class Properties {
 			$units[] = $generator->unit();
 		}
 		$found = array_filter( array_map( $properties, $units ) );
-		foreach ( self::unlinted( $units ) as $i ) {
+		foreach ( self::unlinted( $units, $operation ) as $i ) {
 			$found[ $i ] = array_merge( $found[ $i ] ?? array(), array( 'el resultado no pasa `php -l`' ) );
 		}
 		if ( array() === $found ) {
@@ -158,10 +169,12 @@ final class Properties {
 	 *
 	 * @param \PhpToken $before The token before rewriting.
 	 * @param \PhpToken $after  The same token after it.
-	 * @return bool True if only a name of the kit changed, and how it may.
+	 * @return bool True if only a name or string that starts with the kit
+	 *              changed, and how it may: not `Foo\SnippetAppKit\Bar`,
+	 *              `SnippetAppKitX` or a text that names the kit.
 	 */
 	private static function moved( \PhpToken $before, \PhpToken $after ): bool {
-		$kit  = false !== stripos( $before->text, 'SnippetAppKit' ) && $before->is( self::NAMES );
+		$kit  = 1 === preg_match( '/^(?:[bB]?[\'"])?\\\\{0,2}snippetappkit(?![A-Za-z0-9_\x80-\xff])/i', $before->text ) && $before->is( self::NAMES );
 		$type = $before->id === $after->id || ( $kit && $before->is( T_STRING ) && $after->is( T_NAME_QUALIFIED ) );
 		return $type && $before->line === $after->line && ( $kit || $before->text === $after->text );
 	}

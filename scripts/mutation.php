@@ -119,8 +119,8 @@ const MUTANTS = array(
 		'name'   => 'código de desarrollo dentro del bundle',
 		'breaks' => 'R-2.3.2',
 		'file'   => 'src/Build/Postconditions.php',
-		'from'   => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 1 === preg_match(',
-		'to'     => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 2 === preg_match(',
+		'from'   => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 1 === preg_match( self::development( $space ), $bundle ),',
+		'to'     => '\'nombra código de desarrollo del kit (R-2.3.2)\' => 2 === preg_match( self::development( $space ), $bundle ),',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_rejected', 'SnippetAppKit\\Tests\\Unit\\Build\\RuntimeSeparationTest::test_packer_stops' ),
 	),
 	array(

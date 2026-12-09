@@ -19,12 +19,6 @@ use SnippetAppKit\Manifest\Diagnostic;
  */
 final class Postconditions {
 
-	/**
-	 * A name of the kit's development code, which never reaches a bundle
-	 * (R-2.3.2), with one `\` or two, as in a string; `MySnippetAppKit` is
-	 * another name.
-	 */
-	public const DEVELOPMENT = '/\bsnippetappkit\\\\{1,2}(build|dev|manifest|cli)\b/i';
 
 	/**
 	 * The problem of something the app writes that names the kit's
@@ -33,6 +27,20 @@ final class Postconditions {
 	public const NAMES = 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción';
 
 	private const FOOTER_COMMENT = '// phpcs:enable';
+
+	/**
+	 * The pattern of a name of the kit's development code, which never
+	 * reaches a bundle (R-2.3.2): under `SnippetAppKit`, or under `<Ns>\Kit`,
+	 * where rewriting moves it (R-5.1). With one `\` or two, as in a string;
+	 * `MySnippetAppKit` is another name.
+	 *
+	 * @param string $space The app's namespace, `<Ns>`: one PHP name, as the
+	 *                      schema requires (R-3.1), with nothing to quote.
+	 * @return string A regular expression.
+	 */
+	public static function development( string $space ): string {
+		return '/\b(?:snippetappkit|' . $space . '\\\\{1,2}kit)\\\\{1,2}(build|dev|manifest|cli)\b/i';
+	}
 
 	/**
 	 * A bundle that passes every postcondition (R-4.5.4).
@@ -44,11 +52,12 @@ final class Postconditions {
 	 * @param string      $bundle The bundle.
 	 * @param string      $header Its header.
 	 * @param string|null $prefix As for check().
+	 * @param string      $space  As for check().
 	 * @return string The bundle.
 	 * @throws \RuntimeException If a postcondition fails.
 	 */
-	public static function enforce( string $output, string $bundle, string $header, ?string $prefix ): string {
-		$failures = self::check( $bundle, $header, $prefix );
+	public static function enforce( string $output, string $bundle, string $header, ?string $prefix, string $space ): string {
+		$failures = self::check( $bundle, $header, $prefix, $space );
 		return array() === $failures ? $bundle : throw new \RuntimeException( $output . ': ' . implode( '; ', $failures ) );
 	}
 
@@ -56,14 +65,16 @@ final class Postconditions {
 	 * One problem for each line of a text that names the kit's development
 	 * code (R-2.3.2).
 	 *
-	 * @param string $path Its path.
-	 * @param string $text The text.
+	 * @param string $path  Its path.
+	 * @param string $text  The text.
+	 * @param string $space The app's namespace, `<Ns>`.
 	 * @return list<Diagnostic> The problems.
 	 */
-	public static function lines( string $path, string $text ): array {
+	public static function lines( string $path, string $text, string $space ): array {
+		$pattern = self::development( $space );
 		return array_map(
 			static fn ( int $i ): Diagnostic => new Diagnostic( $path, $i + 1, self::NAMES ),
-			array_keys( array_filter( explode( "\n", $text ), static fn ( string $line ): bool => 1 === preg_match( self::DEVELOPMENT, $line ) ) )
+			array_keys( array_filter( explode( "\n", $text ), static fn ( string $line ): bool => 1 === preg_match( $pattern, $line ) ) )
 		);
 	}
 
@@ -74,9 +85,10 @@ final class Postconditions {
 	 * @param string      $header The header it must start with.
 	 * @param string|null $prefix `prefix` of the manifest for a `src` bundle,
 	 *                            whose guards are checked; null for `html`.
+	 * @param string      $space  `namespace` of the manifest, `<Ns>`.
 	 * @return list<string> What is wrong, or nothing.
 	 */
-	public static function check( string $bundle, string $header, ?string $prefix ): array {
+	public static function check( string $bundle, string $header, ?string $prefix, string $space ): array {
 		try {
 			$tokens = Tokens::parse( $bundle );
 		} catch ( \CompileError $error ) {
@@ -92,7 +104,7 @@ final class Postconditions {
 					'no empieza por su cabecera' => ! str_starts_with( $bundle, $header ),
 					'falta la guarda de ABSPATH y de doble evaluación tras el primer namespace' => null !== $prefix && ! self::guarded( substr( $bundle, strlen( $header ) ), $prefix ),
 					'quedan comentarios'         => array() !== $comments,
-					'nombra código de desarrollo del kit (R-2.3.2)' => 1 === preg_match( self::DEVELOPMENT, $bundle ),
+					'nombra código de desarrollo del kit (R-2.3.2)' => 1 === preg_match( self::development( $space ), $bundle ),
 					'queda un nombre del kit sin reescribir (R-5.7)' => NamespaceRewriter::remains( $tokens ),
 				)
 			)

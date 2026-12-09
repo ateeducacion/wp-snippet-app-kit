@@ -40,9 +40,10 @@ final class HtmlBundle {
 	 * @param string $html     `html` of the bundle: path of the page.
 	 * @param string $images   `images`: path of the directory of its images.
 	 * @param string $getter `function`: name of the function that returns it.
+	 * @param string $space  `namespace` of the manifest, `<Ns>`.
 	 * @return array{string, list<Diagnostic>} The bundle, and the problems.
 	 */
-	public static function build( string $root, string $header, string $html, string $images, string $getter ): array {
+	public static function build( string $root, string $header, string $html, string $images, string $getter, string $space ): array {
 		$images = Files::normal( $images );
 		$page   = Files::read( $root . '/' . $html );
 		// Only its images: the directory may be the page's own, or the root.
@@ -58,7 +59,7 @@ final class HtmlBundle {
 			self::emptiness( $html, $page ),
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
-			Postconditions::lines( $html, $page ),
+			Postconditions::lines( $html, $page, $space ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
 			self::elsewhere( $html, explode( "\n", (string) preg_replace_callback( self::SOURCE, static fn ( array $source ): string => str_repeat( "\n", substr_count( $source[0], "\n" ) ), $page ) ), $files ),
 			array_map(
