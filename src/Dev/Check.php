@@ -51,7 +51,7 @@ final class Check {
 			array_map( static fn ( array $item ): string => ( $item[1] ? '✓' : '✗' ) . ' Primera pasada: ' . $item[0], $loaded ),
 			array_map( static fn ( array $verdict ): string => '' === $verdict[1] ? '✓ ' . $verdict[0] : '✗ ' . $verdict[0] . ': ' . $verdict[1], $verdicts )
 		);
-		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es): los snippets no sobreviven al guardado de Code Snippets.', $failed ) ), true );
+		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es) de las de arriba.', $failed ) ), true );
 	}
 
 	/**
@@ -66,7 +66,7 @@ final class Check {
 		return match ( $kind ) {
 			'functions' => function_exists( $name ),
 			'constants' => defined( $name ),
-			'classes' => class_exists( $name ),
+			'classes' => class_exists( $name ) || interface_exists( $name ),
 			default => $plugin->registered( $kind, $name ),
 		};
 	}

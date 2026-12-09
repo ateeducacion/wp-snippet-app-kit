@@ -43,9 +43,11 @@ final class Sync {
 		$clashes  = self::clashes( array_column( $snippets, 'name' ), array_column( $headers, 'name' ) );
 		$stored   = array_column( $snippets, null, 'name' );
 		return array_map(
-			static fn ( string $file, string|false $code, array $header ): array => array( 'file' => $file ) + (
-				false === $code ? self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ) : self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag )
-			),
+			static fn ( string $file, string|false $code, array $header ): array => array( 'file' => $file ) + match ( true ) {
+				false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ),
+				1 !== preg_match( '//u', $code ) => self::result( '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
+				default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
+			},
 			$files,
 			$codes,
 			$headers
@@ -68,16 +70,15 @@ final class Sync {
 	}
 
 	/**
-	 * The snippet files of a directory, as `glob( '<dir>/*.php' )` gives them.
+	 * The snippet files of a directory, those of `glob( '<dir>/*.php' )` in
+	 * its order, as in the apps' sync today: no hidden ones, and none if the
+	 * directory does not exist or cannot be listed.
 	 *
-	 * @param string $dir Its path.
-	 * @return list<string> Their names, sorted by bytes; none if it does not exist.
+	 * @param string $dir Its path, which may have `*`, `?` or `[` in it.
+	 * @return list<string> Their names.
 	 */
 	private static function files( string $dir ): array {
-		$names = is_dir( $dir ) ? array_keys( iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::KEY_AS_FILENAME | \FilesystemIterator::SKIP_DOTS ) ) ) : array();
-		$files = array_filter( $names, static fn ( string $name ): bool => 1 === preg_match( '/^[^.].*\.php$/', $name ) );
-		sort( $files, SORT_STRING );
-		return $files;
+		return array_keys( iterator_to_array( new \GlobIterator( addcslashes( $dir, '\\*?[' ) . '/*.php', \FilesystemIterator::KEY_AS_FILENAME ) ) );
 	}
 
 	/**

@@ -103,8 +103,9 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   snippet existente se reconoce por su nombre exacto y solo se guarda si su
   huella cambió; uno bloqueado cuyo código cambió da error sin tocarse. Un
   nombre que comparten dos ficheros, o dos snippets de la tabla, también es un
-  error, porque no dice cuál es cuál; hoy gana el último sin avisar. Cada
-  fichero va por separado, y un error en uno no deshace los demás. Se carga
+  error, porque no dice cuál es cuál (hoy gana el último sin avisar), y lo
+  mismo un fichero que no está en UTF-8, que WordPress no guardaría (ADR-0007).
+  Cada fichero va por separado, y un error en uno no deshace los demás. Se carga
   con un solo `require` de `src/Dev/load.php`, sin el autoload de Composer.
 
 ### Limitaciones conocidas

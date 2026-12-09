@@ -190,16 +190,26 @@ final class SyncDecisionTest extends TestCase {
 				'x.txt'     => self::FILE,
 				'c.php.bak' => self::FILE,
 				'C.php'     => "<?php\n// Snippet Name: EVT C\n",
+				'l.php'     => "<?php\n// Snippet Name: EVT L\necho '\xe9';\n",
 				'sub/s.php' => self::FILE,
 			)
 		);
 		symlink( $dir . '/missing', $dir . '/z.php' );
 		$results = Sync::run( new FakePlugin(), $dir, 'evt' );
-		$this->assertSame( array( 'C.php', 'a.php', 'b.php', 'n.php', 'z.php' ), array_column( $results, 'file' ) );
+		$this->assertSame( array( 'C.php', 'a.php', 'b.php', 'l.php', 'n.php', 'z.php' ), array_column( $results, 'file' ) );
 		$this->assertSame( array( 'EVT C', 'EVT A', 'EVT B' ), array_column( array_slice( $results, 0, 3 ), 'name' ) );
 		$this->assertSame( array( 'created', 'created', 'created' ), array_column( array_slice( $results, 0, 3 ), 'status' ) );
 		$this->assertSame(
 			array(
+				array(
+					'file'        => 'l.php',
+					'name'        => '',
+					'id'          => 0,
+					'status'      => 'error',
+					'active'      => false,
+					'error'       => 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.',
+					'reactivated' => false,
+				),
 				array(
 					'file'        => 'n.php',
 					'name'        => '',
@@ -224,9 +234,9 @@ final class SyncDecisionTest extends TestCase {
 	}
 
 	/**
-	 * R-6.2: a name finds one snippet. Two files with the same name, or a
-	 * name that two stored snippets share, are errors and touch nothing;
-	 * the other files go on.
+	 * R-6.4: a name finds one snippet. Two files with the same name, even if
+	 * one is not UTF-8, or a name that two stored snippets share, are errors
+	 * and touch nothing; the other files go on.
 	 */
 	public function test_repeated_names(): void {
 		$plugin  = new FakePlugin(
@@ -250,6 +260,8 @@ final class SyncDecisionTest extends TestCase {
 					'b.php' => "<?php\n// Snippet Name: EVT B\n",
 					'c.php' => "<?php\n// Snippet Name: EVT B\necho 2;\n",
 					'd.php' => "<?php\n// Snippet Name: EVT D\n",
+					'e.php' => "<?php\n// Snippet Name: EVT E\necho '\xe9';\n",
+					'f.php' => "<?php\n// Snippet Name: EVT E\n",
 				)
 			),
 			'evt'
@@ -260,10 +272,26 @@ final class SyncDecisionTest extends TestCase {
 				array( 'b.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
 				array( 'c.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
 				array( 'd.php', 'EVT D', 7, 'created', true, '' ),
+				array( 'e.php', '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
+				array( 'f.php', 'EVT E', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
 			),
 			array_map( static fn ( array $result ): array => array( $result['file'], $result['name'], $result['id'], $result['status'], $result['active'], $result['error'] ), $results )
 		);
 		$this->assertSame( array( 'snippets()', 'save(new)', 'active(7)' ), $plugin->calls );
+	}
+
+	/**
+	 * A directory whose path has a character that `glob()` reads as a
+	 * pattern is that directory, and not another that the pattern matches.
+	 */
+	public function test_glob_characters(): void {
+		$root = TempDir::project(
+			array(
+				'a[b]/a.php' => self::FILE,
+				'ab/b.php'   => "<?php\n// Snippet Name: EVT B\n",
+			)
+		);
+		$this->assertSame( array( 'a.php' ), array_column( Sync::run( new FakePlugin(), $root . '/a[b]', 'evt' ), 'file' ) );
 	}
 
 	/**

@@ -53,14 +53,21 @@ final class ManagedState {
 
 	/**
 	 * The fingerprint of a state: SHA-256 of its JSON, with the flags of
-	 * `wp_json_encode()` in the apps. Text that is not UTF-8 gets U+FFFD
-	 * where `wp_json_encode()` would convert it, so such a snippet is saved
-	 * once more after migrating; it does not stop the sync.
+	 * `wp_json_encode()` in the apps. Nothing stores it: the fingerprints of
+	 * the file and of the snippet are compared. Text that is not UTF-8 can
+	 * only come from the table, because such a file is an error, and
+	 * `wp_json_encode()` would convert it from the encoding it guesses; it is
+	 * enough that two equal states give one fingerprint and two different
+	 * ones two, so it is the SHA-256 of the state as it is (ADR-0007).
 	 *
 	 * @param array{code: string, desc: string, scope: string, priority: int, tags: list<string>} $state As of() gives it.
 	 * @return string Its hexadecimal SHA-256.
 	 */
 	public static function fingerprint( array $state ): string {
-		return hash( 'sha256', json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- For UTF-8, the JSON of wp_json_encode(), without WordPress.
+		try {
+			return hash( 'sha256', json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- For UTF-8, the JSON of wp_json_encode(), without WordPress.
+		} catch ( \JsonException ) {
+			return hash( 'sha256', serialize( $state ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Strings and integers only, byte for byte, and never unserialized.
+		}
 	}
 }

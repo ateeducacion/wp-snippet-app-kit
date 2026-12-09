@@ -59,11 +59,12 @@ final class ManagedStateTest extends TestCase {
 	}
 
 	/**
-	 * Text that is not UTF-8 still has a fingerprint, and does not stop the
-	 * sync.
+	 * ADR-0007: text that is not UTF-8 has a fingerprint that tells a change
+	 * apart, and does not stop the sync.
 	 */
 	public function test_not_utf8(): void {
-		$state = ManagedState::of( "echo '\xff';", '', 'global', 10, array() );
-		$this->assertSame( hash( 'sha256', '{"code":"echo \'' . "\u{FFFD}" . '\';\n","desc":"","scope":"global","priority":10,"tags":[]}' ), ManagedState::fingerprint( $state ) );
+		$fingerprint = static fn ( string $code ): string => ManagedState::fingerprint( ManagedState::of( $code, '', 'global', 10, array( 'evt' ) ) );
+		$this->assertSame( $fingerprint( "echo '\xe9';" ), $fingerprint( "<?php\necho '\xe9';\n" ) );
+		$this->assertNotSame( $fingerprint( "echo '\xe9';" ), $fingerprint( "echo '\xf1';" ) );
 	}
 }
