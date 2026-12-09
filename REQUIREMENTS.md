@@ -761,8 +761,10 @@ Cambiarlos **DEBE** tratarse como versión mayor (R-15.3).
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
 **R-10.4** **DEBE** cumplir R-14.1 y **NO DEBE** necesitar secretos. Un
-aplicativo **DEBE** referenciarlo por SHA completo con la etiqueta en un
-comentario en la misma línea.
+aplicativo **DEBE** referenciarlo por la etiqueta de una versión del kit,
+`@vX.Y.Z`, y no por SHA: el repositorio del kit usa SHA-256, y ni zizmor ni
+Dependabot reconocen todavía un commit de 64 caracteres. Las acciones de
+terceros siguen fijadas por SHA.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y
 `tests/Templates/ConsumerTemplatesTest.php`.
 
@@ -800,10 +802,11 @@ del kit difiere en cualquiera de los dos, o si `.agents/skills/` y
 
 **R-12.1** `templates/consumer/` **DEBE** contener el fragmento de
 `composer.json`, el `Makefile`, `snippet-app.json`, `.github/workflows/ci.yml`
-(que llama a `app-ci.yml`), `.github/dependabot.yml` y
-`.github/workflows/dependabot-auto-merge.yml`. Todo **DEBE** ser válido: el
-JSON, el manifiesto contra el esquema, el `Makefile` con `make -n` y los
-workflows con `actionlint` y `zizmor`.
+(que llama a `app-ci.yml`), `.github/dependabot.yml`,
+`.github/workflows/dependabot-auto-merge.yml` y `.github/zizmor.yml`, que
+admite la etiqueta de R-10.4 solo para el workflow del kit. Todo **DEBE** ser
+válido: el JSON, el manifiesto contra el esquema, el `Makefile` con `make -n` y
+los workflows con `actionlint` y `zizmor`.
 *Prueba:* `tests/Templates/ConsumerTemplatesTest.php` y el job `workflows` de
 `ci.yml`.
 
@@ -1136,7 +1139,7 @@ preparada y la etiqueta **sin crear**.
     `MIGRATION.md`.
 13. **Dependabot y el repositorio `vcs`.** Falta comprobar en el piloto que
     Dependabot abre PR para un paquete de un repositorio `vcs` y para la
-    referencia por SHA de un workflow reutilizable. Si no lo hace, la
+    referencia por etiqueta de un workflow reutilizable. Si no lo hace, la
     plantilla necesitará otro mecanismo de actualización.
 14. **La ADR-0002 de cada aplicativo.** En formación y psicología dice «se
     hereda la plataforma» y quedaría sustituida; en eventos y procedimientos
