@@ -1,0 +1,278 @@
+/* El taller del gestor: la pantalla «Gestión de procedimientos».
+
+   Nació como calco de la pantalla que se sustituye y se ha quedado con lo
+   que se usa: el título corriente con «Nuevo procedimiento» al lado, el
+   buscador con su rótulo, la leyenda plegada, una pestaña por curso, la línea
+   de recuento y una tabla de seis columnas. Los tokens y los componentes
+   comunes —fila, tabla base, pastilla de estado, botón, estado vacío— están
+   en `prc-app.css` y aquí no se repiten: esto es solo lo que esta pantalla
+   tiene y ninguna otra. */
+
+/* --- la banda de cabecera ------------------------------------------------ */
+
+/* El buscador a la izquierda y la leyenda plegada a su lado: la tabla, que
+   es lo que se viene a mirar, queda arriba. */
+.prc-taller__banda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+
+.prc-taller__nota { margin: 0 0 12px; font-size: .875rem; color: var(--prc-c-medio); }
+
+/* El estado del procedimiento se presenta como etapas ordenadas, con texto además de color. */
+.prc-ciclo-publicacion { list-style: none; margin: 0 0 24px; padding: 0 0 0 12px; }
+.prc-ciclo-publicacion__paso { position: relative; margin: 0; padding: 0 0 18px 24px; border-left: 2px solid var(--prc-c-linea); }
+.prc-ciclo-publicacion__paso::before { position: absolute; top: 3px; left: -7px; width: 10px; height: 10px; border: 2px solid var(--prc-c-linea); border-radius: 50%; background: var(--prc-c-fondo); content: ""; }
+.prc-ciclo-publicacion__paso--completado { border-color: var(--prc-ok-texto); }
+.prc-ciclo-publicacion__paso--completado::before { border-color: var(--prc-ok-texto); background: var(--prc-ok-texto); }
+.prc-ciclo-publicacion__paso--actual::before { border-color: var(--prc-c-azul-borde); background: var(--prc-c-fondo); box-shadow: 0 0 0 3px var(--prc-info-borde); }
+.prc-ciclo-publicacion__paso:last-child { border-left-color: transparent; padding-bottom: 0; }
+.prc-ciclo-publicacion__paso h3 { margin: 0; font-size: var(--prc-t-base); }
+.prc-ciclo-publicacion__paso p { margin: 4px 0 0; }
+.prc-ciclo-publicacion__actual { display: inline-block; margin-left: 6px; font-size: var(--prc-t-menudo); font-weight: 400; }
+
+/* «Antes de publicar»: una línea por punto, con su marca (✓, ✗, !) en su
+   color y la palabra para el lector de pantalla. El color nunca va solo. */
+.prc-antes-de-publicar { margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--prc-c-linea); border-radius: var(--prc-radio); }
+.prc-antes-de-publicar__titulo { margin: 0 0 8px; font-size: var(--prc-t-base); }
+.prc-comprobaciones { list-style: none; margin: 0 0 8px; padding: 0; }
+.prc-comprobacion { margin: 0 0 4px; }
+.prc-comprobacion__marca { display: inline-block; width: 1.25em; font-weight: 700; text-align: center; }
+.prc-comprobacion--ok .prc-comprobacion__marca { color: var(--prc-ok); }
+.prc-comprobacion--falta { color: var(--prc-mal); }
+.prc-comprobacion--aviso .prc-comprobacion__marca { color: var(--prc-esp); }
+
+/* La consecuencia de una acción de peligro, al lado del botón. */
+.prc-consecuencia { align-self: center; margin-left: 8px; font-size: .875rem; color: var(--prc-c-texto); }
+
+
+/* --- el buscador de la tabla --------------------------------------------- */
+
+/* El rótulo se ve, encima; el campo, el estado y el botón en una fila.
+   Filtra el servidor. */
+.prc-buscador { margin: 0; }
+.prc-buscador__rotulo { display: block; margin: 0 0 4px; font-size: .875rem; font-weight: 600; color: var(--prc-c-titulo); }
+.prc-buscador__fila { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.prc-buscador__campo,
+.prc-buscador__estado {
+  width: 220px;
+  max-width: 100%;
+  min-height: var(--prc-alto-boton, 38px);
+  padding: 6px 10px;
+  font: 400 var(--prc-t-base)/normal var(--prc-fuente);
+  color: var(--prc-c-tabla);
+  background: var(--prc-c-fondo);
+  border: 1px solid var(--prc-c-borde-campo, #ced4da);
+  border-radius: var(--prc-radio-campo);
+}
+.prc-buscador__estado { width: auto; }
+
+.prc-buscador__campo:focus-visible,
+.prc-buscador__estado:focus-visible { outline: 2px solid var(--prc-c-azul-borde); outline-offset: 2px; }
+.prc-buscador__quitar { display: inline-block; margin: 8px 0 0; font-size: .875rem; }
+
+/* --- la leyenda de estados ----------------------------------------------- */
+
+/* Plegada: se abre cuando hace falta, sin JavaScript. */
+.prc-leyenda {
+  border: 1px solid var(--prc-c-linea);
+  background: var(--prc-c-fondo-leyenda);
+  padding: 8px 14px;
+  max-width: 560px;
+}
+.prc-leyenda > summary { cursor: pointer; font-size: .875rem; font-weight: 600; color: var(--prc-c-titulo); }
+.prc-leyenda[open] > summary { margin-bottom: 8px; }
+
+.prc-leyenda__lista { list-style: none; margin: 0; padding: 0; }
+
+.prc-leyenda__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font: var(--prc-p-base) var(--prc-t-base)/var(--prc-i-base) var(--prc-fuente);
+  color: var(--prc-c-texto);
+}
+
+.prc-leyenda__item strong { font-weight: var(--prc-p-fuerte); }
+
+/* El color de cada estado, el mismo en la leyenda y en la tabla. Son siete y
+   no ocho: el estado se deriva de las fechas, así que «abierto con el plazo
+   vencido» y «cerrado con el plazo vivo» no pueden darse. Lo que queda de
+   aquellas dos entradas es el aviso de datos que no cuadran. */
+.prc-icono-estado { flex: 0 0 var(--prc-icono); color: var(--prc-c-tabla); }
+.prc-icono-estado--open { color: var(--prc-e-abierta); }
+.prc-icono-estado--closed { color: var(--prc-e-cerrada); }
+.prc-icono-estado--amendment { color: var(--prc-e-reclamacion); }
+.prc-icono-estado--resolved { color: var(--prc-e-pendiente); }
+.prc-icono-estado--upcoming { color: var(--prc-e-pendiente); }
+.prc-icono-estado--draft { color: var(--prc-e-borrador); }
+.prc-icono-estado--archived { color: var(--prc-e-historica); }
+.prc-icono-estado--aviso { color: var(--prc-avi-texto); }
+.prc-icono-azul { color: var(--prc-c-azul-tabla); }
+
+/* --- las pestañas por curso ---------------------------------------------- */
+
+.prc-cursos { margin: 6px 0 0; }
+
+.prc-cursos__lista {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--prc-c-linea-celda);
+}
+
+.prc-cursos__tab {
+  display: block;
+  padding: 8px 16px;
+  font-size: var(--prc-t-base);
+  line-height: var(--prc-i-base);
+  font-weight: 400;
+  color: #495057;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: var(--prc-radio) var(--prc-radio) 0 0;
+  margin-bottom: -1px;
+}
+
+.prc-cursos__tab:hover { border-color: var(--prc-c-fondo-barra) var(--prc-c-fondo-barra) var(--prc-c-linea-celda); }
+.prc-cursos__tab:focus-visible { outline: 2px solid var(--prc-c-azul-borde); outline-offset: -2px; }
+
+.prc-cursos__tab--on {
+  background: var(--prc-c-fondo);
+  color: var(--prc-c-titulo);
+  border-color: var(--prc-c-linea-celda) var(--prc-c-linea-celda) var(--prc-c-fondo);
+}
+
+/* --- la línea de recuento ------------------------------------------------ */
+
+.prc-recuento {
+  font-size: var(--prc-t-base);
+  line-height: var(--prc-i-base);
+  color: var(--prc-c-texto);
+  margin: 0;
+  padding: 10px 0;
+}
+
+.prc-recuento strong { font-weight: var(--prc-p-fuerte); }
+
+/* --- la tabla ------------------------------------------------------------ */
+
+/* Seis columnas: por debajo de 720px `prc-app.css` y la regla de abajo la
+   convierten en tarjetas. */
+.prc-tabla--taller { width: 100%; }
+/* Editar, ver las solicitudes y ver la ficha: tres iconos en fila. */
+.prc-tabla--taller .prc-celda-accion .prc-acciones { gap: 6px; margin: 0; flex-wrap: nowrap; }
+
+.prc-tabla--taller thead th {
+  font-size: var(--prc-t-base);
+  font-weight: var(--prc-p-fuerte);
+  padding: 8px 6px;
+  vertical-align: bottom;
+  white-space: nowrap;
+  color: var(--prc-c-titulo);
+  background: var(--prc-c-fondo-barra);
+  border: 1px solid var(--prc-c-linea-celda);
+}
+
+.prc-tabla--taller tbody th,
+.prc-tabla--taller tbody td {
+  font-size: var(--prc-t-base);
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--prc-c-tabla);
+  border: 1px solid var(--prc-c-linea-celda);
+  padding: 8px 6px;
+  vertical-align: middle;
+  text-align: left;
+  white-space: normal;
+}
+
+/* El color del procedimiento (`prc_header_color`), en una franja fina como
+   la de la portada. */
+.prc-tabla--taller tbody .prc-celda-titulo { border-left: 5px solid var(--prc-banda, #c9c9c9); }
+.prc-celda-titulo a { color: var(--prc-c-azul-tabla); font-weight: 600; }
+.prc-celda-titulo__meta { display: block; margin-top: 2px; font-size: .875rem; color: var(--prc-c-medio); font-weight: 400; }
+.prc-celda-estado .prc-state { white-space: normal; }
+.prc-celda-estado .prc-state__curso { display: inline-block; padding-top: 2px; }
+
+.prc-ambitos { margin: 0; padding-left: 1.1em; }
+.prc-ambitos li { line-height: var(--prc-i-tabla); }
+
+/* CodeMirror es una mejora progresiva del textarea nativo. */
+.prc-code { margin-bottom: 16px; }
+.prc-code > label { display: block; margin-bottom: 4px; font-weight: 600; }
+.prc-code textarea {
+  width: 100%;
+  min-height: 12rem;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+  overflow-x: auto;
+}
+.prc-code .CodeMirror {
+  height: 20rem;
+  border: 1px solid var(--prc-c-linea);
+  border-radius: var(--prc-radio);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.prc-code .CodeMirror-focused { outline: 2px solid var(--prc-pri); outline-offset: 2px; }
+.prc-codigo-admin h3 { margin: 0 0 4px; font-size: 1rem; }
+.prc-codigo-admin p { margin: 0; }
+
+/* En tarjetas, la fila deja de ser una rejilla: la cabecera está escondida y
+   cada celda se rotula sola. La primera celda es un `th`, y `prc-app.css`
+   solo trata los `td`. */
+@media (max-width: 720px) {
+  .prc-tabla--taller tbody th { display: block; padding: 6px 0 6px 8px; border: 0; text-align: left; }
+  .prc-tabla--taller tbody td { border: 0; text-align: left; }
+}
+
+/* --- «Campos adicionales» ------------------------------------------------- */
+
+/* Cada pregunta enseña solo los campos de su tipo. Cada grupo dice para qué
+   tipos es (`data-prc-q-for`) y aquí se esconde el resto según la opción
+   elegida en «Tipo», sin guion. Un navegador sin `:has()` no entiende la
+   regla y lo enseña todo, como antes: es el fallo bueno. Lo escondido se
+   sigue enviando, como cuando se veía. */
+.prc-pregunta:has(.prc-pregunta__tipo option[value="text"]:checked) [data-prc-q-for]:not([data-prc-q-for~="text"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="single"]:checked) [data-prc-q-for]:not([data-prc-q-for~="single"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="multiple"]:checked) [data-prc-q-for]:not([data-prc-q-for~="multiple"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="yesno"]:checked) [data-prc-q-for]:not([data-prc-q-for~="yesno"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="file"]:checked) [data-prc-q-for]:not([data-prc-q-for~="file"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="number"]:checked) [data-prc-q-for]:not([data-prc-q-for~="number"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="date"]:checked) [data-prc-q-for]:not([data-prc-q-for~="date"]),
+.prc-pregunta:has(.prc-pregunta__tipo option[value="grid"]:checked) [data-prc-q-for]:not([data-prc-q-for~="grid"]) { display: none; }
+
+/* Las preguntas nuevas de más, plegadas: la primera va a la vista. */
+.prc-preguntas-mas { margin: 0 0 16px; }
+.prc-preguntas-mas > summary { cursor: pointer; font-weight: 700; color: var(--prc-c-azul); padding: 8px 0; }
+/* «Qué centros pueden solicitar», en «Avanzado»: «Marcar todos» y «Ninguno» (o «todas» y «Ninguna»). */
+.prc-acotar__marcar { display: flex; gap: 8px; margin: 0 0 8px; }
+.prc-acotar__marcar[hidden] { display: none; }
+/* Con el interruptor apagado, las casillas de esa lista no cuentan: se
+   esconden sin guion. Sin :has(), se ven y el servidor las ignora igual. */
+.prc-acotar__lista:has(.prc-acotar__interruptor input:not(:checked)) .prc-acotar__opciones { display: none; }
+.prc-acotar__opciones { margin: 8px 0 0 24px; }
+.prc-pregunta__orden { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.prc-pregunta__quitar { margin-left: auto; }
+.prc-pregunta__contestada { margin: 6px 0 0; font-size: .875rem; }
+
+/* --- «Participantes» ------------------------------------------------------ */
+
+/* Un papel por fila: el rótulo y, al lado, si exige indicar el grupo. */
+.prc-papel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }
+.prc-papel .prc-control { flex: 1 1 18rem; max-width: 32rem; }

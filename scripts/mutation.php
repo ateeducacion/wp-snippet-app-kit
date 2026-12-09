@@ -204,6 +204,14 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\DeclarationGuardTest::test_guards', 'SnippetAppKit\\Tests\\Unit\\Build\\UnitReaderTest::test_rejected' ),
 	),
 	array(
+		'name'   => 'bundle golden alterado',
+		'breaks' => 'R-4.7.1',
+		'file'   => 'tests/fixtures/consumers/psicologia-educativa/snippets/pse-psicologia-app.bundle.php',
+		'from'   => ' * Priority: 15',
+		'to'     => ' * Priority: 16',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Golden\\ConsumerBundleTest::test_bundle' ),
+	),
+	array(
 		'name'   => 'un objeto del manifiesto pasa por lista',
 		'breaks' => 'R-3.2',
 		'file'   => 'src/Manifest/Field.php',

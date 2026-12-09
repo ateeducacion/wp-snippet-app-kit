@@ -1,0 +1,26 @@
+{
+    "repository": "https://github.com/ateeducacion/wp-psicologia-educativa",
+    "commit": "bf0c12aa8f2f4183ec1bf06d42989b0b60722e86",
+    "files": {
+        "CHANGELOG.md": "578537a1ae34eb3fbd3f1d195b1da6eb2ca12350bea4ef5caf52f7b0ce2aba5f",
+        "assets/css/pse-app.css": "ff096a97be53f0f50276b147599aba0f1b5d769992a871e22e63a38d4ec80386",
+        "assets/js/pse-app.js": "d72128856f43833ecb41b41c7e3e5da39c6864aa78f34b525dac5bb4950bd122",
+        "snippets/pse-psicologia-app.bundle.php": "374d363823f4b20d7c42217f6d26a34646aa035c46ea53d76cf76f1ac6ee5e90",
+        "src/Pse/Access/Access.php": "63a31c5a046d0337202b15a7dc618d83bd17531c2f65b6744853a9f15ec56320",
+        "src/Pse/App.php": "ac85fa355fb9fc148ae6430e183504db07fa27d573d263619368e2bd3d1fd0db",
+        "src/Pse/Centre/CentreCatalogue.php": "22621e301431249f178ca252ae61d05dcc374e2df14cce5372dfb907ad9d4318",
+        "src/Pse/Centre/CentreCatalogueSync.php": "7ab4b0fa10b1ab16edd1ed40026277d8a94e6bcb0ea5a5d1a68127559ef124b3",
+        "src/Pse/Centre/CentreSettings.php": "cbe7f5e0e44f90ba6b00c6b79ca7231e4303a881ec9b8ad36e7ea8a8fab22a7a",
+        "src/Pse/Centre/Zones.php": "4992dc792e5229953b8400d77a36d13edecdf09fdd16e943375eaa5463ba00ed",
+        "src/Pse/Domain/Stats.php": "7386fc90624ce92b7053f7eb52965e3416f15c7ec651923a3b45dbbc0e7d9cb3",
+        "src/Pse/Domain/Vocabulary.php": "4b36ce4a1f67e845b81e0caef2cfc37d601b324b1937a2900238b906bac0d3d3",
+        "src/Pse/Notifications/Mailer.php": "ee0d06c04b03480db5da7ad459c121feb2673c5e062661cf43cd0c6f68ba09a0",
+        "src/Pse/PostType/Requests.php": "37413a23dfd87da0a629d50a1bd73d96978012af92ae8c4e98ba3858e8f9faeb",
+        "src/Pse/PublicFront/Actions.php": "eda69eea7f0aab9e60bbd0d30a0852d52945630b24506dd2b2686689b23cc49f",
+        "src/Pse/PublicFront/Assets.php": "eb32acc3c4543e02289bfd05cb4a059db72f08b7013217aded3fbfdaa3528ea4",
+        "src/Pse/PublicFront/Screen.php": "0844880eabd6f79a07fe103cd36103f291726aecb3a7e45da2ac3e6d34327058",
+        "src/Pse/PublicFront/Views.php": "2e3f8981c19382a566556f6701860dd2bf6f0114228326eb53876dbd0ff76c80",
+        "src/Pse/bootstrap.php": "0c63d877a6150f8ab1f3e22379b648c92b74d01c8fa0bb1fa17342c1c2a4f155",
+        "src/Pse/load-order.php": "738ee83e8ae6e960323a3ce0f15ceaf86f3b7547ec403b2c26a3412b42d4b20a"
+    }
+}

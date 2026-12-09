@@ -1,0 +1,4 @@
+src/Prc/Centre/CentreCatalogueSync.php:201: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando
+src/Prc/Centre/CentreCatalogueSync.php:235: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando
+src/Prc/PublicFront/ApplicationQuery.php:256: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando
+src/Prc/PublicFront/Workspace.php:604: interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando

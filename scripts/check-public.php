@@ -40,7 +40,7 @@ function generic_rules(): array {
 		),
 		array(
 			'name'    => 'dirección de correo',
-			'pattern' => '~[A-Za-z0-9._%+-]+@(?!example\.|users\.noreply\.github\.com)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]{2,}~',
+			'pattern' => '~[A-Za-z0-9._%+-]+@(?!example\.|ejemplo\.|users\.noreply\.github\.com)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[A-Za-z]{2,}~',
 			'advice'  => 'Un correo personal no se versiona. En ejemplos, usa example.org.',
 			'skip'    => '~(^|/)composer\.lock$~',
 		),

@@ -32,7 +32,7 @@ final class CheckPublicTest extends TestCase {
 	protected function setUp(): void {
 		$this->root = TempDir::create();
 		Process::run( array( 'git', 'init', '-q' ), $this->root );
-		TempDir::write( $this->root . '/README.md', "Nada que ver aquí.\nEscribe a x@example.org.\n" );
+		TempDir::write( $this->root . '/README.md', "Nada que ver aquí.\nEscribe a x@example.org o a y@ejemplo.es.\n" );
 		TempDir::write(
 			$this->root . '/docs/notas.md',
 			"Primera línea.\nEn /Us" . "ers/alguien/proyecto.\nCorreo: persona@" . "dominio.es\nEl cliente ACME.\n" .

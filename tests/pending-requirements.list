@@ -3,24 +3,16 @@
 # tests que aún no existen (R-16.4). Al cumplirse, sale de la lista en el
 # mismo PR.
 
-R-2.1.2   hito 4  # el job golden pasa php -l a los bundles
-R-2.4.1   hito 4  # DeterminismTest ya existe; falta el job golden en la matriz de PHP
 R-2.5.1   hito 7
 R-2.5.2   hito 7
 R-2.5.4   hito 7
 R-3.2     hito 7  # el validador ya existe; falta la CLI que lo llama
 R-3.7     hito 7  # WpEnvCoherence ya existe; falta el subcomando check que lo llama
-R-4.3.2   hito 4  # falta CommentStripperPropertyTest
-R-4.3.4   hito 4
-R-4.3.5   hito 4  # falta CommentStripperPropertyTest
 R-4.4.1   hito 6  # los dos validadores ya pasan; falta BundleSaveTest con el plugin real
 R-4.5.1   hito 7  # php -l lo pasa la CLI
 R-4.5.2   hito 7  # bundle --check es de la CLI
 R-4.5.4   hito 7  # faltan la comprobación de R-5.7 (hito 5) y la salida 3 de la CLI
-R-4.6.2   hito 4  # falta la fixture golden de la ayuda
-R-4.7.1   hito 4
-R-4.7.2   hito 4
-R-4.7.3   hito 4
+R-4.7.3   hito 7  # falta el job consumers que compara el aplicativo privado
 R-5.1     hito 5
 R-5.2     hito 5
 R-5.3     hito 5
@@ -62,12 +54,9 @@ R-11.3    hito 10
 R-12.1    hito 11
 R-12.2    hito 11
 R-13.1.3  hito 6  # phpcov merge llega con la suite wordpress
-R-13.2.3  hito 6  # hay 5 de los 8; faltan «bundle golden alterado» (hito 4), «identificador del kit sin reescribir» (5) y el de R-6.4 (6)
-R-13.3.1  hito 4
+R-13.2.3  hito 6  # hay 6 de los 8; faltan «identificador del kit sin reescribir» (5) y el de R-6.4 (6)
 R-13.3.2  hito 5  # la propiedad de la reescritura llega en el hito 5
-R-13.3.3  hito 4
-R-13.4.1  hito 4  # falta GoldenHarnessTest
-R-14.2    hito 7  # faltan los jobs golden (4), wordpress (6) y consumers (7)
+R-14.2    hito 7  # faltan los jobs wordpress (6) y consumers (7)
 R-14.3    hito 7
 R-15.1    hito 11
 R-15.2    hito 11
