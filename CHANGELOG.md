@@ -175,6 +175,14 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   y la subida a Codecov se quedan en el `ci.yml` del aplicativo, que recibe
   `coverage.xml` como artefacto. Si el kit instalado es más viejo que el
   workflow, falla y dice qué actualizar (ADR-0012).
+- `skills/`, diez de las once skills de terceros que hoy tienen idénticas los
+  cuatro aplicativos públicos, tal cual, con su origen y su licencia en
+  `skills/README.md`. Un workflow semanal las actualiza desde su origen y abre
+  un PR (ADR-0013).
+- `snippet-app skills:sync`, que copia las skills del kit en `.agents/skills/`
+  y `.claude/skills/` sin tocar las del aplicativo, y `snippet-app
+  skills:check`, que falla si una copia no es la del kit o si las dos carpetas
+  no coinciden en una skill del aplicativo (R-11.3).
 
 ### Limitaciones conocidas
 
@@ -214,3 +222,5 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   `config.platform.php` de su `composer.json` a `8.3.0`, o Composer no lo
   instala, y alinear en 8.3 `require.php`, `testVersion`, el `php` del
   manifiesto y sus blueprints.
+- `snippet-app check` también corre `skills:check` (R-7.2): un aplicativo que
+  adopte esta versión del kit tiene que correr antes `skills:sync`.

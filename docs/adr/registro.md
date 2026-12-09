@@ -36,3 +36,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0010](ADR-0010-el-job-consumers-compila-el-main-de-cada-aplicativo.md) | El job consumers compila el main de cada aplicativo y solo falla cuando ha migrado | Propuesta |
 | [ADR-0011](ADR-0011-el-makefile-comun-lee-el-manifiesto-y-cede-cada-objetivo.md) | El Makefile común lee el manifiesto y cede cada objetivo al aplicativo | Propuesta |
 | [ADR-0012](ADR-0012-el-ci-de-un-aplicativo-corre-los-objetivos-de-make.md) | El CI de un aplicativo es un workflow reutilizable que corre los objetivos de make | Propuesta |
+| [ADR-0013](ADR-0013-el-kit-lleva-las-skills-de-terceros-que-comparten-los-aplicativos.md) | El kit lleva las skills de terceros que comparten los aplicativos y las actualiza cada semana | Propuesta |

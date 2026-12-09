@@ -1,0 +1,47 @@
+# Updates the third-party skills of skills/ from where each one comes from,
+# every Monday, and opens a pull request with what changed (R-11.2). The apps
+# get them when they update the kit.
+#
+# A pull request opened with the job's token starts no workflow, so it comes
+# without checks: closing and reopening it runs them (ADR-0013).
+name: Update skills
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-skills
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: update
+        uses: erseco/update-agent-skills@24bd512c25095f666c73b9e81b9eef9151dae6b2 # v1.2.0
+        with:
+          dir: skills
+      - if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          commit-message: Update the shared skills
+          title: 'Skills: actualización semanal'
+          body: |
+            Las skills de `skills/` actualizadas desde su origen por `update-skills.yml`. Ciérrelo y vuelva a abrirlo para que corra el CI.
+
+            ```text
+            ${{ steps.update.outputs.updated-skills }}
+            ```
+          branch: deps/skills-update
+          delete-branch: true
