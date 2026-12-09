@@ -18,9 +18,11 @@ Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía
 a mano: el empaquetador, la sincronización con Code Snippets, el `Makefile`,
 los presets de calidad, el CI y las skills (ADR-0001). Se instala en
 `require-dev` desde este repositorio y no llega a producción: lo único que
-llega es el bundle. Exige PHP 8.3 o posterior, y los bundles se comprueban con
-8.3 (ADR-0006). Para adoptarla, `docs/MIGRATION.md` lo explica paso a paso,
-con `wp-psicologia-educativa` como piloto.
+llega es el bundle. Exige PHP 8.3 o posterior (ADR-0006): un aplicativo con
+`config.platform.php` en `8.1.0` tiene que subirlo a `8.3.0`, o Composer no
+instala el kit, y alinear en 8.3 `require.php`, `testVersion`, el `php` del
+manifiesto y sus blueprints. Para adoptarla, `docs/MIGRATION.md` lo explica
+paso a paso, con `wp-psicologia-educativa` como piloto.
 
 ### Añadido
 
@@ -34,8 +36,10 @@ con `wp-psicologia-educativa` como piloto.
   dos tokens y envuelve cada clase y cada función en su `class_exists()` o
   `function_exists()`. Pone `ABSPATH` y la guarda de doble evaluación, añade
   los assets y el arranque, y genera también páginas `html` con sus imágenes.
-  Cada bundle pasa `php -l` y los validadores de Code Snippets 3.9.6 y 4.2.0,
-  y se puede evaluar dos veces. Escribe todos los bundles o ninguno.
+  Escribe todos los bundles o ninguno, y cada uno pasa antes `php -l`; en CI,
+  con el `php` del manifiesto. La suite del kit comprueba, con los bundles del
+  aplicativo de ejemplo, que lo que genera pasa los validadores de Code
+  Snippets 3.9.6 y 4.2.0 y se puede evaluar dos veces.
 - **El empaquetador avisa, con fichero y línea, de lo que hoy rompe un bundle
   sin avisar** (R-4.1.3). Un aplicativo que tenga alguno lo verá al adoptar el
   kit. Son, entre otros:
@@ -61,12 +65,15 @@ con `wp-psicologia-educativa` como piloto.
   `wp eval-file vendor/bin/snippet-app <subcomando>`.
   - Calcula el estado gestionado como `wp-eventos`, así que la primera
     sincronización tras migrar no guarda nada que no haya cambiado.
-  - Conserva lo que el repositorio no gestiona: si está activo, el bloqueo, la
-    condición y la revisión.
+  - Conserva lo que el repositorio no gestiona, como el bloqueo, la condición
+    y la revisión, y deja activo cada snippet: uno desactivado a mano vuelve a
+    activarse, y si no puede, es un error.
   - Un nombre repetido, uno bloqueado cuyo código cambió o un fichero que no
     está en UTF-8 dan error sin tocar nada. Cada fichero va por separado.
-  - `check-snippets` comprueba, en otra petición, que cada snippet sobrevive
-    al guardado, y que existen las clases de `check.classes`.
+  - `check-snippets` comprueba, en otra petición, que cada snippet del
+    aplicativo, el que empieza por su prefijo en mayúsculas, sobrevive al
+    guardado, y que existe lo que pide `check` del manifiesto: clases,
+    funciones, constantes, tipos de contenido y taxonomías.
 
   Funciona con Code Snippets 3.9.6 y 4.2.0, y se prueba contra el plugin real
   en wp-env con WordPress 6.9.5 (ADR-0007, ADR-0008). `src/Dev/load.php` la
@@ -74,10 +81,12 @@ con `wp-psicologia-educativa` como piloto.
   Playground.
 - **La CLI**, `vendor/bin/snippet-app`, con `bundle`, `bundle --check`,
   `check`, `sync-snippets`, `check-snippets`, `skills:sync`, `skills:check`,
-  `init` y `help` (ADR-0009). Todos validan antes el manifiesto. `check`
-  comprueba que los bundles están al día, que `.wp-env.json` coincide con el
-  manifiesto y que las skills son las del kit. Los errores salen como
-  `ruta:línea: mensaje`, todos a la vez. Sale con 0 sin errores, 1 con
+  `init` y `help` (ADR-0009). Todos salvo `init` y `help` validan antes el
+  manifiesto (R-3.2). `check` comprueba que los bundles están al día, que
+  `.wp-env.json` coincide con el manifiesto y que las skills son las del kit,
+  así que un aplicativo tiene que correr antes `skills:sync`. Los errores
+  salen como `ruta:línea: mensaje`, o con un puntero JSON en lugar de la línea
+  si son del manifiesto, todos a la vez. Sale con 0 sin errores, 1 con
   problemas del proyecto, 2 con un uso incorrecto y 3 con un error interno.
 - **`make/common.mk`**, el `Makefile` común: `help`, `install`, `bundle`,
   `up`, `down`, `provision`, `sync-snippets`, `check-snippets`, `test`,
@@ -98,7 +107,8 @@ con `wp-psicologia-educativa` como piloto.
   versión del kit, con los jobs `lint` y `test` y las entradas `php-version`,
   `runner` y `path`. Corre `composer validate`, PHPCS, PHPMD, `php -l`,
   `bundle --check` y los tests con cobertura en wp-env, con los mismos
-  objetivos de `make` que una persona. No necesita secretos. Si el kit
+  objetivos de `make` que una persona, y deja `coverage.xml` como artefacto
+  para que el aplicativo lo suba a Codecov. No necesita secretos. Si el kit
   instalado es más viejo que el workflow, falla y dice qué actualizar
   (ADR-0012, ADR-0014).
 - **Skills de agentes**: diez skills de terceros que comparten los
@@ -137,6 +147,9 @@ con `wp-psicologia-educativa` como piloto.
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
   sitio, no del código: el empaquetador no puede saberlo sin perder el
   determinismo de R-2.4.
+- PHPCompatibility 9.3.5, la última estable, no tiene comprobaciones de PHP 8:
+  con `testVersion` en `8.3-` solo detecta lo que quitaron versiones
+  anteriores (pregunta abierta 16 de `REQUIREMENTS.md`).
 - Con PHP 8.6, `make phpmd` falla por un aviso de pdepend que PHPMD 3.0.0 no
   silencia en sus procesos hijos. `app-ci.yml` usa 8.3; en local hay que usar
   PHP 8.3 a 8.5.

@@ -2,7 +2,7 @@
 
 Esta guía lleva al kit un aplicativo que ya existe, con su propio
 empaquetador, su `Makefile` y su CI. Un aplicativo nuevo no la necesita:
-`snippet-app init` le escribe todo (ver el README). El piloto fue
+empieza con `snippet-app init`, como cuenta el README. El piloto fue
 `wp-psicologia-educativa`, y cada paso dice qué pasó en él. Se probó en seco
 en una rama local del piloto, sin empujarla, con `make check` y `make up` en
 verde al final.
@@ -21,9 +21,11 @@ es el bundle, y el paso 4 enseña a revisar sus diferencias.
 
 ## 1. PHP 8.3 en cinco sitios
 
-El kit exige PHP 8.3 y comprueba los bundles con 8.3 (ADR-0006). Hay que
-alinear cinco valores. Si uno se queda en 8.1, Composer no instala el kit, o
-alguna herramienta da por buena una sintaxis que el bundle no puede usar.
+El kit exige PHP 8.3, y en CI comprueba cada bundle con el `php` del
+manifiesto (ADR-0006). Hay que alinear cinco valores, para que todos digan lo
+mismo que producción. Con `config.platform.php` en 8.1, Composer no instala el
+kit; el esquema del manifiesto no admite un `php` anterior a 8.3; y un
+blueprint en 8.1 no podría ejecutar un bundle que use sintaxis de 8.2 u 8.3.
 
 | Dónde | Clave | Valor |
 |---|---|---|
@@ -91,11 +93,14 @@ Después, rellénelo con lo que hoy hace el empaquetador propio:
   ser los de `.wp-env.json`, y `snippet-app check` lo comprueba.
 - `provision`, los scripts que `make provision` ejecuta en orden con
   `wp eval-file`, después de sincronizar los snippets.
-- `check.classes`, las clases que tienen que existir tras cargar los snippets.
+- `check`, lo que tiene que existir tras cargar los snippets: clases,
+  funciones, constantes, tipos de contenido o taxonomías.
 
-El kit guarda un manifiesto de cada aplicativo público en
-`tests/fixtures/consumers/<aplicativo>/snippet-app.json`. Sirven de punto de
-partida, pero se hicieron solo para generar el bundle: llevan `provision`
+El repositorio del kit guarda un manifiesto de cada aplicativo público en
+`tests/fixtures/consumers/<aplicativo>/snippet-app.json` (el del piloto, en
+`psicologia-educativa/`). No están en `vendor/`, porque el zip de una versión
+no lleva `tests/`. Sirven de punto de partida, pero se hicieron solo para
+generar el bundle: llevan `provision`
 vacío y la descripción antigua del bundle. En el piloto, `provision` quedó con
 `scripts/provision-roles.php` y `scripts/seed-demo.php`, los dos pasos que su
 `make provision` hacía después de los snippets. La descripción dejó de pedir
@@ -110,8 +115,8 @@ git diff --stat snippets/
 
 El bundle del kit no es byte a byte el de un empaquetador propio. Revise el
 `git diff` de `snippets/`. Las diferencias que el kit espera en cada
-aplicativo público están en
-`tests/fixtures/consumers/<aplicativo>/expected.diff`, y cualquier otra hay
+aplicativo público están en `tests/fixtures/consumers/<aplicativo>/expected.diff`,
+en el repositorio del kit, y cualquier otra hay
 que entenderla antes de seguir. En el piloto, con la misma cabecera,
 cambiaron tres líneas, las dos diferencias de su `expected.diff`: sobra una
 línea en blanco antes de la guarda de doble carga, y un espacio al final de
@@ -259,7 +264,9 @@ vendor/bin/snippet-app skills:sync
 ```
 
 Copia las skills de terceros que trae el kit en `.agents/skills/` y
-`.claude/skills/`, con su origen y su licencia (R-11). Si el aplicativo tenía
+`.claude/skills/` (R-11). Cada `SKILL.md` dice de dónde viene, y las licencias
+están en `skills/README.md` del kit. Necesita el manifiesto, como los demás
+subcomandos salvo `init` y `help`. Si el aplicativo tenía
 su propio workflow para actualizar skills, como `update-agent-skills.yml` en
 el piloto, sobra para las que trae el kit. Una de terceros que el kit no trae
 deja de actualizarse sola: en el piloto, `wp-plugin-security`. Las skills
