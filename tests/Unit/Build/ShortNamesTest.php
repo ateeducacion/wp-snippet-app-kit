@@ -35,4 +35,25 @@ final class ShortNamesTest extends TestCase {
 		);
 		$this->assertSame( array(), ShortNames::repeated( array() ) );
 	}
+
+	/**
+	 * PHP and the guards do not tell names apart by case, in one namespace;
+	 * in two, or before any, they are different names, even when the
+	 * namespace and the name together spell the same letters.
+	 */
+	public function test_case(): void {
+		$units = array(
+			'src/Evt/A.php' => "<?php\nnamespace Evt;\nfunction helper() {}\nfinal class Page {}\n",
+			'src/Evt/B.php' => "<?php\nnamespace Evt\\Sub;\nfunction Helper() {}\nnamespace Evt;\n\nfunction HELPER() {}\nfinal class page {}\n",
+			'src/Evt/C.php' => "<?php\nfunction HeLper() {}\n",
+			'src/Evt/D.php' => "<?php\nnamespace EvtHel;\nfunction per() {}\n",
+		);
+		$this->assertSame(
+			array(
+				'src/Evt/B.php:7: la clase `page` se llama como la de src/Evt/A.php:4 salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos',
+				'src/Evt/B.php:6: la función `HELPER` se llama como la de src/Evt/A.php:3 salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos',
+			),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), ShortNames::repeated( $units ) )
+		);
+	}
 }

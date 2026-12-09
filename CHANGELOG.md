@@ -30,11 +30,13 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   o con llaves, interpolación con llaves, métodos en interfaces, traits y
   enums, `use function` (también dentro de un `use` agrupado), clases
   anónimas con un nombre sin cualificar entre `class` y `{`, código antes del
-  `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR y el
-  namespace `<Ns>\Kit`. También avisa de dos clases o dos funciones con el
-  mismo nombre corto en unidades distintas, que Code Snippets 3.9.6 confunde, y
-  de dos bundles con la misma salida. Un aplicativo que tenga alguno lo verá al
-  adoptar el kit.
+  `namespace`, un `namespace` cerrado con `?>`, finales de línea CRLF o CR
+  (también en la página `html` y en los assets) y el namespace `<Ns>\Kit`.
+  También avisa de dos clases o dos funciones con el mismo nombre corto en
+  unidades distintas, que Code Snippets 3.9.6 confunde, de dos del mismo
+  namespace cuyo nombre solo cambia en mayúsculas, que la guarda dejaría en
+  una, de una entrada de `load-order.php` con `./` o `//` y de dos bundles con
+  la misma salida. Un aplicativo que tenga alguno lo verá al adoptar el kit.
 - En `html`, `src` vale con comillas dobles, simples o sin ellas, y `./img/`,
   `img/` e `img` son la misma carpeta. Una ruta absoluta o una URL se rechaza
   porque no está en la carpeta de imágenes.

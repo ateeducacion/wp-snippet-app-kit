@@ -128,8 +128,25 @@ final class Packer {
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes ), ShortNames::repeated( $parsed ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes ), ShortNames::repeated( $parsed ), self::line_ends( $assets ), ...array_column( $units, 1 ) ),
 			$prefix,
+		);
+	}
+
+	/**
+	 * The assets with a carriage return, which the bundle would carry (R-2.4.3).
+	 *
+	 * @param array<string, string> $assets Contents of each asset by its path under `assets/`.
+	 * @return list<Diagnostic> One problem for each, at its first one.
+	 */
+	private static function line_ends( array $assets ): array {
+		return array_merge(
+			array(),
+			...array_map(
+				static fn ( string $path, string $content ): array => array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
+				array_keys( $assets ),
+				$assets
+			)
 		);
 	}
 

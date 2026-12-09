@@ -68,11 +68,13 @@ final class LoadOrderTest extends TestCase {
 					'src/Evt/load-order.php:9: `Sub` no existe o no se puede leer',
 					'src/Evt/load-order.php:10: `A.php` está repetida',
 					'src/Evt/load-order.php:11: `Sub/c:x.php` no existe o no se puede leer',
+					'src/Evt/load-order.php:12: `./B.php` tiene `.` o `/` de más; escríbala como `B.php`',
+					'src/Evt/load-order.php:13: `Sub//A.php` tiene `.` o `/` de más; escríbala como `Sub/A.php`',
 				),
 			),
 			self::read(
 				array(
-					'load-order.php' => "<?php\nreturn array(\n\t'A.php',\n\t'Sub\\\\A.php',\n\t'/abs/A.php',\n\t'C:/A.php',\n\t'../A.php',\n\t'Missing.php',\n\t\"Sub\",\n\t'A.php',\n\t'Sub/c:x.php',\n\t'B.php',\n);\n",
+					'load-order.php' => "<?php\nreturn array(\n\t'A.php',\n\t'Sub\\\\A.php',\n\t'/abs/A.php',\n\t'C:/A.php',\n\t'../A.php',\n\t'Missing.php',\n\t\"Sub\",\n\t'A.php',\n\t'Sub/c:x.php',\n\t'./B.php',\n\t'Sub//A.php',\n\t'B.php',\n);\n",
 					'A.php'          => '<?php',
 					'B.php'          => '<?php',
 					'Sub/A.php'      => '<?php',

@@ -15,6 +15,11 @@ namespace SnippetAppKit\Build;
 final class Files {
 
 	/**
+	 * What a file with a carriage return is told (R-2.4.3).
+	 */
+	public const LINE_ENDS = 'tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF';
+
+	/**
 	 * Contents of a file.
 	 *
 	 * @param string $path Absolute path.
@@ -23,6 +28,29 @@ final class Files {
 	 */
 	public static function read( string $path ): string {
 		return is_file( $path ) ? (string) file_get_contents( $path ) : '';
+	}
+
+	/**
+	 * The line of the first carriage return of a text, which would leave
+	 * CRLF lines in a bundle of LF lines (R-2.4.3).
+	 *
+	 * @param string $text Contents of a file.
+	 * @return list<int> That line, or none without one.
+	 */
+	public static function line_ends( string $text ): array {
+		$before = strstr( $text, "\r", true );
+		return false === $before ? array() : array( substr_count( $before, "\n" ) + 1 );
+	}
+
+	/**
+	 * A relative path without `.` segments, repeated slashes or a final one,
+	 * so that `./img/`, `img/` and `img` are the same. A `..` stays.
+	 *
+	 * @param string $path A relative path.
+	 * @return string The same path, written one way.
+	 */
+	public static function normal( string $path ): string {
+		return implode( '/', array_filter( explode( '/', $path ), static fn ( string $part ): bool => '' !== $part && '.' !== $part ) );
 	}
 
 	/**

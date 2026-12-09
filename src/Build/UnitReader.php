@@ -49,7 +49,7 @@ final class UnitReader {
 		$body     = trim( Tokens::text( array_slice( $tokens, $start, self::tail( $tokens )[0] - $start ) ) );
 		$broken   = self::broken( $body, $tokens );
 		$problems = array_merge(
-			self::line_ends( $code ),
+			array_map( static fn ( int $line ): array => array( $line, Files::LINE_ENDS ), Files::line_ends( $code ) ),
 			self::opening( $code, $tokens ),
 			self::ending( $tokens ),
 			$broken,
@@ -79,17 +79,6 @@ final class UnitReader {
 		} catch ( \CompileError ) {
 			return array( array( $tokens[ self::tail( $tokens )[0] ]->line, 'el `?>` final cierra una sentencia sin `;`, y sin él la unidad deja de ser PHP válido; escriba el `;`' ) );
 		}
-	}
-
-	/**
-	 * A carriage return, which would leave CRLF lines in a bundle of LF lines (R-2.4.3).
-	 *
-	 * @param string $code Contents of the unit.
-	 * @return list<array{int, string}> Line and message of the first one, if any.
-	 */
-	private static function line_ends( string $code ): array {
-		$before = strstr( $code, "\r", true );
-		return false === $before ? array() : array( array( substr_count( $before, "\n" ) + 1, 'tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guarde la unidad con LF' ) );
 	}
 
 	/**

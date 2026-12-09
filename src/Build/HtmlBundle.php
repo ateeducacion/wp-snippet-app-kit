@@ -43,7 +43,7 @@ final class HtmlBundle {
 	 * @return array{string, list<Diagnostic>} The bundle, and the problems.
 	 */
 	public static function build( string $root, string $header, string $html, string $images, string $getter ): array {
-		$images = self::normal( $images );
+		$images = Files::normal( $images );
 		$page   = Files::read( $root . '/' . $html );
 		preg_match_all( self::SOURCE, $page, $sources, PREG_OFFSET_CAPTURE | PREG_SET_ORDER );
 		$used     = array_map( static fn ( array $source ): string => self::resolve( $html, $source[1][0] ), $sources );
@@ -54,6 +54,7 @@ final class HtmlBundle {
 		);
 		$problems = array_merge(
 			self::emptiness( $html, $page ),
+			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
 			array_map(
@@ -109,7 +110,7 @@ final class HtmlBundle {
 		$line = self::line( $page, $source[1][1] );
 		return match ( true ) {
 			str_starts_with( $source[1][0], '/' ), dirname( $path ) !== $images => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no está en ' . $images ),
-			'' === self::type( $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no es webp, png ni jpg' ),
+			'' === self::type( $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no termina en .webp, .png ni .jpg' ),
 			! is_file( $root . '/' . $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no existe' ),
 			default => null,
 		};
@@ -123,19 +124,7 @@ final class HtmlBundle {
 	 * @return string The path.
 	 */
 	private static function resolve( string $html, string $source ): string {
-		return self::normal( dirname( $html ) . '/' . $source );
-	}
-
-	/**
-	 * A relative path without `.` segments, repeated slashes or a final one,
-	 * so that `./img/`, `img/` and `img` are the same directory. A `..` stays,
-	 * and leaves the image outside its directory.
-	 *
-	 * @param string $path A path relative to the project.
-	 * @return string The same path, written one way.
-	 */
-	private static function normal( string $path ): string {
-		return implode( '/', array_filter( explode( '/', $path ), static fn ( string $part ): bool => '' !== $part && '.' !== $part ) );
+		return Files::normal( dirname( $html ) . '/' . $source );
 	}
 
 	/**

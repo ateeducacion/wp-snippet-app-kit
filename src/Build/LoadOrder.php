@@ -93,6 +93,7 @@ final class LoadOrder {
 			str_contains( $path, '\\' ) => 'separa con `\\`; las rutas van con `/`',
 			str_starts_with( $path, '/' ), 1 === preg_match( '/^[A-Za-z]:/', $path ) => 'es una ruta absoluta; tiene que ser relativa a ' . $source,
 			in_array( '..', explode( '/', $path ), true ) => 'sale de ' . $source . ' con `..`',
+			Files::normal( $path ) !== $path => 'tiene `.` o `/` de más; escríbala como `' . Files::normal( $path ) . '`',
 			in_array( $path, array_slice( $paths, 0, $i ), true ) => 'está repetida',
 			! self::readable( $root . '/' . $source . '/' . $path ) => 'no existe o no se puede leer',
 			default => null,

@@ -100,6 +100,25 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-2.4.3: an asset with CRLF would carry it into the bundle.
+	 */
+	public function test_assets_with_crlf(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
+				'assets/css/a.css'       => "a {}\n",
+				'assets/js/a.js'         => "a();\r\nb();\r\n",
+			)
+		);
+		$this->assertSame(
+			array( 'assets/js/a.js:1: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) )[1] )
+		);
+	}
+
+	/**
 	 * R-4.2.6: only `<dir>/*.<dir>` of the directories of `assets.dirs`,
 	 * sorted by path whatever their order, and without `assets` no call at all.
 	 */
@@ -195,8 +214,8 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
-	 * A bundle whose units declare no `namespace` has nowhere to put its
-	 * guard: a diagnostic, not a broken postcondition.
+	 * Two bundles with one output, and two classes with one short name, are
+	 * diagnostics; `source` may end in `/`.
 	 */
 	public function test_repeated_names_and_outputs(): void {
 		$root                      = TempDir::project(
@@ -231,7 +250,8 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
-	 * Units that declare no namespace leave the bundle without its guard.
+	 * A bundle whose units declare no `namespace` has nowhere to put its
+	 * guard: a diagnostic, not a broken postcondition.
 	 */
 	public function test_without_namespace(): void {
 		$root = TempDir::project(

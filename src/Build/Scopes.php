@@ -34,7 +34,8 @@ final class Scopes {
 	/**
 	 * Indices of the tokens of each `use` that imports names, `use` to `;`.
 	 *
-	 * The `use` of a closure is followed by `(`, and imports nothing.
+	 * The `use` of a closure is followed by `(`, and that of a trait is inside
+	 * a class body, which can end it with `{}` and no `;`: neither imports.
 	 *
 	 * @param list<\PhpToken> $tokens Tokens.
 	 * @return list<int> The indices.
@@ -44,7 +45,7 @@ final class Scopes {
 			array(),
 			...array_map(
 				static fn ( int $i ): array => range( $i, Tokens::find( $tokens, $i, ';' ) ),
-				array_filter( Tokens::indices( $tokens, T_USE ), static fn ( int $i ): bool => ! $tokens[ Tokens::next( $tokens, $i ) ]->is( '(' ) )
+				array_filter( array_diff( Tokens::indices( $tokens, T_USE ), self::bodies( $tokens ) ), static fn ( int $i ): bool => ! $tokens[ Tokens::next( $tokens, $i ) ]->is( '(' ) )
 			)
 		);
 	}

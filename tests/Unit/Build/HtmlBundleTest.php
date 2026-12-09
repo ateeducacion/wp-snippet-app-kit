@@ -60,7 +60,7 @@ final class HtmlBundleTest extends TestCase {
 			array(
 				'help.html'  => "<img src='img/a.png'><IMG SRC=img/a.png alt=x><img src = \"./img/a.png\">",
 				'img/a.png'  => 'p',
-				'page.html'  => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">",
+				'page.html'  => "<img src=\"/img/a.png\">\n<img src=\"https://example.org/a.png\">\r\n",
 				'img/b.webp' => 'w',
 			)
 		);
@@ -71,6 +71,7 @@ final class HtmlBundleTest extends TestCase {
 			array(
 				'img/b.webp:1: ninguna imagen de page.html la usa',
 				'page.html:1: usa `/img/a.png`, que no está en img',
+				'page.html:2: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF',
 				'page.html:2: usa `https://example.org/a.png`, que no está en img',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help' )[1] )
@@ -87,7 +88,7 @@ final class HtmlBundleTest extends TestCase {
 				'help/img/unused.png:1: ninguna imagen de help/index.html la usa',
 				'help/index.html:2: lleva una llave, `{` o `}`, y Code Snippets no dejaría guardar el snippet',
 				'help/index.html:3: usa `../a.png`, que no está en help/img',
-				'help/index.html:4: usa `img/a.gif`, que no es webp, png ni jpg',
+				'help/index.html:4: usa `img/a.gif`, que no termina en .webp, .png ni .jpg',
 				'help/index.html:6: usa `img/missing.png`, que no existe',
 				'help/index.html:7: lleva una llave, `{` o `}`, y Code Snippets no dejaría guardar el snippet',
 			),
