@@ -32,3 +32,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0006](ADR-0006-php-8-3-como-minimo.md) | PHP 8.3 como mínimo del kit y de los bundles | Propuesta |
 | [ADR-0007](ADR-0007-la-sincronizacion-no-adivina.md) | La sincronización no adivina qué snippet es cuál ni cómo está codificado | Propuesta |
 | [ADR-0008](ADR-0008-la-suite-wordpress-corre-en-wp-env.md) | La suite wordpress corre en wp-env y su cobertura se une a la del anfitrión | Propuesta |
+| [ADR-0009](ADR-0009-la-cli-sabe-que-esta-en-wordpress-por-args.md) | La CLI sabe que está en WordPress por $args y recibe Code Snippets de load.php | Propuesta |

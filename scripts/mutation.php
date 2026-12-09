@@ -31,7 +31,7 @@ namespace SnippetAppKit\Scripts\Mutation;
  */
 const EXEMPT = array(
 	'src/Dev/Plugin.php' => 'Una interfaz: no tiene código que mutar.',
-	'src/Dev/load.php'   => 'Solo carga los demás ficheros de src/Dev; LoadTest comprueba que los declara todos.',
+	'src/Dev/load.php'   => 'Carga los demás ficheros de src/Dev y devuelve el adaptador; LoadTest comprueba que los declara todos, y la CLI dentro de WordPress, que devuelve Code Snippets.',
 );
 
 /**
@@ -285,6 +285,54 @@ const MUTANTS = array(
 		'from'   => '$plugin->verdicts( strtoupper( $prefix ) )',
 		'to'     => '$plugin->verdicts( $prefix )',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\CheckTest::test_failures' ),
+	),
+	array(
+		'name'   => 'un manifiesto inválido no detiene bundle',
+		'breaks' => 'R-3.2',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => "return array() === \$problems ? self::packed( \$root, \$pack( \$root, \$manifest ), \$check ) : self::outcome( \$problems, '' );",
+		'to'     => 'return self::packed( $root, $pack( $root, $manifest ), $check );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_manifest_first' ),
+	),
+	array(
+		'name'   => 'un bundle que no pasa php -l se escribe igual',
+		'breaks' => 'R-4.5.1',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => 'return array() === $problems ? self::commit( $outputs, $paths ) : self::discard( $paths, $problems );',
+		'to'     => 'return self::commit( $outputs, $paths );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_lint' ),
+	),
+	array(
+		'name'   => 'bundle --check escribe los bundles',
+		'breaks' => 'R-4.5.2',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => '$check => self::outcome( self::differences( $root, $bundles ), "Los bundles están al día.\\n" ),',
+		'to'     => '$check => self::write( $root, $bundles ),',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_check_option' ),
+	),
+	array(
+		'name'   => 'los ficheros temporales de una escritura fallida se quedan',
+		'breaks' => 'R-2.5.4',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => "@unlink( \$path . '.tmp' )",
+		'to'     => 'true',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_unwritable', 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_lint' ),
+	),
+	array(
+		'name'   => 'el error interno sale con 1, como un problema del proyecto',
+		'breaks' => 'R-2.5.2',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => "return array( 3, '', 'snippet-app: error interno del kit: '",
+		'to'     => "return array( 1, '', 'snippet-app: error interno del kit: '",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_internal_error' ),
+	),
+	array(
+		'name'   => 'sync-snippets y check-snippets corren fuera de WordPress',
+		'breaks' => 'R-7.4',
+		'file'   => 'src/Cli/Application.php',
+		'from'   => '=> $wordpress ? self::snippets(',
+		'to'     => '=> true ? self::snippets(',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_outside_wordpress' ),
 	),
 	array(
 		'name'   => 'al actualizar se guarda un snippet nuevo en vez del que hay',

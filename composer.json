@@ -28,6 +28,9 @@
             "SnippetAppKit\\Tests\\": "tests/"
         }
     },
+    "bin": [
+        "bin/snippet-app"
+    ],
     "config": {
         "platform": {
             "php": "8.3.0"

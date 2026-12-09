@@ -307,6 +307,13 @@ namespace {
 	function __return_null() {}
 
 	/**
+	 * Empties the object cache.
+	 *
+	 * @return bool Whether it could.
+	 */
+	function wp_cache_flush(): bool {}
+
+	/**
 	 * Runs the callbacks of an action.
 	 *
 	 * @param string $hook_name Action.

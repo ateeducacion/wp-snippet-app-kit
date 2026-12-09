@@ -1,6 +1,6 @@
 <?php
 /**
- * Static rules on the kit's own code (R-1.2, R-1.3, R-2.3.1, R-2.4.2, R-2.6.2, R-13.1.4, R-13.2.1).
+ * Static rules on the kit's own code (R-1.2, R-1.3, R-2.3.1, R-2.4.2, R-2.6.2, R-7.1, R-13.1.4, R-13.2.1).
  *
  * @package SnippetAppKit
  */
@@ -73,6 +73,20 @@ final class SourcePolicyTest extends TestCase {
 				$this->assertNotContains( $call['name'], array( 'register_activation_hook', 'plugins_url' ), "{$path}:{$call['line']}" );
 			}
 		}
+	}
+
+	/**
+	 * R-7.1: bin/snippet-app is the package's binary, and all it does is load
+	 * the autoload and hand over to Application.
+	 */
+	public function test_bin_only_hands_over(): void {
+		$composer = (array) json_decode( (string) file_get_contents( self::ROOT . '/composer.json' ), true );
+		$tokens   = array_filter( \PhpToken::tokenize( (string) file_get_contents( self::ROOT . '/bin/snippet-app' ) ), static fn ( \PhpToken $token ): bool => ! $token->isIgnorable() );
+		$this->assertSame( array( 'bin/snippet-app' ), $composer['bin'] ?? null );
+		$this->assertSame(
+			"#!/usr/bin/env php\nrequire\$GLOBALS['_composer_autoload_path']??dirname(__DIR__).'/vendor/autoload.php';exit(SnippetAppKit\\Cli\\Application::main());",
+			implode( '', array_map( static fn ( \PhpToken $token ): string => $token->text, $tokens ) )
+		);
 	}
 
 	/**

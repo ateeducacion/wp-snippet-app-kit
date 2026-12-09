@@ -1,0 +1,447 @@
+<?php
+/**
+ * Tests of the command line, run in-process.
+ *
+ * @package SnippetAppKit
+ */
+
+declare(strict_types=1);
+
+namespace SnippetAppKit\Tests\Unit\Cli;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\Packer;
+use SnippetAppKit\Cli\Application;
+use SnippetAppKit\Manifest\Diagnostic;
+use SnippetAppKit\Manifest\ManifestValidator;
+use SnippetAppKit\Tests\Support\FakePlugin;
+use SnippetAppKit\Tests\Support\TempDir;
+
+/**
+ * Each subcommand, its exit code and what it prints (R-2.5, R-3.2, R-7.2).
+ */
+final class CliTest extends TestCase {
+
+	/**
+	 * The example app, whose versioned bundles are the ones it generates.
+	 */
+	private const EJE = __DIR__ . '/../../fixtures/apps/eje';
+
+	/**
+	 * What the CLI requires for Code Snippets: the double of the global.
+	 */
+	private const LOADER = __DIR__ . '/../../Support/plugin-loader.php';
+
+	/**
+	 * What `check` says when all is well.
+	 */
+	private const ALL_WELL = "Todo en orden: el manifiesto, los bundles y .wp-env.json.\n";
+
+	/**
+	 * What a versioned bundle that is not the generated one is told.
+	 */
+	private const STALE = ': no es el bundle que generan las fuentes; ejecute snippet-app bundle';
+
+	/**
+	 * Runs the CLI.
+	 *
+	 * @param list<string>  $args      The arguments.
+	 * @param string        $root      The project.
+	 * @param bool          $wordpress Whether it runs inside WordPress.
+	 * @param callable|null $pack      The packer, if not Packer::pack().
+	 * @return array{int, string, string} Exit code, STDOUT and STDERR.
+	 */
+	private static function cli( array $args, string $root, bool $wordpress = false, ?callable $pack = null ): array {
+		return Application::run( $args, $wordpress, $root, self::LOADER, $pack ?? Packer::pack( ... ) );
+	}
+
+	/**
+	 * A copy of the example app, with a .wp-env.json that agrees with it.
+	 *
+	 * @return string Its root.
+	 */
+	private static function eje(): string {
+		$root = TempDir::copy( (string) realpath( self::EJE ) );
+		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/eje-dev":"./"}}' );
+		return $root;
+	}
+
+	/**
+	 * Every file of a tree, with its contents.
+	 *
+	 * @param string $root The tree.
+	 * @return array<string, string> Contents by relative path, sorted.
+	 */
+	private static function files( string $root ): array {
+		$files = array();
+		$items = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::SELF_FIRST );
+		foreach ( $items as $item ) {
+			if ( $item instanceof \SplFileInfo ) {
+				$files[ substr( $item->getPathname(), strlen( $root ) + 1 ) ] = $item->isDir() ? '(dir)' : (string) file_get_contents( $item->getPathname() );
+			}
+		}
+		ksort( $files );
+		return $files;
+	}
+
+	/**
+	 * A packer that must not run: the manifest is invalid.
+	 *
+	 * @throws \LogicException Always.
+	 */
+	private static function unexpected(): never {
+		throw new \LogicException( 'no se valida el manifiesto antes de empaquetar' );
+	}
+
+	/**
+	 * A packer whose bundle breaks a postcondition, which no input reaches
+	 * (R-4.5.4).
+	 *
+	 * @throws \RuntimeException Always, as Postconditions::enforce() does.
+	 */
+	private static function broken(): never {
+		throw new \RuntimeException( 'snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)' );
+	}
+
+	/**
+	 * The diagnostics of the packer on a project, as the CLI prints them.
+	 *
+	 * @param string $root The project.
+	 * @return string The lines.
+	 */
+	private static function packer_says( string $root ): string {
+		$manifest = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		return implode( '', array_map( static fn ( Diagnostic $problem ): string => $problem->format() . "\n", Packer::pack( $root, $manifest )[1] ) );
+	}
+
+	/**
+	 * R-7.3: `help` prints the usage and exits with 0.
+	 */
+	public function test_help(): void {
+		$this->assertSame( array( 0, Application::USAGE, '' ), self::cli( array( 'help' ), TempDir::create() ) );
+	}
+
+	/**
+	 * Wrong uses.
+	 *
+	 * @return array<string, array{list<string>, string}> Arguments and what is wrong.
+	 */
+	public static function misuses(): array {
+		return array(
+			'nothing'             => array( array(), 'falta el subcomando.' ),
+			'unknown subcommand'  => array( array( 'bundel' ), 'no se entiende «bundel».' ),
+			'unknown option'      => array( array( 'bundle', '--chek' ), 'no se entiende «bundle --chek».' ),
+			'option twice'        => array( array( 'bundle', '--check', '--check' ), 'no se entiende «bundle --check --check».' ),
+			'option of another'   => array( array( 'check', '--check' ), 'no se entiende «check --check».' ),
+			'help with more'      => array( array( 'help', 'bundle' ), 'no se entiende «help bundle».' ),
+			'help as an option'   => array( array( '--help' ), 'no se entiende «--help».' ),
+			'sync with an option' => array( array( 'sync-snippets', '--dry-run' ), 'no se entiende «sync-snippets --dry-run».' ),
+			'check of snippets'   => array( array( 'check-snippets', 'EJE' ), 'no se entiende «check-snippets EJE».' ),
+		);
+	}
+
+	/**
+	 * R-7.3: without a subcommand, or with one or an option that does not
+	 * exist, it says what is wrong, prints the usage and exits with 2, inside
+	 * WordPress too and before reading anything.
+	 *
+	 * @param list<string> $args  The arguments.
+	 * @param string       $wrong What is wrong.
+	 */
+	#[DataProvider( 'misuses' )]
+	public function test_misuse( array $args, string $wrong ): void {
+		$expected = array( 2, '', "snippet-app: {$wrong}\n\n" . Application::USAGE );
+		$this->assertSame( $expected, self::cli( $args, TempDir::create() ) );
+		$this->assertSame( $expected, self::cli( $args, TempDir::create(), true ) );
+	}
+
+	/**
+	 * R-7.4: outside WordPress, `sync-snippets` and `check-snippets` exit
+	 * with 2 and say how to run them, before looking for the manifest.
+	 */
+	public function test_outside_wordpress(): void {
+		foreach ( array( 'sync-snippets', 'check-snippets' ) as $command ) {
+			$this->assertSame(
+				array( 2, '', "snippet-app: {$command} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$command}.\n" ),
+				self::cli( array( $command ), TempDir::create() )
+			);
+		}
+	}
+
+	/**
+	 * The subcommands that read the manifest.
+	 *
+	 * @return array<string, array{list<string>, bool}> Arguments, and whether they run inside WordPress.
+	 */
+	public static function subcommands(): array {
+		return array(
+			'bundle'         => array( array( 'bundle' ), false ),
+			'bundle --check' => array( array( 'bundle', '--check' ), false ),
+			'check'          => array( array( 'check' ), false ),
+			'sync-snippets'  => array( array( 'sync-snippets' ), true ),
+			'check-snippets' => array( array( 'check-snippets' ), true ),
+		);
+	}
+
+	/**
+	 * R-3.2: with an invalid manifest, or none, each subcommand exits with 1
+	 * and its problems, without packing, loading Code Snippets or writing.
+	 *
+	 * @param list<string> $args      The subcommand.
+	 * @param bool         $wordpress Whether it runs inside WordPress.
+	 */
+	#[DataProvider( 'subcommands' )]
+	public function test_manifest_first( array $args, bool $wordpress ): void {
+		$json     = '{"name": 1, "bundles": []}';
+		$root     = TempDir::project(
+			array(
+				'snippet-app.json' => $json,
+				'snippets/a.php'   => "<?php\n",
+			)
+		);
+		$problems = ( new ManifestValidator( (string) file_get_contents( ManifestValidator::SCHEMA ) ) )->validate( 'snippet-app.json', $json );
+		unset( $GLOBALS['snippet_app_kit_plugin'] );
+		$this->assertGreaterThan( 1, count( $problems ) );
+		$this->assertSame(
+			array( 1, '', implode( '', array_map( static fn ( Diagnostic $problem ): string => $problem->format() . "\n", $problems ) ) ),
+			self::cli( $args, $root, $wordpress, self::unexpected( ... ) )
+		);
+		$this->assertSame(
+			array(
+				'snippet-app.json' => $json,
+				'snippets'         => '(dir)',
+				'snippets/a.php'   => "<?php\n",
+			),
+			self::files( $root )
+		);
+		$this->assertSame(
+			array( 1, '', "snippet-app.json:1: no existe: cada aplicativo describe su proyecto en este fichero, en su raíz\n" ),
+			self::cli( $args, TempDir::create(), $wordpress, self::unexpected( ... ) )
+		);
+	}
+
+	/**
+	 * R-4.5.3, R-2.5.4: `bundle` writes every bundle of the manifest, and
+	 * leaves no temporary file.
+	 */
+	public function test_bundle(): void {
+		$root = self::eje();
+		unlink( $root . '/snippets/eje-app.php' );
+		file_put_contents( $root . '/snippets/eje-ayuda.php', 'viejo' );
+		$this->assertSame(
+			array( 0, "Bundle generado: snippets/eje-app.php\nBundle generado: snippets/eje-ayuda.php\n", '' ),
+			self::cli( array( 'bundle' ), $root )
+		);
+		$this->assertSame( self::files( (string) realpath( self::EJE . '/snippets' ) ), self::files( $root . '/snippets' ) );
+	}
+
+	/**
+	 * R-4.5.2: `bundle --check` names each versioned bundle that is not the
+	 * generated one, at the first line where they part, and writes nothing.
+	 */
+	public function test_check_option(): void {
+		$root = self::eje();
+		$this->assertSame( array( 0, "Los bundles están al día.\n", '' ), self::cli( array( 'bundle', '--check' ), $root ) );
+		$app   = (string) file_get_contents( $root . '/snippets/eje-app.php' );
+		$help  = (string) file_get_contents( $root . '/snippets/eje-ayuda.php' );
+		$lines = explode( "\n", $app );
+		$cases = array(
+			'a changed line'          => array( implode( "\n", array_replace( $lines, array( 170 => $lines[170] . ' ' ) ) ), $help, 'snippets/eje-app.php:171' ),
+			'a line changed at first' => array( implode( "\n", array_replace( $lines, array( 1 => 'x' . $lines[1] ) ) ), $help, 'snippets/eje-app.php:2' ),
+			'a shorter one'           => array( implode( "\n", array_slice( $lines, 0, 10 ) ) . "\n", $help, 'snippets/eje-app.php:11' ),
+			'a longer one'            => array( $app, $help . "más\n", 'snippets/eje-ayuda.php:' . ( substr_count( $help, "\n" ) + 1 ) ),
+			'none'                    => array( $app, '', 'snippets/eje-ayuda.php:1' ),
+		);
+		foreach ( $cases as $case => [ $versioned_app, $versioned_help, $where ] ) {
+			file_put_contents( $root . '/snippets/eje-app.php', $versioned_app );
+			file_put_contents( $root . '/snippets/eje-ayuda.php', $versioned_help );
+			$before = self::files( $root );
+			$this->assertSame( array( 1, '', $where . self::STALE . "\n" ), self::cli( array( 'bundle', '--check' ), $root ), $case );
+			$this->assertSame( $before, self::files( $root ), $case );
+		}
+		unlink( $root . '/snippets/eje-app.php' );
+		$this->assertSame(
+			array( 1, '', 'snippets/eje-app.php:1' . self::STALE . "\nsnippets/eje-ayuda.php:1" . self::STALE . "\n" ),
+			self::cli( array( 'bundle', '--check' ), $root )
+		);
+	}
+
+	/**
+	 * R-2.5.3, R-2.5.4: with problems in the sources, `bundle` and `bundle
+	 * --check` print them all and write nothing.
+	 */
+	public function test_problems(): void {
+		$root = self::eje();
+		file_put_contents( $root . '/src/Eje/Shape.php', "<?php\nnamespace Eje;\n\nfunction eje_x() {\n\treturn 1 +;\n}\n" );
+		file_put_contents( $root . '/src/Eje/Helpers.php', "<?php\nnamespace Eje;\n\n\$x = ;\n" );
+		$says   = self::packer_says( $root );
+		$before = self::files( $root );
+		$this->assertGreaterThan( 1, substr_count( $says, "\n" ) );
+		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle', '--check' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-4.5.1: a bundle that does not pass `php -l` is a diagnostic at its
+	 * line, and no bundle is written.
+	 */
+	public function test_lint(): void {
+		$root = self::eje();
+		file_put_contents( $root . '/src/Eje/Broken.php', "<?php\nnamespace Eje;\n\nfunction eje_broken(): void {\n\tbreak;\n}\n" );
+		file_put_contents( $root . '/src/Eje/load-order.php', "<?php\nreturn array( 'Meta/Types.php', 'Helpers.php', 'Shape.php', 'PublicFront/Assets.php', 'App.php', 'Broken.php' );\n" );
+		file_put_contents( $root . '/snippets/eje-app.php', 'viejo' );
+		$this->assertSame( '', self::packer_says( $root ) );
+		$before   = self::files( $root );
+		$manifest = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		$line     = (int) array_key_first( (array) preg_grep( '/^\s*break;$/', explode( "\n", Packer::pack( $root, $manifest )[0]['snippets/eje-app.php'] ) ) ) + 1;
+		$this->assertGreaterThan( 100, $line );
+		$this->assertSame(
+			array( 1, '', "snippets/eje-app.php:{$line}: no pasa php -l: 'break' not in the 'loop' or 'switch' context\n" ),
+			self::cli( array( 'bundle' ), $root )
+		);
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: a bundle that cannot be written is a diagnostic, and the others
+	 * are not written either.
+	 */
+	public function test_unwritable(): void {
+		$root = self::eje();
+		file_put_contents( $root . '/snippets/eje-app.php', 'viejo' );
+		mkdir( $root . '/snippets/eje-ayuda.php.tmp' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippets/eje-ayuda.php:1: no se pudo escribir\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-2.5.2, R-4.5.4: a bundle that breaks a postcondition is a bug of the
+	 * kit, and exits with 3 without writing.
+	 */
+	public function test_internal_error(): void {
+		$root   = self::eje();
+		$before = self::files( $root );
+		foreach ( array( array( 'bundle' ), array( 'bundle', '--check' ), array( 'check' ) ) as $args ) {
+			$this->assertSame(
+				array( 3, '', "snippet-app: error interno del kit: snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)\n" ),
+				self::cli( $args, $root, false, self::broken( ... ) )
+			);
+		}
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-7.2, R-3.7: `check` says all is well, or every problem of the
+	 * bundles and of .wp-env.json at once, sorted, and writes nothing.
+	 */
+	public function test_check(): void {
+		$root = self::eje();
+		$this->assertSame( array( 0, self::ALL_WELL, '' ), self::cli( array( 'check' ), $root ) );
+		$app = (string) file_get_contents( $root . '/snippets/eje-app.php' );
+		file_put_contents( $root . '/snippets/eje-app.php', implode( "\n", array_slice( explode( "\n", $app ), 0, 10 ) ) . "\n" );
+		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/eje-dev":"./"},"port":9999}' );
+		$before = self::files( $root );
+		$this->assertSame(
+			array( 1, '', ".wp-env.json:/port: debe ser 8888, como wp_env.port en snippet-app.json\nsnippets/eje-app.php:11" . self::STALE . "\n" ),
+			self::cli( array( 'check' ), $root )
+		);
+		$this->assertSame( $before, self::files( $root ) );
+		unlink( $root . '/.wp-env.json' );
+		$mount = ".wp-env.json:/mappings/wp-content~1eje-dev: debe ser \"./\", como wp_env.mount en snippet-app.json\n";
+		$this->assertSame( array( 1, '', $mount . 'snippets/eje-app.php:11' . self::STALE . "\n" ), self::cli( array( 'check' ), $root ) );
+		file_put_contents( $root . '/src/Eje/Helpers.php', "<?php\nnamespace Eje;\n\$x = ;\n" );
+		$this->assertSame( array( 1, '', $mount . self::packer_says( $root ) ), self::cli( array( 'check' ), $root ) );
+	}
+
+	/**
+	 * A project whose snippets are those of the example app, and whose check
+	 * asks for a post type.
+	 *
+	 * @return string Its root.
+	 */
+	private static function synced(): string {
+		$root     = self::eje();
+		$manifest = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		file_put_contents( $root . '/snippet-app.json', (string) json_encode( array( 'check' => array( 'post_types' => array( 'eje_item' ) ) ) + $manifest ) );
+		return $root;
+	}
+
+	/**
+	 * R-7.2: inside WordPress, `sync-snippets` syncs and says how each
+	 * snippet went, without checking, and exits with 1 if one failed.
+	 */
+	public function test_sync(): void {
+		$root  = self::synced();
+		$cases = array(
+			'all well'   => array( new FakePlugin(), 0, "- eje-app.php → «EJE — Aplicativo de ejemplo» (ID 7): creado, activo\n- eje-ayuda.php → «EJE — Ayuda» (ID 7): creado, activo\nResumen: 2 creado(s), 0 actualizado(s), 0 sin cambios, 0 error(es).\n" ),
+			'sync fails' => array( new FakePlugin( save_id: 0 ), 1, "- eje-app.php: ERROR — No se pudo guardar el snippet en la base de datos.\n- eje-ayuda.php: ERROR — No se pudo guardar el snippet en la base de datos.\nResumen: 0 creado(s), 0 actualizado(s), 0 sin cambios, 2 error(es).\n" ),
+		);
+		foreach ( $cases as $case => [ $plugin, $code, $out ] ) {
+			$GLOBALS['snippet_app_kit_plugin'] = $plugin;
+			$this->assertSame( array( $code, $out, '' ), self::cli( array( 'sync-snippets' ), $root, true ), $case );
+			$this->assertContains( 'save(new)', $plugin->calls, $case );
+			$this->assertSame( array(), preg_grep( '/^(registered|verdicts)\(/', $plugin->calls ), $case );
+		}
+		unset( $GLOBALS['snippet_app_kit_plugin'] );
+	}
+
+	/**
+	 * R-6.9, R-7.2: inside WordPress, `check-snippets` checks what the
+	 * manifest asks and each snippet of the app, without saving, and exits
+	 * with 1 if anything fails.
+	 */
+	public function test_check_snippets(): void {
+		$root  = self::synced();
+		$cases = array(
+			'all well'       => array( new FakePlugin( registered: array( 'post_types:eje_item' ), verdicts: array( array( 'EJE — Ayuda', '' ) ) ), 0, "✓ Primera pasada: tipo de contenido eje_item\n✓ EJE — Ayuda\n" ),
+			'not registered' => array( new FakePlugin( verdicts: array( array( 'EJE — Ayuda', '' ) ) ), 1, "✗ Primera pasada: tipo de contenido eje_item\n✓ EJE — Ayuda\nFallan 1 comprobación(es) de las de arriba.\n" ),
+		);
+		foreach ( $cases as $case => [ $plugin, $code, $out ] ) {
+			$GLOBALS['snippet_app_kit_plugin'] = $plugin;
+			$this->assertSame( array( $code, $out, '' ), self::cli( array( 'check-snippets' ), $root, true ), $case );
+			$this->assertSame( array( 'registered(post_types:eje_item)', 'verdicts(EJE)' ), $plugin->calls, $case );
+		}
+		unset( $GLOBALS['snippet_app_kit_plugin'] );
+	}
+
+	/**
+	 * R-7.4, R-2.5.1: main() takes the arguments from `$args` inside
+	 * WordPress and from `$argv` outside, runs on the current directory and
+	 * prints STDOUT and STDERR apart.
+	 */
+	public function test_main(): void {
+		$saved  = array( $GLOBALS['args'] ?? null, $GLOBALS['argv'] ?? null, (string) getcwd() );
+		$stderr = TempDir::create() . '/stderr';
+		$cases  = array(
+			'inside WordPress'  => array( array( 'args' => array( 'sync-snippets' ) ), 1, "snippet-app.json:1: no existe: cada aplicativo describe su proyecto en este fichero, en su raíz\n" ),
+			'outside WordPress' => array( array( 'argv' => array( 'snippet-app', 'sync-snippets' ) ), 2, "snippet-app: sync-snippets corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app sync-snippets.\n" ),
+			'without $argv'     => array( array(), 2, "snippet-app: falta el subcomando.\n\n" . Application::USAGE ),
+			'help'              => array( array( 'argv' => array( 'snippet-app', 'help' ) ), 0, '' ),
+		);
+		$this->expectOutputString( Application::USAGE );
+		try {
+			chdir( TempDir::create() );
+			foreach ( $cases as $case => [ $globals, $code, $err ] ) {
+				unset( $GLOBALS['args'], $GLOBALS['argv'] );
+				foreach ( $globals as $name => $value ) {
+					$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- What WP-CLI and PHP set.
+				}
+				$this->assertSame( $code, Application::main( $stderr ), $case );
+				$this->assertSame( $err, file_get_contents( $stderr ), $case );
+			}
+		} finally {
+			unset( $GLOBALS['args'], $GLOBALS['argv'] );
+			$globals = array(
+				'args' => $saved[0],
+				'argv' => $saved[1],
+			);
+			foreach ( array_filter( $globals, static fn ( mixed $value ): bool => null !== $value ) as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back as they were.
+			}
+			chdir( $saved[2] );
+		}
+	}
+}

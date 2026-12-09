@@ -40,6 +40,23 @@ final class TempDir {
 	}
 
 	/**
+	 * Copies a directory tree into a new directory.
+	 *
+	 * @param string $from Absolute path of the tree.
+	 * @return string Absolute path of the copy.
+	 */
+	public static function copy( string $from ): string {
+		$root  = self::create();
+		$items = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $from, \FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $items as $item ) {
+			if ( $item instanceof \SplFileInfo ) {
+				self::write( $root . substr( $item->getPathname(), strlen( $from ) ), (string) file_get_contents( $item->getPathname() ) );
+			}
+		}
+		return $root;
+	}
+
+	/**
 	 * Writes a file, creating its parent directories.
 	 *
 	 * @param string $path    Absolute path.
