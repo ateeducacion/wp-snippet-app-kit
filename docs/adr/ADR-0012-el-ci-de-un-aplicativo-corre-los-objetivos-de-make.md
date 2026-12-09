@@ -150,6 +150,13 @@ Se hacen las dos cosas.
   fichero a fichero, así que con `.` entraba en `vendor/`, donde el enlace del
   kit apunta a un directorio que contiene al aplicativo, y no terminaba.
 - La concurrencia la pone quien lo llama (R-14.1).
+- **El job `app-ci` de `ci.yml`** llama al workflow con `./`, con
+  `# zizmor: ignore[self-repository]` y el motivo al lado. zizmor 1.33.1 pide la
+  forma `$/` que GitHub admite desde julio de 2026, y `actionlint` 1.7.12, la
+  última versión, la rechaza. El motivo de zizmor es que `./` puede cargar una
+  acción que un paso anterior clonó en el runner. Aquí no hay pasos: GitHub lee
+  el workflow llamado del mismo commit que el que llama. Con `./`, además,
+  `actionlint` comprueba el `with:` contra las entradas de `app-ci.yml`.
 
 ## Consecuencias
 
@@ -178,6 +185,8 @@ Se hacen las dos cosas.
 - La comprobación de la versión está repetida en los dos jobs.
   `WorkflowPolicyTest` exige que las dos copias sean iguales.
 - La entrada `path` existe solo para el CI del kit.
+- `ci.yml` lleva una excepción de zizmor. Cuando `actionlint` acepte `$/`, se
+  cambia la llamada y la excepción sobra.
 
 ## Fuentes
 
@@ -187,8 +196,9 @@ Se hacen las dos cosas.
   Composer en un runner propio (líneas 95 a 110). `wp-formacion`, commit
   `0ddf015be8cdde454a83bfb7b9efdb104b501c9f`, tiene la misma estructura.
 - Documentación de GitHub Actions, «Reusing workflows»: el contexto `github`
-  de un workflow llamado es el del que llama, y las claves que admite un job
-  que llama a un workflow reutilizable.
+  de un workflow llamado es el del que llama, las claves que admite un job que
+  llama a un workflow reutilizable y que, con `./`, el workflow llamado sale del
+  mismo commit que el que llama.
 - `actionlint` 1.7 sobre un job con `uses:` y `timeout-minutes`:
   `when a reusable workflow is called with "uses", "timeout-minutes" is not
   available`.
@@ -201,6 +211,13 @@ Se hacen las dos cosas.
 - Experimento reproducible: el paso del runner propio en la imagen de PHP 8.3
   sin Composer lo instala (`Composer version 2.11.4`), y con el instalador
   alterado falla con «El instalador de Composer no coincide con su firma».
+- zizmor 1.33.1, auditoría `self-repository` sobre el job `app-ci` de `ci.yml`
+  (`use '$/...' instead of './...'`), y
+  [su documentación](https://docs.zizmor.sh/audits/#self-repository).
+  `actionlint` 1.7.12 sobre `uses: $/.github/workflows/app-ci.yml`:
+  `is not following the format "owner/repo/path/to/workflow.yml@ref" nor
+  "./path/to/workflow.yml"`. La última versión publicada de `actionlint` es
+  la 1.7.12, del 30 de marzo de 2026.
 - `pdepend/pdepend` 3.1.0: `src/Engine.php`, líneas 880 a 893
   (`RecursiveDirectoryIterator::FOLLOW_SYMLINKS`), y `src/Input/Iterator.php`,
   líneas 76 a 83, que filtra fichero a fichero.

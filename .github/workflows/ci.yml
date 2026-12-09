@@ -295,11 +295,14 @@ jobs:
 
   # The reusable workflow on an app of its own, with this kit (R-10.2). A
   # job that calls a reusable workflow takes no timeout-minutes: the called
-  # jobs have theirs.
+  # jobs have theirs. zizmor asks for the self-repository form, `$/`, which
+  # actionlint 1.7.12 rejects. Its reason, an action cloned by an earlier
+  # step, does not apply here: GitHub reads a called workflow from the
+  # caller's commit, and this job has no steps (ADR-0012).
   app-ci:
     permissions:
       contents: read
-    uses: ./.github/workflows/app-ci.yml
+    uses: ./.github/workflows/app-ci.yml # zizmor: ignore[self-repository]
     with:
       path: tests/fixtures/apps/ci
 

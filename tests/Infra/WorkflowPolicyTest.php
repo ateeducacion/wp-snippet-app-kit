@@ -129,7 +129,7 @@ final class WorkflowPolicyTest extends TestCase {
 		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'consumers', 'app-ci', 'workflows', 'summary' ) as $job ) {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
-		$this->assertStringContainsString( "    uses: ./.github/workflows/app-ci.yml\n    with:\n      path: tests/fixtures/apps/ci\n", $jobs['app-ci'] );
+		$this->assertStringContainsString( "    uses: ./.github/workflows/app-ci.yml # zizmor: ignore[self-repository]\n    with:\n      path: tests/fixtures/apps/ci\n", $jobs['app-ci'] );
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
 		$this->assertStringContainsString( 'php -l bin/snippet-app', $jobs['matrix'] );
 		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=unit,cli', $jobs['matrix'] );
