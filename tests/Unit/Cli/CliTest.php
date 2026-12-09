@@ -187,6 +187,8 @@ final class CliTest extends TestCase {
 			'check'          => array( array( 'check' ), false ),
 			'sync-snippets'  => array( array( 'sync-snippets' ), true ),
 			'check-snippets' => array( array( 'check-snippets' ), true ),
+			'skills:sync'    => array( array( 'skills:sync' ), false ),
+			'skills:check'   => array( array( 'skills:check' ), false ),
 		);
 	}
 
@@ -357,7 +359,9 @@ final class CliTest extends TestCase {
 		$this->assertSame( array( 1, '', $stale( '.claude/skills' ) . ".wp-env.json:/port: debe ser 8888, como wp_env.port en snippet-app.json\n" ), self::cli( array( 'check' ), $root, false, null, $kit ) );
 		unlink( $root . '/snippet-app.json' );
 		$this->assertSame( array( 1, '', $stale( '.claude/skills' ) . "snippet-app.json:1: no existe: cada aplicativo describe su proyecto en este fichero, en su raíz\n" ), self::cli( array( 'check' ), $root, false, null, $kit ) );
-		$this->assertSame( array( 1, '', ".claude/skills/uno:1: no se pudo escribir\n" ), self::cli( array( 'skills:sync' ), TempDir::project( array( '.claude/skills' => "un fichero\n" ) ), false, null, $kit ) );
+		$broken = self::eje();
+		TempDir::write( $broken . '/.claude/skills', "un fichero\n" );
+		$this->assertSame( array( 1, '', ".claude/skills/uno:1: no se pudo escribir\n" ), self::cli( array( 'skills:sync' ), $broken, false, null, $kit ) );
 	}
 
 	/**
