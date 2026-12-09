@@ -37,7 +37,9 @@ docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los apl
 docs/dependencias.md  Por qué está cada dependencia de desarrollo (R-2.2.2).
 src/Build/            Empaquetador: Packer lo orquesta y NamespaceRewriter lleva el
                       namespace del kit al del aplicativo (§5). Nunca llega a un bundle.
-src/Dev/              (hito 6) Sincronización con Code Snippets. Se carga con un solo require.
+src/Dev/              Sincronización con Code Snippets: Sync decide, Report y Check informan,
+                      y Plugin es lo que piden a WordPress (el adaptador llega en el hito 6).
+                      load.php lo carga todo con un solo require, sin autoload.
 src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
                       coherencia con .wp-env.json (§3).
 src/Cli/              (hito 7) La CLI; bin/snippet-app solo la llama.
@@ -49,13 +51,14 @@ tests/Unit/           Suite unit: src/ sin WordPress, cubierto al 100 % por ella
 tests/Infra/          Suite infra: las puertas y las políticas del repositorio.
 tests/Golden/         Suite golden: el bundle de cada aplicativo público contra el suyo (R-4.7).
 tests/Property/       Suite property: PHP generado al azar con semilla impresa (R-13.3).
-tests/Support/        Ayudas de los tests: directorios temporales, procesos y tokens;
-                      bin/ guarda los scripts que los tests corren en un subproceso.
+tests/Support/        Ayudas de los tests: directorios temporales, procesos, tokens y el doble
+                      de Code Snippets; bin/ guarda los scripts que los tests corren en un subproceso.
 tests/fixtures/manifests/  Corpus de manifiestos válidos e inválidos (R-3.4).
 tests/fixtures/apps/eje/   Aplicativo de ejemplo y los bundles que genera (R-4.2.7).
 tests/fixtures/code-snippets/  Copias de los validadores de Code Snippets 3.9.6 y 4.2.0 (R-4.4.1).
 tests/fixtures/consumers/  Copia fijada de cada aplicativo público y sus diferencias declaradas;
                       solo se refresca con update-consumers.php (R-4.7.2).
+tests/fixtures/managed-state/  Vectores del estado gestionado calculados con wp-eventos (R-6.3).
 tests/fixtures/fuzz/  Entradas que hicieron fallar una propiedad (R-13.3.3).
 tests/pending-requirements.list  Requisitos aún sin cumplir, con su hito (R-16.4).
 scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php.

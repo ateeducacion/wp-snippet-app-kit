@@ -21,7 +21,10 @@ namespace SnippetAppKit\Scripts\Mutation;
 /**
  * Files of src/ without logic to mutate, with the reason.
  */
-const EXEMPT = array();
+const EXEMPT = array(
+	'src/Dev/Plugin.php' => 'Una interfaz: no tiene código que mutar.',
+	'src/Dev/load.php'   => 'Solo carga los demás ficheros de src/Dev; LoadTest comprueba que los declara todos.',
+);
 
 /**
  * Seconds a mutant's tests may run; a run that takes longer counts as killed.
@@ -226,6 +229,46 @@ const MUTANTS = array(
 		'from'   => '! is_array( $value ), ! array_is_list( $value ) => false,',
 		'to'     => '! is_array( $value ) => false,',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Manifest\\FieldTest::test_wrong_type' ),
+	),
+	array(
+		'name'   => 'la comparación de contenido siempre dice cambiado',
+		'breaks' => 'R-6.4',
+		'file'   => 'src/Dev/Sync.php',
+		'from'   => '$same = hash_equals( self::fingerprint( $current ), self::fingerprint( $fields ) );',
+		'to'     => '$same = false;',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\SyncDecisionTest::test_table' ),
+	),
+	array(
+		'name'   => 'un `Scope:` vacío no vuelve a `global`',
+		'breaks' => 'R-6.2',
+		'file'   => 'src/Dev/SnippetHeader.php',
+		'from'   => "'scope'    => '' === \$scope ? 'global' : \$scope,",
+		'to'     => "'scope'    => \$scope,",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\SnippetHeaderTest::test_defaults', 'SnippetAppKit\\Tests\\Unit\\Dev\\ManagedStateTest::test_as_wp_eventos' ),
+	),
+	array(
+		'name'   => 'las etiquetas llegan a la huella sin ordenar',
+		'breaks' => 'R-6.3',
+		'file'   => 'src/Dev/ManagedState.php',
+		'from'   => 'sort( $tags, SORT_STRING );',
+		'to'     => '$tags = array_values( $tags );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\ManagedStateTest::test_as_wp_eventos', 'SnippetAppKit\\Tests\\Unit\\Dev\\ManagedStateTest::test_tags' ),
+	),
+	array(
+		'name'   => 'un snippet que se queda sin activar no cuenta como error',
+		'breaks' => 'R-6.8',
+		'file'   => 'src/Dev/Report.php',
+		'from'   => "return ! isset( self::ACTIONS[ \$result['status'] ] ) || ! \$result['active'];",
+		'to'     => "return ! isset( self::ACTIONS[ \$result['status'] ] );",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\ReportTest::test_lines' ),
+	),
+	array(
+		'name'   => 'la segunda pasada busca los snippets con el prefijo en minúsculas',
+		'breaks' => 'R-6.9',
+		'file'   => 'src/Dev/Check.php',
+		'from'   => '$plugin->verdicts( strtoupper( $prefix ) )',
+		'to'     => '$plugin->verdicts( $prefix )',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Dev\\CheckTest::test_failures' ),
 	),
 );
 

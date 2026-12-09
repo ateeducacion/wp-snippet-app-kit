@@ -121,6 +121,21 @@ final class SourcePolicyTest extends TestCase {
 		$this->assertSame( array(), $problems );
 	}
 
+	/**
+	 * R-6.1, R-6.11: src/Dev does not use WP-CLI, and only the adapter calls
+	 * functions that PHP does not bring, which are those of WordPress and
+	 * Code Snippets.
+	 */
+	public function test_dev_calls_only_php(): void {
+		$this->assertSame( array( '2: WP_CLI', '3: WP_CLI', '4: WP_CLI', '4: add_action()', '4: wp_cli_run()' ), Tokens::not_php( "<?php\n\\WP_CLI::log( 'a' );\nif ( defined( 'WP_CLI' ) ) {}\nadd_action( strlen( 'a' ) ); wp_cli_run(); // WP_CLI\n", true ) );
+		$problems = array();
+		foreach ( self::files( 'src/Dev' ) as $path => $code ) {
+			foreach ( Tokens::not_php( $code, 'src/Dev/CodeSnippets.php' !== $path ) as $use ) {
+				$problems[] = "{$path}:{$use}";
+			}
+		}
+		$this->assertSame( array(), $problems );
+	}
 
 	/**
 	 * R-4.1.2: every unit is tokenized with TOKEN_PARSE, by `token_get_all()`

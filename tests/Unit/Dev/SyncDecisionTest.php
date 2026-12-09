@@ -1,0 +1,232 @@
+<?php
+/**
+ * Tests for what the sync decides (R-6.4, R-6.5, R-6.6, R-6.8, R-6.11).
+ *
+ * @package SnippetAppKit
+ */
+
+namespace SnippetAppKit\Tests\Unit\Dev;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Dev\Plugin;
+use SnippetAppKit\Dev\Sync;
+use SnippetAppKit\Tests\Support\FakePlugin;
+use SnippetAppKit\Tests\Support\TempDir;
+
+/**
+ * Each row of the table of R-6.4, with only its calls, against a double of
+ * Code Snippets (R-6.11).
+ *
+ * @phpstan-import-type Stored from Plugin
+ */
+final class SyncDecisionTest extends TestCase {
+
+	/**
+	 * The file of the snippet `EVT A`.
+	 */
+	private const FILE = "<?php\n/**\n * Snippet Name: EVT A\n */\necho 1;\n";
+
+	/**
+	 * `EVT A` as Code Snippets stores it, the same as the file.
+	 *
+	 * @param array<string, mixed> $changes What differs.
+	 * @return Stored The stored snippet.
+	 */
+	private static function stored( array $changes = array() ): array {
+		/**
+		 * The stored snippet, with the changes.
+		 *
+		 * @var Stored $stored
+		 */
+		$stored = $changes + array(
+			'id'       => 3,
+			'name'     => 'EVT A',
+			'code'     => "/**\n * Snippet Name: EVT A\n */\necho 1;\n",
+			'desc'     => '',
+			'scope'    => 'global',
+			'priority' => 10,
+			'tags'     => array( 'evt' ),
+			'active'   => true,
+			'locked'   => false,
+		);
+		return $stored;
+	}
+
+	/**
+	 * One result.
+	 *
+	 * @param int    $id          Its id.
+	 * @param string $status      Its status.
+	 * @param bool   $active      Whether it ends active.
+	 * @param string $error       The warning or the error.
+	 * @param bool   $reactivated Whether it was activated unchanged.
+	 * @return array<string, mixed> The result of `a.php`.
+	 */
+	private static function outcome( int $id, string $status, bool $active = true, string $error = '', bool $reactivated = false ): array {
+		return array(
+			'file'        => 'a.php',
+			'name'        => 'EVT A',
+			'id'          => $id,
+			'status'      => $status,
+			'active'      => $active,
+			'error'       => $error,
+			'reactivated' => $reactivated,
+		);
+	}
+
+	/**
+	 * The table of R-6.4, and what goes wrong in it.
+	 *
+	 * @return array<string, array{FakePlugin, array<string, mixed>, list<string>}> Row => plugin, result and calls.
+	 */
+	public static function table(): array {
+		return array(
+			'new, active once saved'            => array( new FakePlugin(), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)' ) ),
+			'new, inactive once saved'          => array( new FakePlugin( row_active: false ), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)', 'activate(7)' ) ),
+			'changed'                           => array( new FakePlugin( array( self::stored( array( 'desc' => 'Otra' ) ) ), 3 ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)' ) ),
+			'changed, inactive once saved'      => array( new FakePlugin( array( self::stored( array( 'priority' => 5 ) ) ), 3, false ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)', 'activate(3)' ) ),
+			'same, active'                      => array( new FakePlugin( array( self::stored() ) ), self::outcome( 3, 'unchanged' ), array() ),
+			'same, written another way'         => array(
+				new FakePlugin(
+					array(
+						self::stored(
+							array(
+								'code' => "<?php\n/**\n * Snippet Name: EVT A\n */\necho 1;\n\n?>\n",
+								'tags' => array( 'evt', 'evt' ),
+							)
+						),
+					)
+				),
+				self::outcome( 3, 'unchanged' ),
+				array(),
+			),
+			'same, inactive'                    => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ) ), self::outcome( 3, 'unchanged', true, '', true ), array( 'activate(3)' ) ),
+			'same, inactive, forced'            => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare' ), self::outcome( 3, 'unchanged', true, 'activado saltando el validador de Code Snippets: Cannot redeclare', true ), array( 'activate(3)', 'force(3)' ) ),
+			'same, inactive, not activated'     => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false ), self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ), array( 'activate(3)', 'force(3)' ) ),
+			'locked, its code changed'          => array(
+				new FakePlugin(
+					array(
+						self::stored(
+							array(
+								'locked' => true,
+								'code'   => "echo 2;\n",
+								'active' => false,
+							)
+						),
+					)
+				),
+				self::outcome( 3, 'error', false, Sync::LOCKED ),
+				array(),
+			),
+			'locked, only its metadata changed' => array(
+				new FakePlugin(
+					array(
+						self::stored(
+							array(
+								'locked' => true,
+								'scope'  => 'admin',
+							)
+						),
+					),
+					3
+				),
+				self::outcome( 3, 'updated' ),
+				array( 'save(3)', 'active(3)' ),
+			),
+			'not saved'                         => array( new FakePlugin( save_id: 0 ), self::outcome( 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' ), array( 'save(new)' ) ),
+			'new, rejected and forced'          => array( new FakePlugin( row_active: false, activation: 'Cannot redeclare' ), self::outcome( 7, 'created', true, 'activado saltando el validador de Code Snippets: Cannot redeclare' ), array( 'save(new)', 'active(7)', 'activate(7)', 'force(7)' ) ),
+			'new, rejected and not forced'      => array( new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false ), self::outcome( 7, 'created', false, 'Cannot redeclare' ), array( 'save(new)', 'active(7)', 'activate(7)', 'force(7)' ) ),
+		);
+	}
+
+	/**
+	 * R-6.4, R-6.6: each situation ends in its result, with only its calls.
+	 *
+	 * @param FakePlugin           $plugin Code Snippets.
+	 * @param array<string, mixed> $result The result of `a.php`.
+	 * @param list<string>         $calls  The calls after reading the table.
+	 */
+	#[DataProvider( 'table' )]
+	public function test_table( FakePlugin $plugin, array $result, array $calls ): void {
+		$this->assertSame( array( $result ), Sync::run( $plugin, TempDir::project( array( 'a.php' => self::FILE ) ), 'evt' ) );
+		$this->assertSame( array( 'snippets()', ...$calls ), $plugin->calls );
+	}
+
+	/**
+	 * R-6.4, R-6.5: a save carries only the fields that the repository
+	 * manages; the plugin keeps the rest of the stored snippet.
+	 */
+	public function test_managed_fields(): void {
+		$plugin = new FakePlugin( array( self::stored( array( 'desc' => 'Otra' ) ) ), 3 );
+		Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n/**\n * Snippet Name: EVT A\n * Scope: admin\n * Priority: 5\n */\necho 1;\n" ) ), 'evt' );
+		$this->assertSame(
+			array(
+				array(
+					'name'     => 'EVT A',
+					'desc'     => '',
+					'code'     => "/**\n * Snippet Name: EVT A\n * Scope: admin\n * Priority: 5\n */\necho 1;\n",
+					'tags'     => array( 'evt' ),
+					'scope'    => 'admin',
+					'priority' => 5,
+				),
+			),
+			$plugin->saved
+		);
+	}
+
+	/**
+	 * R-6.2, R-6.8: every `*.php` of the directory, by bytes, each on its
+	 * own; one without a header or that cannot be read is an error, and the
+	 * others go on.
+	 */
+	public function test_files(): void {
+		$dir = TempDir::project(
+			array(
+				'b.php'     => "<?php\n/**\n * Snippet Name: EVT B\n */\n",
+				'a.php'     => self::FILE,
+				'n.php'     => "<?php\necho 1;\n",
+				'.h.php'    => self::FILE,
+				'x.txt'     => self::FILE,
+				'c.php.bak' => self::FILE,
+				'C.php'     => "<?php\n// Snippet Name: EVT C\n",
+				'sub/s.php' => self::FILE,
+			)
+		);
+		symlink( $dir . '/missing', $dir . '/z.php' );
+		$results = Sync::run( new FakePlugin(), $dir, 'evt' );
+		$this->assertSame( array( 'C.php', 'a.php', 'b.php', 'n.php', 'z.php' ), array_column( $results, 'file' ) );
+		$this->assertSame( array( 'EVT C', 'EVT A', 'EVT B' ), array_column( array_slice( $results, 0, 3 ), 'name' ) );
+		$this->assertSame( array( 'created', 'created', 'created' ), array_column( array_slice( $results, 0, 3 ), 'status' ) );
+		$this->assertSame(
+			array(
+				array(
+					'file'        => 'n.php',
+					'name'        => '',
+					'id'          => 0,
+					'status'      => 'error',
+					'active'      => false,
+					'error'       => 'Falta la cabecera "Snippet Name:" en el fichero.',
+					'reactivated' => false,
+				),
+				array(
+					'file'        => 'z.php',
+					'name'        => '',
+					'id'          => 0,
+					'status'      => 'error',
+					'active'      => false,
+					'error'       => 'No se pudo leer el fichero.',
+					'reactivated' => false,
+				),
+			),
+			array_slice( $results, 3 )
+		);
+	}
+
+	/**
+	 * A directory that does not exist has no snippets.
+	 */
+	public function test_missing_directory(): void {
+		$this->assertSame( array(), Sync::run( new FakePlugin(), TempDir::create() . '/missing', 'evt' ) );
+	}
+}
