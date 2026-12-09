@@ -224,6 +224,49 @@ final class SyncDecisionTest extends TestCase {
 	}
 
 	/**
+	 * R-6.2: a name finds one snippet. Two files with the same name, or a
+	 * name that two stored snippets share, are errors and touch nothing;
+	 * the other files go on.
+	 */
+	public function test_repeated_names(): void {
+		$plugin  = new FakePlugin(
+			array(
+				self::stored(),
+				self::stored( array( 'id' => 4 ) ),
+				self::stored(
+					array(
+						'id'     => 5,
+						'name'   => 'EVT B',
+						'active' => false,
+					)
+				),
+			)
+		);
+		$results = Sync::run(
+			$plugin,
+			TempDir::project(
+				array(
+					'a.php' => self::FILE,
+					'b.php' => "<?php\n// Snippet Name: EVT B\n",
+					'c.php' => "<?php\n// Snippet Name: EVT B\necho 2;\n",
+					'd.php' => "<?php\n// Snippet Name: EVT D\n",
+				)
+			),
+			'evt'
+		);
+		$this->assertSame(
+			array(
+				array( 'a.php', 'EVT A', 0, 'error', false, 'Code Snippets tiene más de un snippet con este nombre y no se sabe cuál es el del repositorio; deje uno solo.' ),
+				array( 'b.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
+				array( 'c.php', 'EVT B', 0, 'error', false, 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.' ),
+				array( 'd.php', 'EVT D', 7, 'created', true, '' ),
+			),
+			array_map( static fn ( array $result ): array => array( $result['file'], $result['name'], $result['id'], $result['status'], $result['active'], $result['error'] ), $results )
+		);
+		$this->assertSame( array( 'snippets()', 'save(new)', 'active(7)' ), $plugin->calls );
+	}
+
+	/**
 	 * A directory that does not exist has no snippets.
 	 */
 	public function test_missing_directory(): void {

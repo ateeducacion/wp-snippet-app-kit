@@ -47,29 +47,6 @@ final class Tokens {
 	}
 
 	/**
-	 * What some code takes that PHP does not bring: WP-CLI, named anywhere
-	 * but in a comment, and calls to functions that are not PHP's own.
-	 *
-	 * @param string $code  PHP code.
-	 * @param bool   $calls Whether to look at the calls too.
-	 * @return list<string> Each, as `line: name`.
-	 */
-	public static function not_php( string $code, bool $calls ): array {
-		$uses = array();
-		foreach ( \PhpToken::tokenize( $code, TOKEN_PARSE ) as $token ) {
-			if ( ! $token->is( array( T_COMMENT, T_DOC_COMMENT ) ) && str_contains( strtoupper( $token->text ), 'WP_CLI' ) ) {
-				$uses[] = "{$token->line}: WP_CLI";
-			}
-		}
-		foreach ( $calls ? self::calls( $code ) : array() as $call ) {
-			if ( ! function_exists( $call['name'] ) || ! ( new \ReflectionFunction( $call['name'] ) )->isInternal() ) {
-				$uses[] = "{$call['line']}: {$call['name']}()";
-			}
-		}
-		return $uses;
-	}
-
-	/**
 	 * The nearest token in one direction that is not whitespace or a comment.
 	 *
 	 * @param list<\PhpToken> $tokens    Tokens.

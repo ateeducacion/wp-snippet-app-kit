@@ -25,8 +25,9 @@ final class CheckTest extends TestCase {
 		$plugin = new FakePlugin(
 			registered: array( 'post_types:evt_event' ),
 			verdicts: array(
-				'EVT A' => '',
-				'EVT B' => '{"message":"Cannot redeclare class Evt\\\\App","line":3}',
+				array( 'EVT A', '' ),
+				array( 'EVT B', '{"message":"Cannot redeclare class Evt\\\\App","line":3}' ),
+				array( 'EVT B', '' ),
 			)
 		);
 		$this->assertSame(
@@ -41,7 +42,8 @@ final class CheckTest extends TestCase {
 					'✗ Primera pasada: clase Evt\\Missing',
 					'✓ EVT A',
 					'✗ EVT B: {"message":"Cannot redeclare class Evt\\\\App","line":3}',
-					'4 snippet(s) no sobreviven al guardado de Code Snippets.',
+					'✓ EVT B',
+					'Fallan 4 comprobación(es): los snippets no sobreviven al guardado de Code Snippets.',
 				),
 				true,
 			),
@@ -65,6 +67,6 @@ final class CheckTest extends TestCase {
 	 * `check`.
 	 */
 	public function test_success(): void {
-		$this->assertSame( array( array( '✓ EVT A' ), false ), Check::run( new FakePlugin( verdicts: array( 'EVT A' => '' ) ), array(), 'evt' ) );
+		$this->assertSame( array( array( '✓ EVT A' ), false ), Check::run( new FakePlugin( verdicts: array( array( 'EVT A', '' ) ) ), array(), 'evt' ) );
 	}
 }

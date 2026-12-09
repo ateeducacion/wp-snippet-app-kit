@@ -76,7 +76,9 @@ interface Plugin {
 	 * starts with a prefix (R-6.9).
 	 *
 	 * @param string $prefix The start of the name.
-	 * @return array<string, string> Nothing, or the problem, by snippet name.
+	 * @return list<array{string, string}> Each snippet's name and nothing, or
+	 *                                     the problem; two snippets can share
+	 *                                     a name.
 	 */
 	public function verdicts( string $prefix ): array;
 }

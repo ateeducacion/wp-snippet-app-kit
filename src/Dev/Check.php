@@ -46,12 +46,12 @@ final class Check {
 			)
 		);
 		$verdicts = $plugin->verdicts( strtoupper( $prefix ) );
-		$failed   = count( array_filter( array_column( $loaded, 1 ), static fn ( bool $exists ): bool => ! $exists ) ) + count( array_filter( $verdicts, static fn ( string $problem ): bool => '' !== $problem ) );
+		$failed   = count( array_filter( array_column( $loaded, 1 ), static fn ( bool $exists ): bool => ! $exists ) ) + count( array_filter( array_column( $verdicts, 1 ), static fn ( string $problem ): bool => '' !== $problem ) );
 		$lines    = array_merge(
 			array_map( static fn ( array $item ): string => ( $item[1] ? '✓' : '✗' ) . ' Primera pasada: ' . $item[0], $loaded ),
-			array_map( static fn ( int|string $name, string $problem ): string => '' === $problem ? '✓ ' . $name : '✗ ' . $name . ': ' . $problem, array_keys( $verdicts ), $verdicts )
+			array_map( static fn ( array $verdict ): string => '' === $verdict[1] ? '✓ ' . $verdict[0] : '✗ ' . $verdict[0] . ': ' . $verdict[1], $verdicts )
 		);
-		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( '%d snippet(s) no sobreviven al guardado de Code Snippets.', $failed ) ), true );
+		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es): los snippets no sobreviven al guardado de Code Snippets.', $failed ) ), true );
 	}
 
 	/**

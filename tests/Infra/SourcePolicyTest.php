@@ -9,6 +9,7 @@ namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\PhpOnly;
 use SnippetAppKit\Tests\Support\Tokens;
 
 /**
@@ -127,10 +128,13 @@ final class SourcePolicyTest extends TestCase {
 	 * Code Snippets.
 	 */
 	public function test_dev_calls_only_php(): void {
-		$this->assertSame( array( '2: WP_CLI', '3: WP_CLI', '4: WP_CLI', '4: add_action()', '4: wp_cli_run()' ), Tokens::not_php( "<?php\n\\WP_CLI::log( 'a' );\nif ( defined( 'WP_CLI' ) ) {}\nadd_action( strlen( 'a' ) ); wp_cli_run(); // WP_CLI\n", true ) );
+		$this->assertSame(
+			array( '3: WP_Post', '5: WP_CLI', '5: \\WP_CLI', '6: WP_CLI', '7: WP_CLI', '8: \\WP_Query', '8: \\ABSPATH', '7: add_action()', '7: wp_cli_run()' ),
+			PhpOnly::uses( "<?php\nnamespace A;\nuse WP_Post;\nuse SnippetAppKit\\Dev\\Sync;\n\\WP_CLI::log( 'a' );\nif ( defined( 'WP_CLI' ) ) {}\nadd_action( strlen( 'a' ) ); wp_cli_run(); // WP_CLI\n\$q = new \\WP_Query( \\PHP_EOL, \\ArrayObject::class, \\ABSPATH, \\strlen( 'a' ), static fn () => 1 );\n", true )
+		);
 		$problems = array();
 		foreach ( self::files( 'src/Dev' ) as $path => $code ) {
-			foreach ( Tokens::not_php( $code, 'src/Dev/CodeSnippets.php' !== $path ) as $use ) {
+			foreach ( PhpOnly::uses( $code, 'src/Dev/CodeSnippets.php' !== $path ) as $use ) {
 				$problems[] = "{$path}:{$use}";
 			}
 		}

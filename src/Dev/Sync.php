@@ -36,8 +36,35 @@ final class Sync {
 	 * @return list<Result> What happened to each file, by name.
 	 */
 	public static function run( Plugin $plugin, string $dir, string $tag ): array {
-		$stored = array_column( $plugin->snippets(), null, 'name' );
-		return array_map( static fn ( string $file ): array => array( 'file' => $file ) + self::file( $plugin, $stored, self::read( $dir . '/' . $file ), $tag ), self::files( $dir ) );
+		$snippets = $plugin->snippets();
+		$files    = self::files( $dir );
+		$codes    = array_map( static fn ( string $file ): string|false => self::read( $dir . '/' . $file ), $files );
+		$headers  = array_map( static fn ( string|false $code ): array => SnippetHeader::parse( false === $code ? '' : $code ), $codes );
+		$clashes  = self::clashes( array_column( $snippets, 'name' ), array_column( $headers, 'name' ) );
+		$stored   = array_column( $snippets, null, 'name' );
+		return array_map(
+			static fn ( string $file, string|false $code, array $header ): array => array( 'file' => $file ) + (
+				false === $code ? self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ) : self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag )
+			),
+			$files,
+			$codes,
+			$headers
+		);
+	}
+
+	/**
+	 * The names that do not say which snippet they are: a name is how a
+	 * file finds its snippet, so one that two files or two stored snippets
+	 * share would let the last one win without a word.
+	 *
+	 * @param list<string> $stored The names of the stored snippets.
+	 * @param list<string> $files  The names in the headers of the files.
+	 * @return array<int|string, string> The error, by name.
+	 */
+	private static function clashes( array $stored, array $files ): array {
+		$twice = static fn ( string ...$names ): array => array_filter( array_count_values( $names ), static fn ( int $count ): bool => 1 < $count );
+		return array_map( static fn (): string => 'Otro fichero tiene el mismo "Snippet Name:"; cada snippet necesita un nombre propio.', $twice( ...$files ) )
+			+ array_map( static fn (): string => 'Code Snippets tiene más de un snippet con este nombre y no se sabe cuál es el del repositorio; deje uno solo.', $twice( ...$stored ) );
 	}
 
 	/**
@@ -64,29 +91,17 @@ final class Sync {
 	}
 
 	/**
-	 * What happens to one file.
-	 *
-	 * @param Plugin                $plugin Code Snippets.
-	 * @param array<string, Stored> $stored The stored snippets, by name.
-	 * @param string|false          $code   Contents of the file, or false if it cannot be read.
-	 * @param string                $tag    `snippets.tag`.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
-	 */
-	private static function file( Plugin $plugin, array $stored, string|false $code, string $tag ): array {
-		return false === $code ? self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ) : self::header( $plugin, $stored, SnippetHeader::parse( $code ), ManagedState::code( $code ), $tag );
-	}
-
-	/**
 	 * What happens to a file that could be read.
 	 *
-	 * @param Plugin                                                          $plugin Code Snippets.
-	 * @param array<string, Stored>                                           $stored The stored snippets, by name.
-	 * @param array{name: string, desc: string, scope: string, priority: int} $header Its header.
+	 * @param Plugin                                                          $plugin  Code Snippets.
+	 * @param array<string, Stored>                                           $stored  The stored snippets, by name.
+	 * @param array<int|string, string>                                       $clashes The names that two files or two stored snippets share.
+	 * @param array{name: string, desc: string, scope: string, priority: int} $header  Its header.
 	 * @param string                                                          $code   Its code, as stored.
 	 * @param string                                                          $tag    `snippets.tag`.
 	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
 	 */
-	private static function header( Plugin $plugin, array $stored, array $header, string $code, string $tag ): array {
+	private static function header( Plugin $plugin, array $stored, array $clashes, array $header, string $code, string $tag ): array {
 		$fields = array(
 			'name'     => $header['name'],
 			'desc'     => $header['desc'],
@@ -97,6 +112,7 @@ final class Sync {
 		);
 		return match ( true ) {
 			'' === $header['name'] => self::result( '', 0, 'error', false, 'Falta la cabecera "Snippet Name:" en el fichero.' ),
+			isset( $clashes[ $header['name'] ] ) => self::result( $header['name'], 0, 'error', false, $clashes[ $header['name'] ] ),
 			isset( $stored[ $header['name'] ] ) => self::existing( $plugin, $stored[ $header['name'] ], $fields ),
 			default => self::saved( $plugin, $fields, null, 'created' ),
 		};

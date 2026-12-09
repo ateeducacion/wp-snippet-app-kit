@@ -34,13 +34,13 @@ final class FakePlugin implements Plugin {
 	/**
 	 * Sets up the double.
 	 *
-	 * @param list<Stored>          $stored     The snippets of the table.
-	 * @param int                   $save_id    What save() returns: the id, or 0.
-	 * @param bool                  $row_active What active() says.
-	 * @param string                $activation What activate() says.
-	 * @param bool                  $forced     What force() says.
-	 * @param list<string>          $registered `kind:name` of what is registered.
-	 * @param array<string, string> $verdicts   What verdicts() says.
+	 * @param list<Stored>                $stored     The snippets of the table.
+	 * @param int                         $save_id    What save() returns: the id, or 0.
+	 * @param bool                        $row_active What active() says.
+	 * @param string                      $activation What activate() says.
+	 * @param bool                        $forced     What force() says.
+	 * @param list<string>                $registered `kind:name` of what is registered.
+	 * @param list<array{string, string}> $verdicts   What verdicts() says.
 	 */
 	public function __construct(
 		private array $stored = array(),
@@ -124,7 +124,7 @@ final class FakePlugin implements Plugin {
 	 * What Code Snippets says of each snippet.
 	 *
 	 * @param string $prefix The start of the name.
-	 * @return array<string, string> What it was told.
+	 * @return list<array{string, string}> What it was told.
 	 */
 	public function verdicts( string $prefix ): array {
 		$this->calls[] = "verdicts({$prefix})";
