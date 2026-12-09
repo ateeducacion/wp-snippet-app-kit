@@ -68,15 +68,17 @@ function git( string $root, array $args ): array {
  * @param string $tag   The tag, vX.Y.Z with Z above 0.
  * @param string $minor X.Y.
  * @param int    $patch Z.
- * @return list<string> One diagnostic for each file, or for the missing tag.
+ * @return list<string> One diagnostic for each file, or for a missing tag.
  */
 function golden_changes( string $root, string $tag, string $minor, int $patch ): array {
 	$previous = 'v' . $minor . '.' . ( $patch - 1 );
 	if ( 0 !== git( $root, array( 'rev-parse', '--verify', '--quiet', "refs/tags/{$previous}" ) )[0] ) {
 		return array( "{$tag}:1: es una versión de parche, pero no existe {$previous}, con la que comparar los bundles golden" );
 	}
-	$changed = git( $root, array( 'diff', '--name-only', $previous, $tag, '--', GOLDEN ) )[1];
-	return array_map( static fn ( string $file ): string => "{$file}:1: cambia desde {$previous}, y una versión de parche no puede cambiar un bundle golden (R-15.3): esta es menor o mayor", $changed );
+	$diff = git( $root, array( 'diff', '--name-only', $previous, $tag, '--', GOLDEN ) );
+	return 0 === $diff[0]
+		? array_map( static fn ( string $file ): string => "{$file}:1: cambia desde {$previous}, y una versión de parche no puede cambiar un bundle golden (R-15.3): esta es menor o mayor", $diff[1] )
+		: array( "{$tag}:1: no se pueden comparar los bundles golden con {$previous}: falta la etiqueta {$tag}" );
 }
 
 /**

@@ -108,8 +108,8 @@ final class ReleaseTest extends TestCase {
 
 	/**
 	 * R-15.3: a patch passes if the golden files are as in the previous
-	 * patch, and fails, naming each one, if one changed or if there is no
-	 * previous patch.
+	 * patch, and fails, naming each one, if one changed, or if its own tag or
+	 * the previous one is missing.
 	 */
 	public function test_patch_keeps_the_golden_files(): void {
 		$changelog = str_replace( '## [1.1.0] - 2027-01-02', "## [1.1.1] - 2027-01-03\n\n### Corregido\n\n- Un fallo.\n\n## [1.1.0] - 2027-01-02", self::CHANGELOG );
@@ -134,6 +134,10 @@ final class ReleaseTest extends TestCase {
 			),
 			$this->release( 'v1.1.2' )
 		);
+
+		file_put_contents( $this->root . '/CHANGELOG.md', str_replace( '## [1.1.1] - 2027-01-03', '## [1.1.3] - 2027-01-05', $changelog ) );
+		$this->assertSame( "v1.1.3:1: no se pueden comparar los bundles golden con v1.1.2: falta la etiqueta v1.1.3\n", $this->release( 'v1.1.3' )['stderr'] );
+		$this->git( 'checkout', '--', 'CHANGELOG.md' );
 
 		$this->git( 'tag', '-d', 'v1.1.1' );
 		$this->assertSame( "v1.1.2:1: es una versión de parche, pero no existe v1.1.1, con la que comparar los bundles golden\n", $this->release( 'v1.1.2' )['stderr'] );
