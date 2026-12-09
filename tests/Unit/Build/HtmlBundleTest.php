@@ -141,10 +141,11 @@ final class HtmlBundleTest extends TestCase {
 
 	/**
 	 * R-5.7, R-4.5.4: a page that is only a name of the kit would stay in the
-	 * bundle as written, so it is a problem of the page, and not exit 3.
+	 * bundle as written, so it is a problem of the page, on the line where
+	 * the name is, and not exit 3.
 	 */
 	public function test_kit_name(): void {
-		$this->assertSame( array( 'help/index.html:1: solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ), self::build( array( 'help/index.html' => "\nSnippetAppKit\\Runtime\\Clock\n" ) )[1] );
+		$this->assertSame( array( 'help/index.html:3: solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ), self::build( array( 'help/index.html' => "\n \t\nSnippetAppKit\\Runtime\\Clock\n" ) )[1] );
 		$this->assertSame( array(), self::build( array( 'help/index.html' => "<p>SnippetAppKit\\Runtime\\Clock</p>\n" ) )[1] );
 	}
 

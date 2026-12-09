@@ -50,12 +50,13 @@ final class Postconditions {
 	 * bundle, which are not rewritten.
 	 *
 	 * @param string $path Its path.
+	 * @param int    $line The line where that text starts.
 	 * @param string $text What the bundle carries of it.
 	 * @return list<Diagnostic> The problem, if it has it.
 	 */
-	public static function literal( string $path, string $text ): array {
+	public static function literal( string $path, int $line, string $text ): array {
 		return NamespaceRewriter::remains( Tokens::parse( '<?php ' . var_export( $text, true ) . ';' ) ) // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- As the bundle writes it.
-			? array( new Diagnostic( $path, 1, 'solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ) )
+			? array( new Diagnostic( $path, $line, 'solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ) )
 			: array();
 	}
 

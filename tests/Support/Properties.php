@@ -83,7 +83,7 @@ final class Properties {
 		if ( count( $before ) !== count( $after ) || array() !== array_filter( array_map( self::moved( ... ), $before, $after ), static fn ( bool $moved ): bool => ! $moved ) ) {
 			$problems[] = 'cambia un token que no nombra el kit, o el número de tokens, su tipo o su línea';
 		}
-		if ( array() !== array_filter( $after, static fn ( \PhpToken $token ): bool => $token->is( array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED ) ) && 1 === preg_match( '/^\\\\?snippetappkit(?:\\\\|$)/i', $token->text ) ) ) {
+		if ( array() !== array_filter( $after, self::left( ... ) ) ) {
 			$problems[] = 'queda un nombre del kit sin reescribir';
 		}
 		if ( NamespaceRewriter::rewrite( $out, self::SPACE ) !== $out ) {
@@ -170,13 +170,31 @@ final class Properties {
 	 * @param \PhpToken $before The token before rewriting.
 	 * @param \PhpToken $after  The same token after it.
 	 * @return bool True if only a name or string that starts with the kit
-	 *              changed, and how it may: not `Foo\SnippetAppKit\Bar`,
-	 *              `SnippetAppKitX` or a text that names the kit.
+	 *              changed, and only to `Eje\Kit` and the rest as it was:
+	 *              not `Foo\SnippetAppKit\Bar`, `SnippetAppKitX` or a text
+	 *              that names the kit.
 	 */
 	private static function moved( \PhpToken $before, \PhpToken $after ): bool {
-		$kit  = 1 === preg_match( '/^(?:[bB]?[\'"])?\\\\{0,2}snippetappkit(?![A-Za-z0-9_\x80-\xff])/i', $before->text ) && $before->is( self::NAMES );
-		$type = $before->id === $after->id || ( $kit && $before->is( T_STRING ) && $after->is( T_NAME_QUALIFIED ) );
-		return $type && $before->line === $after->line && ( $kit || $before->text === $after->text );
+		$kit   = 1 === preg_match( '/^(?:[bB]?[\'"])?\\\\{0,2}snippetappkit(?![A-Za-z0-9_\x80-\xff])/i', $before->text ) && $before->is( self::NAMES );
+		$type  = $before->id === $after->id || ( $kit && $before->is( T_STRING ) && $after->is( T_NAME_QUALIFIED ) );
+		$moved = (string) preg_replace_callback( '/snippetappkit(\\\\{0,2})/i', static fn ( array $found ): string => self::SPACE . ( '' === $found[1] ? '\\' : $found[1] ) . 'Kit' . $found[1], $before->text, 1 );
+		return $type && $before->line === $after->line && in_array( $after->text, $kit ? array( $before->text, $moved ) : array( $before->text ), true );
+	}
+
+	/**
+	 * Whether a token is still a name of the kit (R-5.7): a name whose first
+	 * segment is the kit, or a string that is only a full name of it.
+	 *
+	 * @param \PhpToken $token A token of the rewritten unit.
+	 * @return bool True if it is.
+	 */
+	private static function left( \PhpToken $token ): bool {
+		$segment = '[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*';
+		return match ( true ) {
+			$token->is( array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED ) ) => 1 === preg_match( '/^\\\\?snippetappkit(?:\\\\|$)/i', $token->text ),
+			$token->is( T_CONSTANT_ENCAPSED_STRING ) => 1 === preg_match( '/^[bB]?([\'"])\\\\{0,2}snippetappkit(?:\\\\{1,2}' . $segment . ')+(?:::' . $segment . ')?\1$/i', $token->text ),
+			default => false,
+		};
 	}
 
 	/**
