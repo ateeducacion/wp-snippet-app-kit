@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the checks on a finished bundle (R-4.5.4).
+ * Tests for the checks on a finished bundle (R-4.5.4, R-5.7).
  *
  * @package SnippetAppKit
  */
@@ -39,10 +39,10 @@ final class PostconditionTest extends TestCase {
 	 * Good bundles pass.
 	 */
 	public function test_good_bundles(): void {
-		$this->assertSame( array(), Postconditions::check( self::bundle(), self::header(), 'evt' ) );
-		$this->assertSame( array(), Postconditions::check( self::header() . "\n// phpcs:enable\n", self::header(), null ) );
+		$this->assertSame( array(), Postconditions::check( self::bundle(), self::header(), 'evt', 'Evt' ) );
+		$this->assertSame( array(), Postconditions::check( self::header() . "\n// phpcs:enable\n", self::header(), null, 'Evt' ) );
 		$tab = Assembler::src( self::header(), 'evt', array( "namespace\tEvt;\n\$a = 1;" ), '', array(), 'Evt\\App::boot' );
-		$this->assertSame( array(), Postconditions::check( $tab, self::header(), 'evt' ) );
+		$this->assertSame( array(), Postconditions::check( $tab, self::header(), 'evt', 'Evt' ) );
 	}
 
 	/**
@@ -62,6 +62,8 @@ final class PostconditionTest extends TestCase {
 			'a comment right after it'     => array( static fn ( string $bundle ): string => str_replace( "// phpcs:disable\n", "// phpcs:disable\n/* x */", $bundle ), null, 'quedan comentarios' ),
 			'another phpcs comment'        => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', "\$a = 1;\n// phpcs:ignore", $bundle ), 'evt', 'quedan comentarios' ),
 			'not PHP'                      => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', '$a = ;', $bundle ), 'evt', 'no es PHP válido: syntax error, unexpected token ";"' ),
+			'a name of the kit'            => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', '$a = \\SnippetAppKit\\Runtime\\X::y();', $bundle ), 'evt', 'queda un nombre del kit sin reescribir (R-5.7)' ),
+			'a string of the kit'          => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', "\$a = 'SnippetAppKit\\Runtime\\X';", $bundle ), 'evt', 'queda un nombre del kit sin reescribir (R-5.7)' ),
 			'a compile error'              => array( static fn ( string $bundle ): string => str_replace( '$a = 1;', 'final final class A {}', $bundle ), 'evt', 'no es PHP válido: Multiple final modifiers are not allowed' ),
 		);
 	}
@@ -75,6 +77,6 @@ final class PostconditionTest extends TestCase {
 	 */
 	#[DataProvider( 'broken' )]
 	public function test_broken( callable $damage, ?string $prefix, string $expected ): void {
-		$this->assertSame( array( $expected ), Postconditions::check( $damage( self::bundle() ), self::header(), $prefix ) );
+		$this->assertSame( array( $expected ), Postconditions::check( $damage( self::bundle() ), self::header(), $prefix, 'Evt' ) );
 	}
 }

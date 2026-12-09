@@ -297,6 +297,49 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-5.7, R-4.5.4: an asset that is only a name of the kit would stay in
+	 * the bundle as written, so it is a problem of the asset, and not exit 3;
+	 * with something more, it is text.
+	 */
+	public function test_kit_name_asset(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'App.php' );\n",
+				'src/Evt/App.php'        => "<?php\nnamespace Evt;\nfinal class App {}\n",
+				'assets/js/a.js'         => 'SnippetAppKit\\Runtime\\Clock',
+				'assets/js/b.js'         => "SnippetAppKit\\Runtime\\Clock\n",
+			)
+		);
+		$this->assertSame(
+			array( 'assets/js/a.js:1: solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\App::set' ) ) ) )[1] )
+		);
+	}
+
+	/**
+	 * R-5.1: the kit's names move in the code, in a string and in `boot`,
+	 * which the footer calls, and nothing of the kit is left. An app does not
+	 * declare the kit's classes (R-5.8).
+	 */
+	public function test_kit_names(): void {
+		$root                   = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'App.php' );\n",
+				'src/Evt/App.php'        => "<?php\nnamespace Evt;\nuse SnippetAppKit\\Runtime\\Clock;\nfinal class App {\n\tpublic static function now() {\n\t\treturn \\class_exists( 'SnippetAppKit\\Runtime\\Clock' ) ? Clock::class : '';\n\t}\n}\n",
+			)
+		);
+		[ $bundles, $problems ] = Packer::pack( $root, self::manifest( array( 'boot' => 'SnippetAppKit\\Runtime\\Clock::boot' ) ) );
+		$this->assertSame( array(), $problems );
+		$bundle = $bundles['snippets/evt.php'];
+		foreach ( array( 'use Evt\\Kit\\Runtime\\Clock;', "\\class_exists( 'Evt\\Kit\\Runtime\\Clock' )", "if ( \\class_exists( \\Evt\\Kit\\Runtime\\Clock::class ) ) {\n\t\\Evt\\Kit\\Runtime\\Clock::boot();" ) as $expected ) {
+			$this->assertStringContainsString( $expected, $bundle );
+		}
+		$this->assertStringNotContainsStringIgnoringCase( 'SnippetAppKit', $bundle );
+	}
+
+	/**
 	 * R-4.5.3: a first unit that closes its `namespace` with `?>` gives its
 	 * diagnostic, and the guard does not land inside the code after it.
 	 */

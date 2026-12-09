@@ -52,19 +52,25 @@ final class UnitReaderTest extends TestCase {
 			'enum with methods (G-08)'               => array( "<?php\nnamespace Evt;\nenum Suit: string {\n\tcase A = 'a';\n\tpublic function label(): string { return 'x'; }\n}\n", $p . '3: el enum `Suit` declara métodos, y el validador de Code Snippets los vería como funciones sueltas' ),
 			'exists() without a quoted name'         => array( "<?php\nnamespace Evt;\nif ( class_exists( A::class ) ) {}\n", $p . '3: llama a `class_exists` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\class_exists`, que no interpreta' ),
 			'exists() at the end'                    => array( "<?php\nnamespace Evt;\nfunction_exists;\n", $p . '3: llama a `function_exists` sin un nombre entre comillas, y Code Snippets tomaría por nombre la siguiente cadena del bundle, que puede ser la guarda de otra declaración, y no dejaría guardarlo; escriba `\\function_exists`, que no interpreta' ),
-			'the kit, twice on one line'             => array( "<?php\nnamespace Evt;\nuse SnippetAppKit\\Build\\Packer;\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
-			'the kit through another alias'          => array( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n", $p . '4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			'the kit, twice on one line'             => array( "<?php\nnamespace Evt;\nuse SnippetAppKit\\Build\\Packer;\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			'a return outside a function'            => array( "<?php\nnamespace Evt;\nif ( ! class_exists( 'W' ) ) {\n\treturn;\n}\n", $p . '4: tiene un `return` fuera de una función: sola, la unidad acaba ahí, pero en el bundle acabaría el snippet entero y lo que va detrás no cargaría; meta lo que sigue en un `if`' ),
 			'HTML between ?> and <?php'              => array( "<?php\nnamespace Evt;\n?>\nHELLO\n<?php\n\$a = 1;\n", $p . '4: tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet' ),
-			'a class of the kit declared'            => array( "<?php\nnamespace SnippetAppKit;\nclass Build {\n\tpublic function cli() {}\n}\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
-			'a function of the kit declared'         => array( "<?php\nnamespace SnippetAppKit;\n\$f = function () {};\nfunction dev() {}\n", $p . '4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
-			'the kit from its own namespace'         => array( "<?php\nnamespace SnippetAppKit;\nBuild\\Packer::pack();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			'R-5.8 the kit\'s own namespace'         => array( "<?php\nnamespace SnippetAppKit;\nclass Build {\n\tpublic function cli() {}\n}\n", $p . '2: declara `SnippetAppKit`, que en el bundle es `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
+			'R-5.8 below the kit, any case'          => array( "<?php\nnamespace snippetappkit\\Util;\nfunction dev() {}\n", $p . '2: declara `snippetappkit\\Util`, que en el bundle es `Evt\\Kit\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'a closure in anonymous class arguments' => array( "<?php\nnamespace Evt;\n\$a = new class( function () {} ) {\n\tpublic function run() {}\n};\n", $p . '3: la clase anónima lleva una llave entre `class` y su cuerpo, y el validador de Code Snippets tomaría ese cuerpo por código suelto y sus métodos por funciones; pase los argumentos en variables' ),
 			'use function (G-09)'                    => array( "<?php\nnamespace Evt;\nuse function strlen;\n", $p . '3: usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			'anonymous class arguments'              => array( "<?php\nnamespace Evt;\n\$a = new class( LIMIT ) {};\n", $p . '3: la clase anónima lleva `LIMIT` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			'anonymous class extends (G-09)'         => array( "<?php\nnamespace Evt;\n\$a = new class( \\foo() ) extends Base {};\n", $p . '3: la clase anónima lleva `Base` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			'anonymous class implements'             => array( "<?php\nnamespace Evt;\n\$a = new class implements \\Countable, Shape {\n\tpublic function count(): int { return 0; }\n};\n", $p . '3: la clase anónima lleva `Shape` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
 			'R-5.8 the kit namespace'                => array( "<?php\nnamespace Evt\\Kit;\n", $p . '2: declara `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
+			'use of the kit without as'              => array( "<?php\nnamespace Evt;\nuse Other\\A, \\SnippetAppKit;\n", $p . '3: importa `SnippetAppKit` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ),
+			'use const of the kit without as'        => array( "<?php\nnamespace Evt;\nuse const snippetappkit;\n", $p . '3: importa `snippetappkit` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ),
+			'a qualified name of the kit'            => array( "<?php\nnamespace Evt;\nSnippetAppKit\\Runtime\\Clock::now();\n", $p . '3: escribe `SnippetAppKit\\Runtime\\Clock` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Runtime\\Clock`' ),
+			'a trait of the kit without \\'          => array( "<?php\nnamespace Evt;\nfinal class A {\n\tuse SnippetAppKit\\Clock;\n}\n", $p . '4: escribe `SnippetAppKit\\Clock` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Clock`' ),
+			'R-5.8 a development namespace'          => array( "<?php\nnamespace Evt\\Kit\\Build;\n", $p . '2: declara `Evt\\Kit\\Build`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
+			'a relative name of development code'    => array( "<?php\nnamespace Evt;\n\$x = new namespace\\Kit\\Build\\Packer();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
+			'the kit aliased as itself'              => array( "<?php\nnamespace Evt;\nuse SnippetAppKit as SnippetAppKit;\n\$x = new SnippetAppKit\\Runtime\\Foo();\n", $p . '4: escribe `SnippetAppKit\\Runtime\\Foo` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Runtime\\Foo`' ),
+			'a qualified name of development code'   => array( "<?php\nnamespace Evt;\nSnippetAppKit\\Build\\Packer::pack();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			'R-5.8 below it, any case'               => array( "<?php\nnamespace evt\\KIT\\Util;\n", $p . '2: declara `evt\\KIT\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'R-4.1.2 not PHP'                        => array( "<?php\nnamespace Evt;\n\$a = ;\n", $p . '3: no es PHP válido: syntax error, unexpected token ";"' ),
 			'R-4.1.2 a compile error'                => array( "<?php\nnamespace Evt;\nfinal final class A {}\n", $p . '3: no es PHP válido: Multiple final modifiers are not allowed' ),
@@ -95,6 +101,7 @@ final class UnitReaderTest extends TestCase {
 	public static function accepted(): array {
 		return array(
 			'exists() with a quoted name, or qualified' => array( "<?php\nnamespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );\n", "namespace Evt;\nclass_exists( /* A */ 'A' );\n\\function_exists( \$f );" ),
+			'the kit with an alias or a leading \\'     => array( "<?php\nnamespace Evt;\nuse SnippetAppKit as K, \\SnippetAppKit\\Runtime\\B;\nuse SnippetAppKit\\{Runtime\\A};\nuse Vendor\\{SnippetAppKit\\C};\nuse Vendor\\Lib as SnippetAppKit;\nSnippetAppKit::run( K\\D::class, \\SnippetAppKit\\E::class, 'SnippetAppKit\\F' );\n", "namespace Evt;\nuse SnippetAppKit as K, \\SnippetAppKit\\Runtime\\B;\nuse SnippetAppKit\\{Runtime\\A};\nuse Vendor\\{SnippetAppKit\\C};\nuse Vendor\\Lib as SnippetAppKit;\nSnippetAppKit::run( K\\D::class, \\SnippetAppKit\\E::class, 'SnippetAppKit\\F' );" ),
 			'a name that ends in SnippetAppKit'         => array( "<?php\nnamespace Evt;\n\\MySnippetAppKit\\Dev\\x();\n", "namespace Evt;\n\\MySnippetAppKit\\Dev\\x();" ),
 			'return and HTML inside a function'         => array( "<?php\nnamespace Evt;\nfunction f() { return 1; }\nfunction g() { ?>\n<p>x</p>\n<?php }\n\$c = function () { return 2; };\n", "namespace Evt;\nfunction f() { return 1; }\nfunction g() { ?>\n<p>x</p>\n<?php }\n\$c = function () { return 2; };" ),
 			'a use closed with ?>'                      => array( "<?php\nnamespace Evt;\nuse Foo\\Bar ?>\n<?php\nfunction helper() { return 1; }\n", "namespace Evt;\nuse Foo\\Bar ?>\n<?php\nfunction helper() { return 1; }" ),
@@ -212,6 +219,22 @@ final class UnitReaderTest extends TestCase {
 				'src/Evt/Unit.php:2: declara `Evt\\Kit`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit',
 			),
 			self::read( "<?php\nnamespace Evt\\Kit {\n}\n" )[1]
+		);
+	}
+
+	/**
+	 * R-2.3.2, R-4.1.3: a name that reads as the kit's development code is a
+	 * problem even when an alias makes it point elsewhere, and the only one of
+	 * its line; any other name through an alias called like the kit is one
+	 * too, as a leading `\` would point at the kit.
+	 */
+	public function test_kit_through_another_alias(): void {
+		$this->assertSame(
+			array(
+				'src/Evt/Unit.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/Unit.php:5: escribe `SnippetAppKit\\Util\\Thing` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias',
+			),
+			self::read( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n\$y = SnippetAppKit\\Util\\Thing::class;\n" )[1]
 		);
 	}
 

@@ -16,10 +16,10 @@ use SnippetAppKit\Manifest\Field;
  * Builds every bundle of a manifest in memory (§4).
  *
  * The steps follow ADR-0004: read and check each unit, rewrite the kit's
- * namespace (milestone 5; today there is nothing to rewrite), guard each
- * declaration, join the units, guard the bundle, add the assets, strip the
- * comments, add header and footer, and check the postconditions (R-4.2.7).
- * Linting and writing are the CLI's (R-4.5.1, R-2.5.4).
+ * namespace (§5, ADR-0003), guard each declaration, join the units, guard
+ * the bundle, add the assets, strip the comments, add header and footer, and
+ * check the postconditions (R-4.2.7). Linting and writing are the CLI's
+ * (R-4.5.1, R-2.5.4).
  */
 final class Packer {
 
@@ -86,11 +86,12 @@ final class Packer {
 			$version
 		);
 		$output                       = Field::text( $bundle, 'output' );
+		$space                        = Field::text( $manifest, 'namespace' );
 		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
 			? self::src( $root, $manifest, $bundle, $text )
-			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ) ), null );
-		$problems                     = array_merge( self::development( $bundle, $i ), $problems );
-		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix ) : $code, $problems );
+			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ), $space ), null );
+		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
+		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code, $problems );
 	}
 
 	/**
@@ -115,8 +116,16 @@ final class Packer {
 		$parsed              = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
 		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
-			Assembler::src( $header, $prefix, array_map( DeclarationGuard::guard( ... ), $codes ), $setter, $assets, Field::text( $bundle, 'boot' ) ),
-			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets ), ...array_column( $units, 1 ) ),
+			// The kit's names move before the guards, which then carry them (R-4.2.7).
+			Assembler::src(
+				$header,
+				$prefix,
+				array_map( static fn ( string $code ): string => DeclarationGuard::guard( NamespaceRewriter::rewrite( $code, $namespace ) ), $codes ),
+				NamespaceRewriter::callable( $setter, $namespace ),
+				$assets,
+				NamespaceRewriter::callable( Field::text( $bundle, 'boot' ), $namespace )
+			),
+			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets, $namespace ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}
@@ -143,30 +152,34 @@ final class Packer {
 	 *
 	 * @param array<mixed> $bundle The bundle.
 	 * @param int          $i      Its index in `bundles`.
+	 * @param string       $space  `namespace` of the manifest.
 	 * @return list<Diagnostic> The problem, if it has it.
 	 */
-	private static function development( array $bundle, int $i ): array {
-		return array() !== preg_grep( Postconditions::DEVELOPMENT, iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveArrayIterator( $bundle ) ), false ) )
+	private static function development( array $bundle, int $i, string $space ): array {
+		return array() !== preg_grep( Postconditions::development( $space ), iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveArrayIterator( $bundle ) ), false ) )
 			? array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), Postconditions::NAMES ) )
 			: array();
 	}
 
 	/**
 	 * The problems of the assets: a carriage return, which the bundle would
-	 * carry (R-2.4.3), and a name of the kit's development code (R-2.3.2).
+	 * carry (R-2.4.3), a name of the kit's development code (R-2.3.2), and
+	 * an asset that is only a name of the kit (R-5.7).
 	 *
 	 * @param array<string, string> $assets Contents of each asset by its path under `assets/`.
+	 * @param string                $space  `namespace` of the manifest.
 	 * @return list<Diagnostic> The problems.
 	 */
-	private static function asset_problems( array $assets ): array {
+	private static function asset_problems( array $assets, string $space ): array {
 		return array_merge(
 			array(),
 			...array_map(
 				static fn ( string $path, string $content ): array => array_merge(
 					array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
-					Postconditions::lines( 'assets/' . $path, $content ),
+					Postconditions::lines( 'assets/' . $path, $content, $space ),
+					Postconditions::literal( 'assets/' . $path, 1, $content ),
 					// The name goes into the bundle too, as a key of the assets.
-					Postconditions::lines( 'assets/' . $path, $path )
+					Postconditions::lines( 'assets/' . $path, $path, $space )
 				),
 				array_keys( $assets ),
 				$assets

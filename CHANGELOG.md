@@ -50,11 +50,35 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   bundle `src`, que compartiría la guarda `<PREFIJO>_BUNDLE_LOADED` con el
   primero y no cargaría nunca. También avisa,
   en su línea, de lo que nombre el código de desarrollo del kit en una
-  unidad (aunque sea con un `use` agrupado, un alias, un nombre relativo o una
-  clase declarada en `namespace SnippetAppKit`), en la página `html`, en un
-  asset o en su nombre, o en el manifiesto. Cada aviso sale una vez, aunque
+  unidad (aunque sea con un `use` agrupado, un alias o un nombre relativo), en
+  la página `html`, en un
+  asset o en su nombre, o en el manifiesto, también si lo escribe ya como
+  `<Ns>\Kit\Build…`, donde lo dejaría la reescritura. Cada aviso sale una vez, aunque
   dos bundles lean las mismas unidades. Un aplicativo que tenga alguno lo verá
   al adoptar el kit.
+- El empaquetador lleva cada nombre del kit, `SnippetAppKit\…`, a
+  `<Ns>\Kit\…`, para que dos aplicativos del mismo sitio compilados con
+  versiones distintas del kit no compartan sus clases (§5, ADR-0003). Cambia
+  los nombres del código, los de `namespace` y `use` (también el prefijo de un
+  `use` agrupado), `boot` y `assets.setter`, y las cadenas cuyo contenido
+  entero es un nombre del kit, con `::método` o sin él (en comillas dobles,
+  `"SnippetAppKit\Foo"` también lo es, porque `\F` no es un escape). No toca
+  comentarios, heredoc ni nowdoc, nombres relativos
+  (`namespace\SnippetAppKit\…`) ni parecidos (`SnippetAppKitX`), alias,
+  propiedades, métodos ni la clave de array `'SnippetAppKit'` (una clave que
+  sea un nombre completo del kit sí cambia, como cualquier otra cadena). Si
+  después queda algún nombre del kit, el empaquetador se para sin escribir.
+  Como la reescritura mira el texto y no a qué apunta cada nombre, rechaza con
+  fichero y línea las dos formas en que cambiaría su significado:
+  `use SnippetAppKit;` sin `as`, que en el bundle importaría `Kit`, y
+  `SnippetAppKit\Foo` sin `\` delante fuera de un `use`, que PHP resuelve
+  contra el namespace de la unidad. Una unidad del aplicativo tampoco puede
+  declarar `namespace SnippetAppKit\…`, que acabaría en `<Ns>\Kit`, reservado
+  para el kit. También rechaza un asset o una página
+  `html` que solo contenga un nombre del kit, porque el bundle lo llevaría
+  como una cadena sin reescribir. Como el kit
+  todavía no tiene código de ejecución, los bundles de los aplicativos no
+  cambian.
 - El tiempo de empaquetar crece en proporción al tamaño de cada unidad: una
   de 16 000 líneas con 8000 declaraciones se lee y se comprueba en menos de
   medio segundo.

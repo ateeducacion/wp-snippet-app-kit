@@ -35,8 +35,8 @@ REQUIREMENTS.md       El contrato: requisitos R-x.y.z y el test de cada uno.
 docs/adr/             Decisiones de arquitectura.
 docs/inventario-empaquetadores.md   Qué hacen hoy los empaquetadores de los aplicativos.
 docs/dependencias.md  Por qué está cada dependencia de desarrollo (R-2.2.2).
-src/Build/            Empaquetador: Packer lo orquesta; la reescritura de namespace llega
-                      en el hito 5. Nunca llega a un bundle.
+src/Build/            Empaquetador: Packer lo orquesta y NamespaceRewriter lleva el
+                      namespace del kit al del aplicativo (§5). Nunca llega a un bundle.
 src/Dev/              (hito 6) Sincronización con Code Snippets. Se carga con un solo require.
 src/Manifest/         Diagnostic (R-2.5), validación de snippet-app.json y su
                       coherencia con .wp-env.json (§3).

@@ -36,7 +36,7 @@ final class CheckPublicTest extends TestCase {
 		TempDir::write(
 			$this->root . '/docs/notas.md',
 			"Primera línea.\nEn /Us" . "ers/alguien/proyecto.\nCorreo: persona@" . "dominio.es\nEl cliente ACME.\n" .
-			'En /ho' . "me/Ana/x.\nEn C:\\Us" . "ers\\ana\\x.\nLA CONSEJERÍA.\nY a xana.perez@" . "ejemplo.org.\n"
+			'En /ho' . "me/Ana/x.\nEn C:\\Us" . "ers\\ana\\x.\nLA CONSEJ" . "ERÍA.\nY a xana.perez@" . "ejemplo.org.\n"
 		);
 		TempDir::write( $this->root . '/.gitignore', "ignorado.md\nvendor/\n" );
 		TempDir::write( $this->root . '/ignorado.md', '/ho' . "me/alguien\n" );
@@ -103,7 +103,7 @@ final class CheckPublicTest extends TestCase {
 	 * letters as JavaScript does and also read composer.lock.
 	 */
 	public function test_private_rules_from_environment(): void {
-		$result = $this->check( self::rule( '\\bacme\\b|consejería' ) );
+		$result = $this->check( self::rule( '\\bacme\\b|consej' . 'ería' ) );
 		$this->assertSame( 1, $result['code'] );
 		$this->assertStringContainsString(
 			"composer.lock:2: cliente privado — No se nombra al cliente.\ndocs/notas.md:4: cliente privado — No se nombra al cliente.\ndocs/notas.md:7: cliente privado — No se nombra al cliente.\n",

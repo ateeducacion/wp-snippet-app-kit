@@ -53,7 +53,8 @@ final class UnitReader {
 			self::opening( $code, $tokens ),
 			self::ending( $tokens ),
 			self::broken( $parses, $start, $tokens ),
-			self::kit( $tokens ),
+			self::kit( $tokens, $app_namespace ),
+			self::rewritten( $tokens, $app_namespace ),
 			self::forbidden( $tokens ),
 			self::top_level( $tokens ),
 			self::bare_exists( $tokens ),
@@ -103,26 +104,21 @@ final class UnitReader {
 
 	/**
 	 * Names of the kit's development code, which the postcondition of
-	 * R-2.3.2 would reject in the bundle.
+	 * R-2.3.2 would reject in the bundle, also as `<Ns>\Kit\…`.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @param list<\PhpToken> $tokens        Tokens of the unit.
+	 * @param string          $app_namespace The app's root namespace.
 	 * @return array<int, array{int, string}> Line and message of each.
 	 */
-	private static function kit( array $tokens ): array {
+	private static function kit( array $tokens, string $app_namespace ): array {
+		$pattern = Postconditions::development( $app_namespace );
 		$imports = Scopes::statements( $tokens );
 		$aliases = Scopes::aliases( $tokens );
 		$spaces  = Scopes::spaces( $tokens );
-		$lines   = array_merge(
-			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
-			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( $tokens, static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases ), ARRAY_FILTER_USE_BOTH ) ),
-			// A guard names what it guards: `class Build` in `namespace SnippetAppKit`.
-			array_map(
-				static fn ( int $i ): int => $tokens[ $i ]->line,
-				array_filter(
-					array_diff( Tokens::indices( $tokens, array( T_CLASS, T_FUNCTION ) ), Scopes::bodies( $tokens ) ),
-					static fn ( int $i ): bool => 1 === preg_match( Postconditions::DEVELOPMENT, Scopes::in( $spaces, $i ) . '\\' . $tokens[ Tokens::next( $tokens, $i ) ]->text )
-				)
-			)
+		// A namespace declared in the kit's, and what it declares, is declaration()'s (R-5.8).
+		$lines = array_merge(
+			array_map( static fn ( int $i ): int => $tokens[ $i ]->line, array_keys( array_filter( $imports, static fn ( array $names ): bool => 1 === preg_match( $pattern, implode( ' ', array_column( $names, 1 ) ) ) ) ) ),
+			array_map( static fn ( \PhpToken $token ): int => $token->line, array_filter( array_diff_key( $tokens, array_flip( self::declared( $tokens ) ) ), static fn ( \PhpToken $token, int $i ): bool => self::names_kit( $token, Scopes::in( $spaces, $i ), $aliases, $pattern ), ARRAY_FILTER_USE_BOTH ) )
 		);
 		return array_map( static fn ( int $line ): array => array( $line, Postconditions::NAMES ), array_unique( $lines, SORT_STRING ) );
 	}
@@ -145,18 +141,20 @@ final class UnitReader {
 
 	/**
 	 * Whether a token names the kit's development code: as written, or for a
-	 * qualified name also through what the unit imports.
+	 * qualified or relative name also as PHP resolves it, through what the
+	 * unit imports or its namespace.
 	 *
 	 * @param \PhpToken             $token   The token.
 	 * @param string                $space   The namespace it is in.
 	 * @param array<string, string> $aliases What the unit imports, by alias.
+	 * @param string                $pattern Postconditions::development().
 	 * @return bool Whether it does, outside a comment.
 	 */
-	private static function names_kit( \PhpToken $token, string $space, array $aliases ): bool {
+	private static function names_kit( \PhpToken $token, string $space, array $aliases, string $pattern ): bool {
 		return match ( true ) {
 			$token->is( array( T_COMMENT, T_DOC_COMMENT ) ) => false,
-			$token->is( T_NAME_QUALIFIED ) => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text . ' ' . Scopes::resolve( $token->text, $space, $aliases ) ),
-			default => 1 === preg_match( Postconditions::DEVELOPMENT, $token->text ),
+			$token->is( array( T_NAME_QUALIFIED, T_NAME_RELATIVE ) ) => 1 === preg_match( $pattern, $token->text . ' ' . Scopes::resolve( $token->text, $space, $aliases ) ),
+			default => 1 === preg_match( $pattern, $token->text ),
 		};
 	}
 
@@ -227,6 +225,43 @@ final class UnitReader {
 		return true === ( $tokens[ $close ] ?? null )?->is( T_CLOSE_TAG )
 			? array( $close, Tokens::text( array_slice( $tokens, $close + 1 ) ) )
 			: array( count( $tokens ), '' );
+	}
+
+	/**
+	 * The name each `namespace` declaration of a unit declares.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @return list<int> Index of the token after each `namespace`.
+	 */
+	private static function declared( array $tokens ): array {
+		return array_map( static fn ( int $i ): int => Tokens::next( $tokens, $i ), Tokens::indices( $tokens, T_NAMESPACE ) );
+	}
+
+	/**
+	 * The names of the kit that rewriting would point elsewhere, as it reads
+	 * their text and not what they resolve to (R-4.1.3, R-5.1): a
+	 * `use SnippetAppKit` without `as`, which would import `Kit`, and a
+	 * qualified name without a leading `\` outside a `use` and the
+	 * `namespace`, which PHP resolves against the unit's namespace.
+	 *
+	 * @param list<\PhpToken> $tokens        Tokens of the unit.
+	 * @param string          $app_namespace The app's root namespace.
+	 * @return list<array{int, string}> Line and message of each problem.
+	 */
+	private static function rewritten( array $tokens, string $app_namespace ): array {
+		$pattern  = Postconditions::development( $app_namespace );
+		$names    = NamespaceRewriter::names( $tokens );
+		$imports  = Scopes::imports( $tokens );
+		$declared = self::declared( $tokens );
+		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) ) );
+		// A name of the development code is kit()'s, which rejects it with or without `\`.
+		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) && 1 !== preg_match( $pattern, $tokens[ $i ]->text ) );
+		// With an alias called like the kit for something else, a leading `\` would point at the kit.
+		$aliased = 'snippetappkit' !== ( Scopes::aliases( $tokens )['snippetappkit'] ?? 'snippetappkit' );
+		return array_merge(
+			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'importa `' . ltrim( $tokens[ $i ]->text, '\\' ) . '` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ), $bare ),
+			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, $aliased ? 'escribe `' . $tokens[ $i ]->text . '` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias' : 'escribe `' . $tokens[ $i ]->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $tokens[ $i ]->text . '`' ), $relative )
+		);
 	}
 
 	/**
@@ -309,7 +344,8 @@ final class UnitReader {
 	}
 
 	/**
-	 * Problems with one `namespace` declaration: braces, or the kit's reserved namespace.
+	 * Problems with one `namespace` declaration: braces, or the kit's reserved
+	 * namespace, also as `SnippetAppKit\…`, which rewriting moves there (R-5.8).
 	 *
 	 * @param list<\PhpToken> $tokens        Tokens of the unit.
 	 * @param int             $i             Index of the `namespace` token.
@@ -319,12 +355,13 @@ final class UnitReader {
 	private static function declaration( array $tokens, int $i, string $app_namespace ): array {
 		$name     = $tokens[ Tokens::next( $tokens, $i ) ];
 		$end      = $tokens[ Tokens::next( $tokens, Tokens::next( $tokens, $i ) ) ];
-		$reserved = str_starts_with( strtolower( $name->text . '\\' ), strtolower( $app_namespace . '\\Kit\\' ) );
+		$moved    = NamespaceRewriter::callable( $name->text, $app_namespace );
+		$reserved = str_starts_with( strtolower( $moved . '\\' ), strtolower( $app_namespace . '\\Kit\\' ) );
 		$line     = $tokens[ $i ]->line;
 		return array_filter(
 			array(
 				self::shape( $name, $end, $line ),
-				$reserved ? array( $line, 'declara `' . $name->text . '`, y `' . $app_namespace . '\\Kit` y lo que cuelga de él están reservados para el kit' ) : null,
+				$reserved ? array( $line, 'declara `' . $name->text . '`' . ( $moved === $name->text ? '' : ', que en el bundle es `' . $moved . '`' ) . ', y `' . $app_namespace . '\\Kit` y lo que cuelga de él están reservados para el kit' ) : null,
 			)
 		);
 	}
