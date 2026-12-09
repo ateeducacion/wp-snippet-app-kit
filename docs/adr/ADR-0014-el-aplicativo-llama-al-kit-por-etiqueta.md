@@ -93,10 +93,13 @@ referencia y qué mezcla Dependabot sin revisión?
 
 - **`# zizmor: ignore[unpinned-uses]` en la línea.** Apaga la regla para esa
   línea, sea cual sea la referencia.
-- **`.github/zizmor.yml` con `ref-pin` para `ateeducacion/wp-snippet-app-kit/*`.**
-  Admite una etiqueta solo para el kit, y una acción de terceros sin hash sigue
+- **`.github/zizmor.yml` con `ref-pin` para el workflow del kit.** La clave es
+  la ruta exacta, `ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml`:
+  con `ateeducacion/wp-snippet-app-kit/*` pasaría cualquier fichero del kit.
+  Otro workflow del kit por rama y una acción de terceros sin hash siguen
   fallando (probado con `uvx zizmor@1.33.1 --offline`). Es la elegida, aunque
-  es un fichero más en cada aplicativo.
+  es un fichero más en cada aplicativo, y zizmor no distingue una etiqueta de
+  una rama: `app-ci.yml@main` también pasaría.
 
 ### La mezcla automática
 
@@ -137,12 +140,17 @@ referencia y qué mezcla Dependabot sin revisión?
 ### Negativas
 
 - La referencia al workflow es una etiqueta y no un commit: si alguien moviera
-  `v1.0.1`, los aplicativos correrían otro workflow sin enterarse.
+  `v1.0.1`, los aplicativos correrían otro workflow sin enterarse. Y zizmor no
+  impide `app-ci.yml@main`: eso lo ve quien revisa el PR.
 - Hay que subir `Init::VERSION` y `KIT_WORKFLOW_VERSION` en cada versión; un
   test falla si no van juntas, y `release.yml` lo comprobará contra la
   etiqueta.
 - Una versión de parche llega en dos PR. El de `ci.yml` falla R-10.5 mientras
   no se mezcle el de Composer, y después hay que volver a lanzarlo.
+- GitHub mezcla en nombre del `GITHUB_TOKEN` del job, y lo que hace ese token
+  no lanza workflows: tras una mezcla automática, `ci.yml` no corre en `main`.
+  Ya corrió en el PR, sobre su mezcla con `main`; evitarlo pediría una
+  GitHub App o un token personal guardado como secreto de Dependabot.
 - Falta comprobar en el piloto que Dependabot abre los dos PR (§18.13).
 - `init` se niega en un aplicativo que ya tiene `.github/dependabot.yml`, como
   los cuatro de hoy: esos migran a mano con `MIGRATION.md`.

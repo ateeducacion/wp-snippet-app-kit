@@ -362,8 +362,16 @@ const MUTANTS = array(
 		'name'   => 'init escribe sobre un fichero que ya existe',
 		'breaks' => 'R-7.5',
 		'file'   => 'src/Cli/Init.php',
-		'from'   => 'array_filter( self::FILES, static fn ( string $file ): bool => file_exists( "{$root}/{$file}" ) )',
+		'from'   => 'array_filter( self::FILES, static fn ( string $file ): bool => self::taken( "{$root}/{$file}" ) )',
 		'to'     => 'array()',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\InitTest::test_writes_nothing_over' ),
+	),
+	array(
+		'name'   => 'init escribe a través de un enlace roto y luego lo borra',
+		'breaks' => 'R-7.5',
+		'file'   => 'src/Cli/Init.php',
+		'from'   => 'return file_exists( $path ) || is_link( $path );',
+		'to'     => 'return file_exists( $path );',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\InitTest::test_writes_nothing_over' ),
 	),
 	array(

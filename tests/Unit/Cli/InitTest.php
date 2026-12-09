@@ -105,26 +105,28 @@ final class InitTest extends TestCase {
 	}
 
 	/**
-	 * R-7.5, R-2.5.1: with a file there, or a value the manifest does not
-	 * allow, it names every one, exits with 1 and writes nothing.
+	 * R-7.5, R-2.5.1: with a file there, a link to nothing among them, or a
+	 * value the manifest does not allow, it names every one, exits with 1 and
+	 * writes nothing, neither in the app nor through the link.
 	 */
 	public function test_writes_nothing_over(): void {
-		$root   = TempDir::project(
+		$root = TempDir::project(
 			array(
 				'Makefile'                 => "propio\n",
 				'.github/workflows/ci.yml' => "propio\n",
 			)
 		);
+		symlink( '../../fuera/zizmor.yml', $root . '/.github/zizmor.yml' );
 		$before = TempDir::files( $root );
 		$this->assertSame(
-			array( 1, '', ".github/workflows/ci.yml:1: ya existe; init no sobrescribe nada\nMakefile:1: ya existe; init no sobrescribe nada\n" ),
+			array( 1, '', ".github/workflows/ci.yml:1: ya existe; init no sobrescribe nada\n.github/zizmor.yml:1: ya existe; init no sobrescribe nada\nMakefile:1: ya existe; init no sobrescribe nada\n" ),
 			self::init( $root )
 		);
 		$this->assertSame(
 			array(
 				1,
 				'',
-				".github/workflows/ci.yml:1: ya existe; init no sobrescribe nada\nMakefile:1: ya existe; init no sobrescribe nada\n"
+				".github/workflows/ci.yml:1: ya existe; init no sobrescribe nada\n.github/zizmor.yml:1: ya existe; init no sobrescribe nada\nMakefile:1: ya existe; init no sobrescribe nada\n"
 				. "snippet-app.json:/name: debe ser una cadena no vacía\nsnippet-app.json:/prefix: debe ser una cadena que cumpla ^[a-z]{2,5}\$\n",
 			),
 			self::init( $root, array( '--prefix=MIA', '--name=', '--slug=mi-app', '--namespace=Mia' ) )

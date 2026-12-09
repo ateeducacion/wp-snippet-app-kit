@@ -87,10 +87,21 @@ final class Init {
 		$escaped  = array_map( static fn ( string $value ): string => substr( (string) json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), 1, -1 ), $values );
 		$texts    = array_map( static fn ( string $file ): string => strtr( Files::read( self::TEMPLATES . "/{$file}" ), $escaped ), self::FILES );
 		$problems = array_merge(
-			array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'ya existe; init no sobrescribe nada' ), array_filter( self::FILES, static fn ( string $file ): bool => file_exists( "{$root}/{$file}" ) ) ),
+			array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'ya existe; init no sobrescribe nada' ), array_filter( self::FILES, static fn ( string $file ): bool => self::taken( "{$root}/{$file}" ) ) ),
 			( new ManifestValidator( Files::read( ManifestValidator::SCHEMA ) ) )->validate( self::FILES[0], $texts[0] )
 		);
 		return array() === $problems ? self::write( $root, $texts ) : $problems;
+	}
+
+	/**
+	 * Whether a path is there: a file, a directory or a link, even one to
+	 * nothing, which file_exists() does not see and a write would follow.
+	 *
+	 * @param string $path The path.
+	 * @return bool Whether it is.
+	 */
+	private static function taken( string $path ): bool {
+		return file_exists( $path ) || is_link( $path );
 	}
 
 	/**

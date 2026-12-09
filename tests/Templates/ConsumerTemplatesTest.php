@@ -131,7 +131,7 @@ final class ConsumerTemplatesTest extends TestCase {
 		$this->assertStringNotContainsString( 'secrets', $yaml );
 
 		$zizmor = (string) file_get_contents( Init::TEMPLATES . '/.github/zizmor.yml' );
-		$this->assertStringEndsWith( "\nrules:\n  unpinned-uses:\n    config:\n      policies:\n        ateeducacion/wp-snippet-app-kit/*: ref-pin\n", $zizmor );
+		$this->assertStringEndsWith( "\nrules:\n  unpinned-uses:\n    config:\n      policies:\n        ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml: ref-pin\n", $zizmor );
 	}
 
 	/**

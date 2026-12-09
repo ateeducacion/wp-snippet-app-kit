@@ -4,6 +4,10 @@
 #
 # El kit llega en dos PR, con dos nombres: el paquete de Composer y el workflow
 # común, que Dependabot nombra con su ruta.
+#
+# GitHub mezcla en nombre del token de este job, y lo que hace ese token no
+# lanza otros workflows: tras una mezcla automática, el CI no vuelve a correr
+# en main. Ya ha corrido en el PR, sobre su mezcla con main.
 name: Dependabot auto-merge
 
 on: pull_request
