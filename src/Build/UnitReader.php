@@ -54,7 +54,7 @@ final class UnitReader {
 			self::ending( $tokens ),
 			self::broken( $parses, $start, $tokens ),
 			self::kit( $tokens, $app_namespace ),
-			self::rewritten( $tokens ),
+			self::rewritten( $tokens, $app_namespace ),
 			self::forbidden( $tokens ),
 			self::top_level( $tokens ),
 			self::bare_exists( $tokens ),
@@ -244,15 +244,18 @@ final class UnitReader {
 	 * qualified name without a leading `\` outside a `use` and the
 	 * `namespace`, which PHP resolves against the unit's namespace.
 	 *
-	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @param list<\PhpToken> $tokens        Tokens of the unit.
+	 * @param string          $app_namespace The app's root namespace.
 	 * @return list<array{int, string}> Line and message of each problem.
 	 */
-	private static function rewritten( array $tokens ): array {
+	private static function rewritten( array $tokens, string $app_namespace ): array {
+		$pattern  = Postconditions::development( $app_namespace );
 		$names    = NamespaceRewriter::names( $tokens );
 		$imports  = Scopes::imports( $tokens );
 		$declared = self::declared( $tokens );
 		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) ) );
-		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) );
+		// A name of the development code is kit()'s, which rejects it with or without `\`.
+		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) && 1 !== preg_match( $pattern, $tokens[ $i ]->text ) );
 		// With an alias called like the kit for something else, a leading `\` would point at the kit.
 		$aliased = 'snippetappkit' !== ( Scopes::aliases( $tokens )['snippetappkit'] ?? 'snippetappkit' );
 		return array_merge(

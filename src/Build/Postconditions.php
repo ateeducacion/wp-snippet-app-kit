@@ -19,7 +19,6 @@ use SnippetAppKit\Manifest\Diagnostic;
  */
 final class Postconditions {
 
-
 	/**
 	 * The problem of something the app writes that names the kit's
 	 * development code.

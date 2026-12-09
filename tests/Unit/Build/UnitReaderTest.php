@@ -70,6 +70,7 @@ final class UnitReaderTest extends TestCase {
 			'R-5.8 a development namespace'          => array( "<?php\nnamespace Evt\\Kit\\Build;\n", $p . '2: declara `Evt\\Kit\\Build`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'a relative name of development code'    => array( "<?php\nnamespace Evt;\n\$x = new namespace\\Kit\\Build\\Packer();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			'the kit aliased as itself'              => array( "<?php\nnamespace Evt;\nuse SnippetAppKit as SnippetAppKit;\n\$x = new SnippetAppKit\\Runtime\\Foo();\n", $p . '4: escribe `SnippetAppKit\\Runtime\\Foo` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Runtime\\Foo`' ),
+			'a qualified name of development code'   => array( "<?php\nnamespace Evt;\nSnippetAppKit\\Build\\Packer::pack();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			'R-5.8 below it, any case'               => array( "<?php\nnamespace evt\\KIT\\Util;\n", $p . '2: declara `evt\\KIT\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
 			'R-4.1.2 not PHP'                        => array( "<?php\nnamespace Evt;\n\$a = ;\n", $p . '3: no es PHP válido: syntax error, unexpected token ";"' ),
 			'R-4.1.2 a compile error'                => array( "<?php\nnamespace Evt;\nfinal final class A {}\n", $p . '3: no es PHP válido: Multiple final modifiers are not allowed' ),
@@ -223,16 +224,17 @@ final class UnitReaderTest extends TestCase {
 
 	/**
 	 * R-2.3.2, R-4.1.3: a name that reads as the kit's development code is a
-	 * problem even when an alias makes it point elsewhere, and the alias,
-	 * called like the kit, is one too: a leading `\` would point at the kit.
+	 * problem even when an alias makes it point elsewhere, and the only one of
+	 * its line; any other name through an alias called like the kit is one
+	 * too, as a leading `\` would point at the kit.
 	 */
 	public function test_kit_through_another_alias(): void {
 		$this->assertSame(
 			array(
 				'src/Evt/Unit.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
-				'src/Evt/Unit.php:4: escribe `SnippetAppKit\\Build\\Thing` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias',
+				'src/Evt/Unit.php:5: escribe `SnippetAppKit\\Util\\Thing` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias',
 			),
-			self::read( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n" )[1]
+			self::read( "<?php\nnamespace Evt;\nuse Vendor\\Lib as SnippetAppKit;\n\$x = SnippetAppKit\\Build\\Thing::class;\n\$y = SnippetAppKit\\Util\\Thing::class;\n" )[1]
 		);
 	}
 
