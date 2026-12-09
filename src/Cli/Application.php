@@ -38,12 +38,15 @@ final class Application {
 
 	  bundle           Genera los bundles de snippet-app.json.
 	  bundle --check   Comprueba, sin escribir, que los bundles versionados están al día.
-	  check            Comprueba el manifiesto, los bundles y .wp-env.json.
+	  check            Comprueba el manifiesto, los bundles, .wp-env.json y las skills.
 	  sync-snippets    Sincroniza los snippets con Code Snippets.
 	  check-snippets   Comprueba que los snippets cargan y sobreviven al guardado.
 	                   Los dos corren dentro de WordPress, cada uno en su petición:
 	                   wp eval-file vendor/bin/snippet-app sync-snippets
 	                   wp eval-file vendor/bin/snippet-app check-snippets
+	  skills:sync      Copia las skills del kit en .agents/skills/ y .claude/skills/.
+	  skills:check     Comprueba que esas copias son las del kit y que las dos
+	                   carpetas coinciden en las demás skills.
 	  help             Muestra esta ayuda.
 
 	Sale con 0 si no hay errores, 1 con problemas del proyecto, 2 si el uso es
@@ -78,7 +81,7 @@ final class Application {
 	 * @return int The exit code.
 	 */
 	public static function main( string $stderr = 'php://stderr' ): int {
-		[ $code, $out, $err ] = self::run( ...self::invocation( $GLOBALS ), root: '.', loader: self::LOADER, pack: Packer::pack( ... ) );
+		[ $code, $out, $err ] = self::run( ...self::invocation( $GLOBALS ), root: '.', loader: self::LOADER, pack: Packer::pack( ... ), skills: Skills::KIT );
 		echo $out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A terminal, not a page.
 		file_put_contents( $stderr, $err );
 		return $code;
@@ -107,15 +110,18 @@ final class Application {
 	 * @param string       $root      The project, where snippet-app.json is.
 	 * @param string       $loader    A file that returns the Plugin: LOADER.
 	 * @param Pack         $pack      The packer: Packer::pack().
+	 * @param string       $skills    The kit's skills: Skills::KIT.
 	 * @return Outcome The exit code, and what goes to STDOUT and to STDERR.
 	 */
-	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack ): array {
+	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills ): array {
 		try {
 			return match ( $args ) {
 				array( 'help' ) => array( 0, self::USAGE, '' ),
 				array( 'bundle' ) => self::bundle( $root, $pack, false ),
 				array( 'bundle', '--check' ) => self::bundle( $root, $pack, true ),
-				array( 'check' ) => self::check( $root, $pack ),
+				array( 'check' ) => self::check( $root, $pack, $skills ),
+				array( 'skills:sync' ) => self::outcome( Skills::sync( $root, $skills ), "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n" ),
+				array( 'skills:check' ) => self::outcome( Skills::check( $root, $skills ), "Skills: las del kit están al día y las dos carpetas coinciden.\n" ),
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
 				default => array( 2, '', 'snippet-app: ' . self::misuse( $args ) . "\n\n" . self::USAGE ),
 			};
@@ -288,15 +294,17 @@ final class Application {
 	}
 
 	/**
-	 * `check`: the manifest, the bundles and .wp-env.json (R-7.2).
+	 * `check`: the manifest, the bundles, .wp-env.json and `skills:check`
+	 * (R-7.2).
 	 *
-	 * @param string $root The project.
-	 * @param Pack   $pack The packer.
+	 * @param string $root   The project.
+	 * @param Pack   $pack   The packer.
+	 * @param string $skills The kit's skills.
 	 * @return Outcome What happened.
 	 */
-	private static function check( string $root, callable $pack ): array {
+	private static function check( string $root, callable $pack, string $skills ): array {
 		[ $manifest, $problems ] = self::manifest( $root );
-		return self::outcome( array() === $problems ? self::checked( $root, $manifest, $pack ) : $problems, "Todo en orden: el manifiesto, los bundles y .wp-env.json.\n" );
+		return self::outcome( array_merge( array() === $problems ? self::checked( $root, $manifest, $pack ) : $problems, Skills::check( $root, $skills ) ), "Todo en orden: el manifiesto, los bundles, .wp-env.json y las skills.\n" );
 	}
 
 	/**

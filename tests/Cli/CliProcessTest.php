@@ -135,13 +135,32 @@ final class CliProcessTest extends TestCase {
 	}
 
 	/**
-	 * R-3.7, R-2.5.2: `check` exits with 0 when all is well, and with 1 and the
-	 * key of .wp-env.json to change when it is not.
+	 * R-2.5.4: `skills:sync` writes nothing if it cannot write every skill.
+	 */
+	public function test_skills_sync(): void {
+		$root                 = TempDir::project(
+			array(
+				'.agents/skills/blueprint/SKILL.md' => "vieja\n",
+				'.claude/skills'                    => "un fichero\n",
+			)
+		);
+		$before               = self::files( $root );
+		[ $code, $out, $err ] = self::cli( $root, 'skills:sync' );
+		$this->assertSame( array( 1, '' ), array( $code, $out ) );
+		$this->assertStringStartsWith( ".claude/skills/blueprint:1: no se pudo escribir\n", $err );
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-3.7, R-2.5.2, R-7.2: `check` exits with 0 when all is well, the kit's
+	 * skills too, and with 1 and the key of .wp-env.json to change when it
+	 * is not.
 	 */
 	public function test_check(): void {
 		$root = TempDir::copy( (string) realpath( self::EJE ) );
 		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/eje-dev":"./"}}' );
-		$this->assertSame( array( 0, "Todo en orden: el manifiesto, los bundles y .wp-env.json.\n", '' ), self::cli( $root, 'check' ) );
+		$this->assertSame( array( 0, "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n", '' ), self::cli( $root, 'skills:sync' ) );
+		$this->assertSame( array( 0, "Todo en orden: el manifiesto, los bundles, .wp-env.json y las skills.\n", '' ), self::cli( $root, 'check' ) );
 		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/eje-dev":"./"},"testsPort":8890}' );
 		$this->assertSame(
 			array( 1, '', ".wp-env.json:/testsPort: debe ser 8889, como wp_env.tests_port en snippet-app.json\n" ),

@@ -36,7 +36,12 @@ final class CliTest extends TestCase {
 	/**
 	 * What `check` says when all is well.
 	 */
-	private const ALL_WELL = "Todo en orden: el manifiesto, los bundles y .wp-env.json.\n";
+	private const ALL_WELL = "Todo en orden: el manifiesto, los bundles, .wp-env.json y las skills.\n";
+
+	/**
+	 * A kit without skills, for the subcommands that check them.
+	 */
+	private const NO_SKILLS = __DIR__ . '/no-skills';
 
 	/**
 	 * What a versioned bundle that is not the generated one is told.
@@ -50,10 +55,11 @@ final class CliTest extends TestCase {
 	 * @param string        $root      The project.
 	 * @param bool          $wordpress Whether it runs inside WordPress.
 	 * @param callable|null $pack      The packer, if not Packer::pack().
+	 * @param string        $skills    The kit's skills.
 	 * @return array{int, string, string} Exit code, STDOUT and STDERR.
 	 */
-	private static function cli( array $args, string $root, bool $wordpress = false, ?callable $pack = null ): array {
-		return Application::run( $args, $wordpress, $root, self::LOADER, $pack ?? Packer::pack( ... ) );
+	private static function cli( array $args, string $root, bool $wordpress = false, ?callable $pack = null, string $skills = self::NO_SKILLS ): array {
+		return Application::run( $args, $wordpress, $root, self::LOADER, $pack ?? Packer::pack( ... ), $skills );
 	}
 
 	/**
@@ -331,6 +337,27 @@ final class CliTest extends TestCase {
 			);
 		}
 		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-7.2, R-11.3: `skills:sync` copies the kit's skills, or says why it
+	 * did not, and `skills:check` checks them, as `check` does, with its
+	 * other problems, sorted.
+	 */
+	public function test_skills(): void {
+		$kit   = TempDir::project( array( 'uno/SKILL.md' => "uno\n" ) );
+		$root  = self::eje();
+		$stale = static fn ( string $folder ): string => "{$folder}/uno/SKILL.md:1: no coincide con la skill uno del kit; ejecute snippet-app skills:sync\n";
+		$this->assertSame( array( 1, '', $stale( '.agents/skills' ) . $stale( '.claude/skills' ) ), self::cli( array( 'skills:check' ), $root, false, null, $kit ) );
+		$this->assertSame( array( 0, "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n", '' ), self::cli( array( 'skills:sync' ), $root, false, null, $kit ) );
+		$this->assertSame( array( 0, "Skills: las del kit están al día y las dos carpetas coinciden.\n", '' ), self::cli( array( 'skills:check' ), $root, false, null, $kit ) );
+		$this->assertSame( array( 0, self::ALL_WELL, '' ), self::cli( array( 'check' ), $root, false, null, $kit ) );
+		file_put_contents( $root . '/.claude/skills/uno/SKILL.md', "otra\n" );
+		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/eje-dev":"./"},"port":9999}' );
+		$this->assertSame( array( 1, '', $stale( '.claude/skills' ) . ".wp-env.json:/port: debe ser 8888, como wp_env.port en snippet-app.json\n" ), self::cli( array( 'check' ), $root, false, null, $kit ) );
+		unlink( $root . '/snippet-app.json' );
+		$this->assertSame( array( 1, '', $stale( '.claude/skills' ) . "snippet-app.json:1: no existe: cada aplicativo describe su proyecto en este fichero, en su raíz\n" ), self::cli( array( 'check' ), $root, false, null, $kit ) );
+		$this->assertSame( array( 1, '', ".claude/skills/uno:1: no se pudo escribir\n" ), self::cli( array( 'skills:sync' ), TempDir::project( array( '.claude/skills' => "un fichero\n" ) ), false, null, $kit ) );
 	}
 
 	/**

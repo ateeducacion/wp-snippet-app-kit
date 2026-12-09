@@ -282,6 +282,19 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
+	 * R-11.2: every week, a workflow updates the skills of skills/ from their
+	 * origin and opens a pull request when something changed.
+	 */
+	public function test_skills_update(): void {
+		$yaml = self::workflows()['update-skills.yml'] ?? '';
+		$this->assertMatchesRegularExpression( "/^on:\n  schedule:\n    - cron: '\\d+ \\d+ \\* \\* [0-6]'\n/m", $yaml, 'una vez por semana' );
+		$this->assertStringContainsString( 'uses: erseco/update-agent-skills@', $yaml );
+		$this->assertStringContainsString( "        with:\n          dir: skills\n", $yaml );
+		$this->assertStringContainsString( "- if: steps.update.outputs.changed == 'true'\n        uses: peter-evans/create-pull-request@", $yaml );
+		$this->assertMatchesRegularExpression( '/^    permissions:\n      contents: write\n      pull-requests: write\n/m', $yaml );
+	}
+
+	/**
 	 * R-14.4: Dependabot checks Composer and the actions every week, in groups.
 	 */
 	public function test_dependabot(): void {

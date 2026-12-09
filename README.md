@@ -16,8 +16,9 @@ despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/
 > byte con los bundles de los cuatro aplicativos públicos y con la reescritura
 > del namespace del kit, la sincronización con Code Snippets, probada contra
 > el plugin real en sus versiones 3.9.6 y 4.2.0, la CLI, `vendor/bin/snippet-app`,
-> el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit, y el workflow
-> reutilizable (hito 9 de 11). Las skills de agentes llegan en el siguiente de
+> el `Makefile` común con los presets de PHPCS, PHPMD y PHPUnit, el workflow
+> reutilizable y las skills de agentes (hito 10 de 11). `snippet-app init`, las
+> plantillas y la publicación llegan en el último de
 > [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
@@ -68,6 +69,15 @@ jobs:
 | `php-version` | `string` | `8.3` | PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y `php -l`. Los tests corren en wp-env con el PHP de `.wp-env.json`. |
 | `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` se usa su PHP, y Composer solo se instala si falta. Node 22 se instala en todos. |
 | `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
+
+## Skills de agentes
+
+`skills/` lleva las skills de terceros que comparten los aplicativos, cada una
+con [su origen y su licencia](skills/README.md). `vendor/bin/snippet-app
+skills:sync` las copia en `.agents/skills/` y `.claude/skills/` del aplicativo
+sin tocar las suyas. `skills:check`, que también corre `snippet-app check`,
+falla si alguna copia no es la del kit o si las dos carpetas no coinciden en
+una skill del aplicativo.
 
 ## Documentación
 

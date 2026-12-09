@@ -3,12 +3,9 @@
 # tests que aún no existen (R-16.4). Al cumplirse, sale de la lista en el
 # mismo PR.
 
-R-7.2     hito 11  # skills:* llega en el hito 10 e init en el 11
+R-7.2     hito 11  # falta init
 R-7.5     hito 11  # necesita las plantillas de templates/consumer/
 R-10.4    hito 11  # la referencia por SHA la prueba ConsumerTemplatesTest, con las plantillas
-R-11.1    hito 10
-R-11.2    hito 10
-R-11.3    hito 10
 R-12.1    hito 11
 R-12.2    hito 11
 R-15.1    hito 11

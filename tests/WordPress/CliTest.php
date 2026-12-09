@@ -10,6 +10,7 @@ namespace SnippetAppKit\Tests\WordPress;
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
+use SnippetAppKit\Cli\Skills;
 use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -109,7 +110,7 @@ final class CliTest extends TestCase {
 	 */
 	public function test_same_request(): void {
 		$root = self::project();
-		$run  = static fn ( string $command ): array => Application::run( array( $command ), true, $root, Application::LOADER, Packer::pack( ... ) );
+		$run  = static fn ( string $command ): array => Application::run( array( $command ), true, $root, Application::LOADER, Packer::pack( ... ), Skills::KIT );
 		$this->assertFalse( function_exists( 'kit_cli_loaded' ) );
 		$this->assertSame( 0, $run( 'sync-snippets' )[0] );
 		$this->assertSame( array( 1, "✗ Primera pasada: función kit_cli_loaded\n✓ KIT CLI\nFallan 1 comprobación(es) de las de arriba.\n", '' ), $run( 'check-snippets' ) );
