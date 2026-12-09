@@ -53,6 +53,9 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 /**
  * Reads per-file counts from a php-code-coverage report.
  *
+ * A file outside the root is not this checkout's, even if its path has the
+ * same length: it does not count.
+ *
  * @param CodeCoverage $coverage The loaded report.
  * @param string       $root     Absolute project root, without trailing slash.
  * @param list<string> $only     Relative directories to keep.
@@ -61,7 +64,7 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 function counts( CodeCoverage $coverage, string $root, array $only ): array {
 	$counts = array();
 	foreach ( $coverage->getReport() as $node ) {
-		if ( ! $node instanceof File ) {
+		if ( ! $node instanceof File || ! str_starts_with( $node->pathAsString(), $root . '/' ) ) {
 			continue;
 		}
 		$path = substr( $node->pathAsString(), strlen( $root ) + 1 );

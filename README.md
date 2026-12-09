@@ -14,9 +14,9 @@ despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/
 > **Estado: en construcción.** Están el andamiaje, las puertas de calidad, el
 > esquema del manifiesto y el empaquetador como biblioteca, comparado byte a
 > byte con los bundles de los cuatro aplicativos públicos y con la reescritura
-> del namespace del kit (hito 5 de 11), y las decisiones de la sincronización
-> con Code Snippets. Su adaptador a WordPress y la CLI llegan en los hitos
-> siguientes de
+> del namespace del kit, y la sincronización con Code Snippets, probada contra
+> el plugin real en sus versiones 3.9.6 y 4.2.0 (hito 6 de 11). La CLI llega
+> en el hito siguiente de
 > [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos).
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye

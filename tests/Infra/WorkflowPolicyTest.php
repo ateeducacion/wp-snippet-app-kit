@@ -112,17 +112,26 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-14.2, R-2.1.2: the CI jobs of this milestone, the PHP matrices and the summary.
+	 * R-14.2, R-2.1.2, R-6.7, R-13.1.3: the CI jobs of this milestone, the PHP
+	 * and Code Snippets matrices, the coverage union and the summary.
 	 */
 	public function test_ci_runs_the_gates(): void {
 		$ci   = self::workflows()['ci.yml'] ?? '';
 		$jobs = self::jobs( $ci );
-		foreach ( array( 'matrix', 'golden', 'verify', 'workflows', 'summary' ) as $job ) {
+		foreach ( array( 'matrix', 'golden', 'wordpress', 'verify', 'workflows', 'summary' ) as $job ) {
 			$this->assertArrayHasKey( $job, $jobs );
 		}
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['matrix'] );
 		$this->assertStringContainsString( "php: ['8.3', '8.4', '8.5', '8.6']", $jobs['golden'] );
 		$this->assertStringContainsString( 'vendor/bin/phpunit --testsuite=golden', $jobs['golden'] );
+		foreach ( array( "code-snippets: ['3.9.6', '4.2.0']", '--xdebug=coverage', 'wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"', '-c phpunit.wordpress.xml.dist --coverage-php', '-c phpunit.wordpress.xml.dist --path-coverage', 'scripts/mutation.php --wordpress', 'actions/upload-artifact' ) as $step ) {
+			$this->assertStringContainsString( $step, $jobs['wordpress'], "job de WordPress: {$step}" );
+		}
+		preg_match( '/^    needs: \[(.*)\]$/m', $jobs['verify'], $needs );
+		$this->assertSame( array( 'wordpress' ), explode( ', ', $needs[1] ?? '' ) );
+		foreach ( array( 'actions/download-artifact', 'scripts/coverage-rebase.php', 'phpcov merge --php build/coverage/lines.cov', 'phpcov merge --php build/coverage/paths.cov', 'coverage-gate.php build/coverage/lines.cov', 'coverage-gate.php build/coverage/paths.cov' ) as $step ) {
+			$this->assertStringContainsString( $step, $jobs['verify'], "verify: {$step}" );
+		}
 		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', '--only=src/Build,src/Manifest,src/Cli', 'infection', 'scripts/mutation.php', 'scripts/check-public.php' ) as $gate ) {
 			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
 		}

@@ -60,7 +60,57 @@ jobs:
       # (R-2.1.2, R-2.4.1, R-4.7.1).
       - run: vendor/bin/phpunit --testsuite=golden
 
+  wordpress:
+    name: wordpress Code Snippets ${{ matrix.code-snippets }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # R-6.7: the last version with Code_Snippets\Snippet and the current one.
+        code-snippets: ['3.9.6', '4.2.0']
+    env:
+      CODE_SNIPPETS: ${{ matrix.code-snippets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # With Node 26, wp-env 11.3.0 stops halfway through unzipping the
+          # plugin and still exits 0 (ADR-0008).
+          node-version: '22'
+      - run: composer install --no-interaction --no-progress
+      - name: wp-env con Code Snippets ${{ matrix.code-snippets }}
+        run: |
+          printf '{ "plugins": [ "https://downloads.wordpress.org/plugin/code-snippets.%s.zip" ] }\n' "$CODE_SNIPPETS" > .wp-env.override.json
+          npx --yes @wordpress/env@11.3.0 start --xdebug=coverage
+          test "$(npx --yes @wordpress/env@11.3.0 run tests-cli wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"
+      # The suite runs twice: the lines join the PCOV report, the paths the
+      # Xdebug one, and php-code-coverage counts methods from the paths when
+      # a report has them (ADR-0008).
+      - name: Suite wordpress con cobertura de líneas y de caminos (Xdebug)
+        run: |
+          npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php vendor/bin/phpunit -c phpunit.wordpress.xml.dist --coverage-php "build/coverage/wordpress/lines-$CODE_SNIPPETS.cov"
+          npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php -d memory_limit=-1 vendor/bin/phpunit -c phpunit.wordpress.xml.dist --path-coverage --coverage-php "build/coverage/wordpress/paths-$CODE_SNIPPETS.cov"
+      - name: Mutantes con nombre del adaptador
+        run: npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php scripts/mutation.php --wordpress
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-wordpress-${{ matrix.code-snippets }}
+          path: build/coverage/wordpress/
+          if-no-files-found: error
+          retention-days: 1
+
   verify:
+    needs: [wordpress]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -96,12 +146,31 @@ jobs:
         run: php scripts/check-public.php
       - name: Suites con cobertura de líneas y métodos (PCOV)
         run: |
-          vendor/bin/phpunit --coverage-php build/coverage/all.cov --coverage-clover build/coverage/clover.xml
+          vendor/bin/phpunit --coverage-php build/coverage/lines/all.cov
           vendor/bin/phpunit --testsuite=unit --coverage-php build/coverage/unit.cov
-      - name: Cobertura de líneas y métodos al 100 %
+      - name: Suite unit con cobertura de ramas y caminos (Xdebug)
+        run: php -d memory_limit=-1 -d pcov.enabled=0 -d zend_extension=xdebug -d xdebug.mode=coverage vendor/bin/phpunit --testsuite=unit --path-coverage --coverage-php build/coverage/paths/unit.cov
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-wordpress-*
+          path: build/coverage/wordpress
+          merge-multiple: true
+      # R-13.1.3: wp-env mounts the kit at another path; once moved here, each
+      # report joins the ones measured the same way.
+      - name: Unión con la suite wordpress (phpcov merge)
         run: |
-          php scripts/coverage-gate.php build/coverage/all.cov
+          for report in build/coverage/wordpress/*.cov; do
+            php scripts/coverage-rebase.php "$report" /var/www/html/wp-content/snippet-app-kit "$PWD"
+            kind=$(basename "$report" | cut -d- -f1)
+            cp "$report" "build/coverage/$kind/wordpress-$(basename "$report")"
+          done
+          php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/lines.cov --clover build/coverage/clover.xml build/coverage/lines
+          php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/paths.cov build/coverage/paths
+      - name: Cobertura al 100 %
+        run: |
+          php scripts/coverage-gate.php build/coverage/lines.cov
           php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli
+          php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths
       - name: Codecov
         # Forks and Dependabot get no token; the gate above already decides.
         if: ${{ !github.event.pull_request.head.repo.fork && env.CODECOV_TOKEN != '' }}
@@ -112,10 +181,6 @@ jobs:
           files: ./build/coverage/clover.xml
           disable_search: true
           fail_ci_if_error: true
-      - name: Cobertura de ramas y caminos al 100 % (Xdebug)
-        run: |
-          php -d memory_limit=-1 -d pcov.enabled=0 -d zend_extension=xdebug -d xdebug.mode=coverage vendor/bin/phpunit --testsuite=unit --path-coverage --coverage-php build/coverage/paths.cov
-          php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths
       - name: Infection
         run: vendor/bin/infection --no-progress --threads=max
       - name: Mutantes con nombre
@@ -142,7 +207,7 @@ jobs:
 
   summary:
     if: always()
-    needs: [matrix, golden, verify, workflows]
+    needs: [matrix, golden, wordpress, verify, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -151,6 +216,7 @@ jobs:
         env:
           MATRIX: ${{ needs.matrix.result }}
           GOLDEN: ${{ needs.golden.result }}
+          WORDPRESS: ${{ needs.wordpress.result }}
           VERIFY: ${{ needs.verify.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
         run: |
@@ -159,9 +225,10 @@ jobs:
             echo '|---|---|'
             echo "| matrix | $MATRIX |"
             echo "| golden | $GOLDEN |"
+            echo "| wordpress | $WORDPRESS |"
             echo "| verify | $VERIFY |"
             echo "| workflows | $WORKFLOWS |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$MATRIX" "$GOLDEN" "$VERIFY" "$WORKFLOWS"; do
+          for result in "$MATRIX" "$GOLDEN" "$WORDPRESS" "$VERIFY" "$WORKFLOWS"; do
             [ "$result" = success ] || exit 1
           done

@@ -3,7 +3,11 @@
     // R-13.2.1: every mutant of src/ is killed. Each "ignore" needs a comment
     // next to it that explains why the mutant is equivalent.
     "source": {
-        "directories": ["src"]
+        "directories": ["src"],
+        // R-6.11: the adapter calls WordPress and Code Snippets, which only
+        // run inside wp-env; its mutants are named in scripts/mutation.php
+        // and run against the suite wordpress (R-13.2.1).
+        "excludes": ["Dev/CodeSnippets.php"]
     },
     // src/ is covered by the unit suite alone (R-13.1.5).
     "testFrameworkOptions": "--testsuite=unit",

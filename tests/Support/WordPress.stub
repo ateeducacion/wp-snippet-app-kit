@@ -1,0 +1,142 @@
+<?php
+/**
+ * What PHPStan needs to know of WordPress and Code Snippets: only what the
+ * adapter and the wordpress suite call, with the types that the plugin's
+ * fields have in 3.9.6 and 4.2.0.
+ *
+ * @package SnippetAppKit
+ */
+
+namespace Code_Snippets {
+
+	/**
+	 * The snippet model of Code Snippets 3.9.6. The one of 4.2.0,
+	 * Model\Snippet, has the same fields and does not extend it.
+	 *
+	 * @property int                    $id
+	 * @property string                 $name
+	 * @property string                 $code
+	 * @property string                 $desc
+	 * @property string                 $scope
+	 * @property int                    $priority
+	 * @property array<string>          $tags
+	 * @property bool                   $active
+	 * @property bool                   $locked
+	 * @property array{string, int}|null $code_error
+	 * @property string                 $modified
+	 * @property int                    $revision
+	 */
+	class Snippet {
+
+		/**
+		 * @param array<string, mixed> $initial_data
+		 */
+		public function __construct( array $initial_data = array() ) {}
+
+		public function __get( string $field ): mixed {}
+
+		public function __set( string $field, mixed $value ): void {}
+
+		public function __isset( string $field ): bool {}
+
+		/**
+		 * @param array<string, mixed> $data
+		 */
+		public function set_fields( array $data ): void {}
+	}
+
+	/**
+	 * @param list<int> $ids
+	 * @return list<Snippet|Model\Snippet>
+	 */
+	function get_snippets( array $ids = array(), ?bool $network = null ): array {}
+
+	function get_snippet( int $id = 0, ?bool $network = null ): Snippet|Model\Snippet {}
+
+	function save_snippet( Snippet|Model\Snippet $snippet ): Snippet|Model\Snippet|null {}
+
+	function activate_snippet( int $id, ?bool $network = null ): Snippet|Model\Snippet|string {}
+
+	function delete_snippet( int $id, ?bool $network = null ): bool {}
+
+	function test_snippet_code( Snippet|Model\Snippet $snippet ): void {}
+
+	function clean_snippets_cache( string $table_name ): void {}
+
+	function set_snippet_locked( int $snippet_id, bool $locked, ?bool $network = null ): void {}
+}
+
+namespace Code_Snippets\Model {
+
+	/**
+	 * The snippet model of Code Snippets 4.2.0.
+	 *
+	 * @property int                    $id
+	 * @property string                 $name
+	 * @property string                 $code
+	 * @property string                 $desc
+	 * @property string                 $scope
+	 * @property int                    $priority
+	 * @property array<string>          $tags
+	 * @property bool                   $active
+	 * @property bool                   $locked
+	 * @property array{string, int}|null $code_error
+	 * @property string                 $modified
+	 * @property int                    $revision
+	 */
+	class Snippet {
+
+		/**
+		 * @param array<string, mixed> $initial_data
+		 */
+		public function __construct( array $initial_data = array() ) {}
+
+		public function __get( string $field ): mixed {}
+
+		public function __set( string $field, mixed $value ): void {}
+
+		public function __isset( string $field ): bool {}
+
+		/**
+		 * @param array<string, mixed> $data
+		 */
+		public function set_fields( array $data ): void {}
+	}
+}
+
+namespace {
+
+	class wpdb {
+
+		public string $prefix;
+
+		/**
+		 * @param array<string, mixed>      $data
+		 * @param array<string, mixed>      $where
+		 * @param list<string>|string|null  $format
+		 * @param list<string>|string|null  $where_format
+		 */
+		public function update( string $table, array $data, array $where, array|string|null $format = null, array|string|null $where_format = null ): int|false {}
+
+		public function get_var( ?string $query = null ): ?string {}
+
+		/**
+		 * @return array<string, string|null>|null
+		 */
+		public function get_row( ?string $query = null, string $output = 'OBJECT' ): ?array {}
+
+		public function query( string $query ): int|bool {}
+
+		public function prepare( string $query, mixed ...$args ): string {}
+	}
+
+	function add_action( string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1 ): true {}
+
+	function remove_action( string $hook_name, callable $callback, int $priority = 10 ): bool {}
+
+	function post_type_exists( string $post_type ): bool {}
+
+	function taxonomy_exists( string $taxonomy ): bool {}
+
+	function wp_json_encode( mixed $value, int $flags = 0, int $depth = 512 ): string|false {}
+}

@@ -107,6 +107,13 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   mismo un fichero que no está en UTF-8, que WordPress no guardaría (ADR-0007).
   Cada fichero va por separado, y un error en uno no deshace los demás. Se carga
   con un solo `require` de `src/Dev/load.php`, sin el autoload de Composer.
+- El adaptador de la sincronización a WordPress, `SnippetAppKit\Dev\CodeSnippets`,
+  todavía sin la CLI que lo llama. Funciona con Code Snippets 3.9.6 y 4.2.0:
+  guarda sobre un clon del snippet para conservar lo que el repositorio no
+  gestiona (activo, bloqueo, condición, revisión y `cloud_id`), relee la fila
+  tras guardar y, si el validador del plugin rechaza activar un snippet que PHP
+  acepta, lo activa en la tabla y lo avisa. Se prueba contra el plugin real en
+  wp-env, en las dos versiones (ADR-0008).
 
 ### Limitaciones conocidas
 
@@ -127,6 +134,12 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
   sitio, no del código: el empaquetador no puede saberlo sin perder el
   determinismo de R-2.4.
+
+### Corregido
+
+- `scripts/coverage-gate.php` daba por bueno un informe medido en otro
+  directorio si su ruta tenía el mismo número de caracteres que la del
+  checkout. Ahora solo cuenta los ficheros que están bajo la raíz.
 
 ### Cambiado
 
