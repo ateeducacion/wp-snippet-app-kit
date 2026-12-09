@@ -37,4 +37,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0011](ADR-0011-el-makefile-comun-lee-el-manifiesto-y-cede-cada-objetivo.md) | El Makefile común lee el manifiesto y cede cada objetivo al aplicativo | Propuesta |
 | [ADR-0012](ADR-0012-el-ci-de-un-aplicativo-corre-los-objetivos-de-make.md) | El CI de un aplicativo es un workflow reutilizable que corre los objetivos de make | Propuesta |
 | [ADR-0013](ADR-0013-el-kit-lleva-las-skills-de-terceros-que-comparten-los-aplicativos.md) | El kit lleva las skills de terceros que comparten los aplicativos y las actualiza cada semana | Propuesta |
-| [ADR-0014](ADR-0014-init-fija-el-ci-al-kit-que-instalo-composer.md) | init escribe la plantilla con el kit que instaló Composer y Dependabot solo mezcla sus parches | Propuesta |
+| [ADR-0014](ADR-0014-el-aplicativo-llama-al-kit-por-etiqueta.md) | El aplicativo llama al workflow del kit por etiqueta y Dependabot solo mezcla sus parches | Propuesta |

@@ -14,11 +14,18 @@ use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 
 /**
- * Starts an app from templates/consumer/ (R-7.5): its manifest, its Makefile
- * and its workflows, with the kit Composer installed pinned in ci.yml
- * (R-10.4). It writes all of them or none, and never over a file.
+ * Starts an app from templates/consumer/ (R-7.5): its manifest, its Makefile,
+ * Dependabot, zizmor and its workflows, with ci.yml calling the kit's workflow
+ * by the tag of this version (R-10.4). It writes all of them or none, and
+ * never over a file.
  */
 final class Init {
+
+	/**
+	 * The version of the kit. app-ci.yml repeats it as KIT_WORKFLOW_VERSION,
+	 * and a test keeps the two equal.
+	 */
+	public const VERSION = '1.0.0';
 
 	/**
 	 * The templates.
@@ -30,7 +37,7 @@ final class Init {
 	 * composer.json of the templates is a fragment to merge by hand: the app
 	 * has one already, or it could not have installed the kit.
 	 */
-	public const FILES = array( 'snippet-app.json', 'Makefile', '.github/dependabot.yml', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml' );
+	public const FILES = array( 'snippet-app.json', 'Makefile', '.github/dependabot.yml', '.github/zizmor.yml', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml' );
 
 	/**
 	 * Its options, sorted by bytes.
@@ -64,43 +71,26 @@ final class Init {
 	 * Writes the app's files, unless one is there or the manifest would not
 	 * be valid.
 	 *
-	 * @param string                  $root    The app.
-	 * @param array<string, string>   $options What options() gave.
-	 * @param array{?string, ?string} $kit   The version and the commit of the kit Composer installed, if it knows them.
+	 * @param string                $root    The app.
+	 * @param array<string, string> $options What options() gave.
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
-	public static function run( string $root, array $options, array $kit ): array {
+	public static function run( string $root, array $options ): array {
 		$values   = array(
-			'{{name}}'          => $options['name'],
-			'{{slug}}'          => $options['slug'],
-			'{{prefix}}'        => $options['prefix'],
-			'{{PREFIX}}'        => strtoupper( $options['prefix'] ),
-			'{{namespace}}'     => $options['namespace'],
-			'{{kit_version}}'   => (string) $kit[0],
-			'{{kit_reference}}' => (string) $kit[1],
+			'{{name}}'        => $options['name'],
+			'{{slug}}'        => $options['slug'],
+			'{{prefix}}'      => $options['prefix'],
+			'{{PREFIX}}'      => strtoupper( $options['prefix'] ),
+			'{{namespace}}'   => $options['namespace'],
+			'{{kit_version}}' => 'v' . self::VERSION,
 		);
 		$escaped  = array_map( static fn ( string $value ): string => substr( (string) json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), 1, -1 ), $values );
 		$texts    = array_map( static fn ( string $file ): string => strtr( Files::read( self::TEMPLATES . "/{$file}" ), $escaped ), self::FILES );
 		$problems = array_merge(
 			array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'ya existe; init no sobrescribe nada' ), array_filter( self::FILES, static fn ( string $file ): bool => file_exists( "{$root}/{$file}" ) ) ),
-			( new ManifestValidator( Files::read( ManifestValidator::SCHEMA ) ) )->validate( self::FILES[0], $texts[0] ),
-			self::pinned( $kit )
+			( new ManifestValidator( Files::read( ManifestValidator::SCHEMA ) ) )->validate( self::FILES[0], $texts[0] )
 		);
 		return array() === $problems ? self::write( $root, $texts ) : $problems;
-	}
-
-	/**
-	 * Whether ci.yml can call app-ci.yml by the full commit of the kit, with
-	 * its version beside it (R-10.4): Composer knows neither for a kit it did
-	 * not install from a repository.
-	 *
-	 * @param array{?string, ?string} $kit The version and the commit.
-	 * @return list<Diagnostic> The problem, if there is one.
-	 */
-	private static function pinned( array $kit ): array {
-		$no_version = null === $kit[0];
-		$no_commit  = 1 !== preg_match( '/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/D', (string) $kit[1] );
-		return array() === array_filter( array( $no_version, $no_commit ) ) ? array() : array( new Diagnostic( self::FILES[3], 1, 'no se puede fijar app-ci.yml: Composer no da la versión y el commit completo del kit instalado; instálelo desde su repositorio de GitHub' ) );
 	}
 
 	/**

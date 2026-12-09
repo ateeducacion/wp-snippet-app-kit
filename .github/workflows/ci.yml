@@ -347,6 +347,7 @@ jobs:
           advanced-security: false
           online-audits: false
           inputs: build/consumer
+          config: build/consumer/.github/zizmor.yml
 
   summary:
     if: always()

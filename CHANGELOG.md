@@ -185,11 +185,11 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   no coinciden en una skill del aplicativo (R-11.3).
 - `snippet-app init --name= --slug= --prefix= --namespace=`, que empieza un
   aplicativo desde `templates/consumer/`. Escribe `snippet-app.json`, el
-  `Makefile`, `dependabot.yml` y los workflows `ci.yml` y
+  `Makefile`, `dependabot.yml`, `zizmor.yml` y los workflows `ci.yml` y
   `dependabot-auto-merge.yml`, todos o ninguno, y no sobrescribe nada: si
-  alguno existe, sale con 1 y los nombra. `ci.yml` llama a `app-ci.yml` por el
-  commit del kit que instaló Composer, con su versión en un comentario
-  (ADR-0014).
+  alguno existe, sale con 1 y los nombra. `ci.yml` llama a `app-ci.yml` por la
+  etiqueta de esta versión del kit, no por SHA, y `zizmor.yml` lo admite solo
+  para ese workflow (ADR-0014).
 - `templates/consumer/composer.json`, el fragmento que un aplicativo copia en
   su `composer.json` para instalar el kit desde su repositorio de GitHub
   (`^1.0`) con las herramientas que corre `app-ci.yml`.
@@ -217,11 +217,6 @@ actualizar. Qué cuenta como versión mayor está en `REQUIREMENTS.md` (R-15.3).
   existe en el sitio (por ejemplo `Exception` o `link`), y eso depende del
   sitio, no del código: el empaquetador no puede saberlo sin perder el
   determinismo de R-2.4.
-- El repositorio del kit usa SHA-256, y ni zizmor ni Dependabot reconocen
-  todavía un commit de 64 caracteres. El `ci.yml` de la plantilla lleva por eso
-  una excepción de zizmor explicada, y puede que Dependabot no suba la
-  referencia a `app-ci.yml`. En ese caso hay que subirla a mano, al mismo
-  commit que la versión de Composer (ADR-0014).
 
 ### Corregido
 

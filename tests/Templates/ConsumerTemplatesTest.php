@@ -28,11 +28,6 @@ final class ConsumerTemplatesTest extends TestCase {
 	private const KIT = __DIR__ . '/../..';
 
 	/**
-	 * The commit of the kit the tests install.
-	 */
-	private const COMMIT = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-
-	/**
 	 * An app made by `init`.
 	 *
 	 * @return string Its root.
@@ -46,8 +41,7 @@ final class ConsumerTemplatesTest extends TestCase {
 				'namespace' => 'Pla',
 				'prefix'    => 'pla',
 				'slug'      => 'plantilla',
-			),
-			array( 'v1.0.0', self::COMMIT )
+			)
 		);
 		self::assertSame( array(), $done );
 		return $root;
@@ -72,7 +66,7 @@ final class ConsumerTemplatesTest extends TestCase {
 	 */
 	public function test_templates_are_valid(): void {
 		$templates = TempDir::files( Init::TEMPLATES );
-		$this->assertSame( array( '.github', '.github/dependabot.yml', '.github/workflows', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml', 'Makefile', 'composer.json', 'snippet-app.json' ), array_keys( $templates ) );
+		$this->assertSame( array( '.github', '.github/dependabot.yml', '.github/workflows', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml', '.github/zizmor.yml', 'Makefile', 'composer.json', 'snippet-app.json' ), array_keys( $templates ) );
 		$this->assertSame( array( 'composer.json' ), array_values( array_diff( array_keys( $templates ), Init::FILES, array( '.github', '.github/workflows' ) ) ) );
 		self::json( Init::TEMPLATES . '/composer.json' );
 
@@ -122,16 +116,22 @@ final class ConsumerTemplatesTest extends TestCase {
 	}
 
 	/**
-	 * R-10.4: ci.yml calls app-ci.yml by the full commit of the kit Composer
-	 * installed, with its version in a comment on the same line, without
-	 * secrets, with read-only permissions and with its job named `ci`.
+	 * R-10.4, R-10.5: ci.yml calls app-ci.yml by the tag of this version of
+	 * the kit, the one app-ci.yml says it is, without secrets, with
+	 * read-only permissions and with its job named `ci`; zizmor lets a tag
+	 * through for the kit's workflow and nothing else.
 	 */
 	public function test_ci(): void {
+		$this->assertStringContainsString( "\n  KIT_WORKFLOW_VERSION: '" . Init::VERSION . "'\n", (string) file_get_contents( self::KIT . '/.github/workflows/app-ci.yml' ) );
+
 		$yaml = (string) file_get_contents( self::app() . '/.github/workflows/ci.yml' );
 		$this->assertSame( 1, substr_count( $yaml, 'uses:' ) );
-		$this->assertStringContainsString( "\n  ci:\n    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@" . self::COMMIT . " # v1.0.0 # zizmor: ignore[unpinned-uses]\n    permissions:\n      contents: read\n", $yaml );
+		$this->assertStringContainsString( "\n  ci:\n    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v" . Init::VERSION . "\n    permissions:\n      contents: read\n", $yaml );
 		$this->assertStringContainsString( "\npermissions: {}\n", $yaml );
 		$this->assertStringNotContainsString( 'secrets', $yaml );
+
+		$zizmor = (string) file_get_contents( Init::TEMPLATES . '/.github/zizmor.yml' );
+		$this->assertStringEndsWith( "\nrules:\n  unpinned-uses:\n    config:\n      policies:\n        ateeducacion/wp-snippet-app-kit/*: ref-pin\n", $zizmor );
 	}
 
 	/**

@@ -59,7 +59,7 @@ final class CliTest extends TestCase {
 	 * @return array{int, string, string} Exit code, STDOUT and STDERR.
 	 */
 	private static function cli( array $args, string $root, bool $wordpress = false, ?callable $pack = null, string $skills = self::NO_SKILLS ): array {
-		return Application::run( $args, $wordpress, $root, self::LOADER, $pack ?? Packer::pack( ... ), $skills, static fn (): array => array( 'v1.2.3', str_repeat( 'a', 64 ) ) );
+		return Application::run( $args, $wordpress, $root, self::LOADER, $pack ?? Packer::pack( ... ), $skills );
 	}
 
 	/**

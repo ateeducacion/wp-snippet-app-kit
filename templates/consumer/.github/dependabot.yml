@@ -1,5 +1,5 @@
 # Dependabot del aplicativo (R-12.2). Revisa cada día Composer, donde está el
-# kit, y las acciones, donde está la referencia por SHA a su workflow común.
+# kit, y las acciones, donde está la etiqueta de su workflow común.
 # dependabot-auto-merge.yml mezcla sola la versión de parche del kit; lo demás
 # se revisa a mano. Lo de terceros espera una semana desde que se publica, por
 # si se retira; el kit no espera.

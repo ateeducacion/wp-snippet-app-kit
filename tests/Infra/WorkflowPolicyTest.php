@@ -149,7 +149,7 @@ final class WorkflowPolicyTest extends TestCase {
 		}
 		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );
 		$this->assertStringContainsString( 'zizmorcore/zizmor-action', $jobs['workflows'] );
-		foreach ( array( 'cd build/consumer', '../../bin/snippet-app init ', 'args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml', "online-audits: false\n          inputs: build/consumer\n" ) as $step ) {
+		foreach ( array( 'cd build/consumer', '../../bin/snippet-app init ', 'args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml', "online-audits: false\n          inputs: build/consumer\n          config: build/consumer/.github/zizmor.yml\n" ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['workflows'], "workflows: lo que escribe init (R-12.1): {$step}" );
 		}
 		$this->assertStringContainsString( 'if: always()', $jobs['summary'] );

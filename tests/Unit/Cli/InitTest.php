@@ -24,11 +24,6 @@ use SnippetAppKit\Tests\Support\TempDir;
 final class InitTest extends TestCase {
 
 	/**
-	 * The commit of the kit the tests install.
-	 */
-	private const COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-
-	/**
 	 * The options of a valid run.
 	 */
 	private const OPTIONS = array( '--name=Aplicativo "de" prueba — ñ', '--slug=mi-app', '--prefix=mia', '--namespace=Mia' );
@@ -41,32 +36,32 @@ final class InitTest extends TestCase {
 	 * @return array{int, string, string} Exit code, STDOUT and STDERR.
 	 */
 	private static function init( string $root, array $options = self::OPTIONS ): array {
-		return Application::run( array( 'init', ...$options ), false, $root, Application::LOADER, Packer::pack( ... ), __DIR__, static fn (): array => array( 'v1.2.3', self::COMMIT ) );
+		return Application::run( array( 'init', ...$options ), false, $root, Application::LOADER, Packer::pack( ... ), __DIR__ );
 	}
 
 	/**
 	 * R-7.5, R-10.4: a run writes each template with the options, the prefix
-	 * in capitals in the header and the kit by its full commit in ci.yml, and
-	 * the manifest is valid.
+	 * in capitals in the header and the kit's workflow by the tag of this
+	 * version in ci.yml, and the manifest is valid.
 	 */
 	public function test_init(): void {
 		$root = TempDir::create();
 		$this->assertSame(
 			array(
 				0,
-				"Creado: snippet-app.json\nCreado: Makefile\nCreado: .github/dependabot.yml\nCreado: .github/workflows/ci.yml\nCreado: .github/workflows/dependabot-auto-merge.yml\n"
+				"Creado: snippet-app.json\nCreado: Makefile\nCreado: .github/dependabot.yml\nCreado: .github/zizmor.yml\nCreado: .github/workflows/ci.yml\nCreado: .github/workflows/dependabot-auto-merge.yml\n"
 				. "Falta .wp-env.json, que monte el repositorio en wp_env.mount de snippet-app.json con sus puertos. Después, ejecute snippet-app skills:sync.\n",
 				'',
 			),
 			self::init( $root )
 		);
 		$files = TempDir::files( $root );
-		$this->assertSame( array( '.github', '.github/dependabot.yml', '.github/workflows', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml', 'Makefile', 'snippet-app.json' ), array_keys( $files ) );
-		foreach ( array( 'Makefile', '.github/dependabot.yml', '.github/workflows/dependabot-auto-merge.yml' ) as $file ) {
+		$this->assertSame( array( '.github', '.github/dependabot.yml', '.github/workflows', '.github/workflows/ci.yml', '.github/workflows/dependabot-auto-merge.yml', '.github/zizmor.yml', 'Makefile', 'snippet-app.json' ), array_keys( $files ) );
+		foreach ( array( 'Makefile', '.github/dependabot.yml', '.github/zizmor.yml', '.github/workflows/dependabot-auto-merge.yml' ) as $file ) {
 			$this->assertStringEqualsFile( Init::TEMPLATES . "/{$file}", $files[ $file ], "{$file}: sin nada que sustituir" );
 		}
-		$this->assertStringContainsString( '/app-ci.yml@' . self::COMMIT . ' # v1.2.3 # zizmor: ignore[unpinned-uses]' . "\n", $files['.github/workflows/ci.yml'] );
-		$this->assertSame( str_replace( array( '{{kit_reference}}', '{{kit_version}}' ), array( self::COMMIT, 'v1.2.3' ), (string) file_get_contents( Init::TEMPLATES . '/.github/workflows/ci.yml' ) ), $files['.github/workflows/ci.yml'] );
+		$this->assertSame( str_replace( '{{kit_version}}', 'v' . Init::VERSION, (string) file_get_contents( Init::TEMPLATES . '/.github/workflows/ci.yml' ) ), $files['.github/workflows/ci.yml'] );
+		$this->assertStringContainsString( "/app-ci.yml@v1.0.0\n", $files['.github/workflows/ci.yml'] );
 
 		$this->assertSame( array(), ( new ManifestValidator( (string) file_get_contents( ManifestValidator::SCHEMA ) ) )->validate( 'snippet-app.json', $files['snippet-app.json'] ) );
 		$this->assertSame(
@@ -138,22 +133,6 @@ final class InitTest extends TestCase {
 	}
 
 	/**
-	 * R-10.4: without the version and the full commit of the kit, which
-	 * Composer does not know for a kit it did not install from a repository,
-	 * it writes nothing.
-	 */
-	public function test_needs_the_commit(): void {
-		$root  = TempDir::create();
-		$kits  = array( array( null, null ), array( 'v1.2.3', null ), array( null, self::COMMIT ), array( 'dev-main', 'main' ), array( 'v1.2.3', substr( self::COMMIT, 1 ) ), array( 'v1.2.3', strtoupper( self::COMMIT ) ), array( 'v1.2.3', self::COMMIT . 'a' ), array( 'v1.2.3', self::COMMIT . "\n" ) );
-		$wrong = ".github/workflows/ci.yml:1: no se puede fijar app-ci.yml: Composer no da la versión y el commit completo del kit instalado; instálelo desde su repositorio de GitHub\n";
-		foreach ( $kits as $kit ) {
-			$this->assertSame( array( 1, '', $wrong ), Application::run( array( 'init', ...self::OPTIONS ), false, $root, Application::LOADER, Packer::pack( ... ), __DIR__, static fn (): array => $kit ), (string) json_encode( $kit ) );
-		}
-		$this->assertSame( array(), TempDir::files( $root ) );
-		$this->assertSame( 0, Application::run( array( 'init', ...self::OPTIONS ), false, $root, Application::LOADER, Packer::pack( ... ), __DIR__, static fn (): array => array( 'v1.2.3', substr( self::COMMIT, 24 ) ) )[0], 'un commit SHA-1' );
-	}
-
-	/**
 	 * R-2.5.4: when a file cannot be written, it removes what it wrote and
 	 * names each one.
 	 */
@@ -161,7 +140,7 @@ final class InitTest extends TestCase {
 		$root   = TempDir::project( array( '.github' => "no es un directorio\n" ) );
 		$before = TempDir::files( $root );
 		$this->assertSame(
-			array( 1, '', ".github/dependabot.yml:1: no se pudo escribir\n.github/workflows/ci.yml:1: no se pudo escribir\n.github/workflows/dependabot-auto-merge.yml:1: no se pudo escribir\n" ),
+			array( 1, '', ".github/dependabot.yml:1: no se pudo escribir\n.github/workflows/ci.yml:1: no se pudo escribir\n.github/workflows/dependabot-auto-merge.yml:1: no se pudo escribir\n.github/zizmor.yml:1: no se pudo escribir\n" ),
 			self::init( $root )
 		);
 		$this->assertSame( $before, TempDir::files( $root ) );

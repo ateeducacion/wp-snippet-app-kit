@@ -383,12 +383,12 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\InitTest::test_all_or_nothing' ),
 	),
 	array(
-		'name'   => 'init fija ci.yml a una rama y no al commit del kit instalado',
+		'name'   => 'init llama al workflow del kit por una rama y no por la etiqueta de la versión',
 		'breaks' => 'R-10.4',
-		'file'   => 'src/Cli/Application.php',
-		'from'   => 'InstalledVersions::getReference( self::PACKAGE )',
-		'to'     => "'main'",
-		'tests'  => array( 'SnippetAppKit\\Tests\\Cli\\CliProcessTest::test_init' ),
+		'file'   => 'src/Cli/Init.php',
+		'from'   => "'{{kit_version}}' => 'v' . self::VERSION,",
+		'to'     => "'{{kit_version}}' => 'main',",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\InitTest::test_init', 'SnippetAppKit\\Tests\\Cli\\CliProcessTest::test_init' ),
 	),
 	array(
 		'name'   => 'al actualizar se guarda un snippet nuevo en vez del que hay',

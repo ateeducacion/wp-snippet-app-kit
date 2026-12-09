@@ -48,10 +48,11 @@ de `composer install`:
 vendor/bin/snippet-app init --name="Mi aplicativo" --slug=mi-aplicativo --prefix=mia --namespace=Mia
 ```
 
-Escribe `snippet-app.json`, el `Makefile`, `.github/dependabot.yml` y los
-workflows `ci.yml` y `dependabot-auto-merge.yml`. No sobrescribe nada: si
-alguno existe, no escribe ninguno y los nombra. `ci.yml` queda fijado al commit
-del kit que instaló Composer. Falta escribir `.wp-env.json`, que monte el
+Escribe `snippet-app.json`, el `Makefile`, `.github/dependabot.yml`,
+`.github/zizmor.yml` y los workflows `ci.yml` y `dependabot-auto-merge.yml`. No
+sobrescribe nada: si alguno existe, no escribe ninguno y los nombra. `ci.yml`
+llama al workflow común por la etiqueta de esta versión del kit. Falta escribir
+`.wp-env.json`, que monte el
 repositorio donde dice `wp_env.mount` con los dos puertos del manifiesto, y
 copiar las skills con `vendor/bin/snippet-app skills:sync`.
 
@@ -77,12 +78,15 @@ objetivos de `make`, así que un objetivo que el aplicativo redefine en
 `SNIPPET_APP_OVERRIDES` también se redefine aquí. El workflow no necesita
 secretos, y la concurrencia la pone el workflow que lo llama.
 
-Se llama por SHA completo, con la etiqueta en un comentario en la misma línea:
+Se llama por la etiqueta de una versión del kit, no por SHA. El repositorio del
+kit usa SHA-256, y ni zizmor ni Dependabot reconocen todavía un commit de 64
+caracteres. `.github/zizmor.yml` del aplicativo admite la etiqueta solo para
+este workflow:
 
 ```yaml
 jobs:
   ci:
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@<sha> # v1.0.0
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
     permissions:
       contents: read
 ```
