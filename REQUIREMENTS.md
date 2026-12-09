@@ -263,6 +263,8 @@ estas construcciones en una unidad (los identificadores son los del
 | `use function` (G-09) | El validador lo toma por una declaración. |
 | Clase anónima que extiende o implementa un nombre no cualificado (G-09) | El validador toma ese nombre por una clase nueva. |
 | `namespace <Ns>\Kit` o inferior en el aplicativo | Está reservado para el kit (R-5.8). |
+| `use SnippetAppKit` sin `as`, también con `function` o `const` o dentro de una lista | La reescritura (R-5.1) lo deja en `use <Ns>\Kit`, que importa `Kit` y no `SnippetAppKit`: los nombres que dependían de él dejan de resolverse y el nuevo `Kit` puede chocar con otro. Se escribe con alias o se importa el namespace concreto. |
+| Nombre cualificado que empieza por `SnippetAppKit\` sin `\` delante, fuera de un `use` y de la declaración `namespace` | PHP lo resuelve contra el namespace de la unidad, y la reescritura (R-5.1), que mira el texto, lo llevaría a otro nombre. Se escribe `\SnippetAppKit\…`. |
 
 *Prueba:* `tests/Unit/Build/UnitReaderTest.php`, un caso por fila.
 
@@ -479,7 +481,10 @@ los tokens `T_NAME_QUALIFIED` y `T_NAME_FULLY_QUALIFIED` y el `T_STRING`
 `SnippetAppKit` cuando es un nombre: declaraciones `namespace`, `use` (también
 el prefijo de un `use` agrupado), atributos, tipos de parámetros, retornos y
 propiedades, `instanceof`, `catch`, `new`, llamadas estáticas, `::class`,
-constantes y funciones.
+constantes y funciones. También cubre `boot` y `assets.setter` del manifiesto,
+que llama el pie del bundle. La reescritura mira el texto de cada nombre, no a
+qué apunta; R-4.1.3 rechaza las dos formas en que eso cambiaría su
+significado.
 *Prueba:* `tests/Unit/Build/NamespaceRewriterTest.php`, un caso por
 construcción; mutante con nombre «identificador del kit sin reescribir»
 (R-13.2.3).
@@ -490,9 +495,11 @@ contra el namespace ya reescrito.
 
 **R-5.3** Un literal de cadena entre comillas simples, o dobles sin
 interpolación, cuyo contenido completo es un nombre del kit (con o sin `\`
-inicial, con `\\` en comillas dobles y con un `::método` opcional) **DEBE**
-reescribirse. Cubre `class_exists( 'SnippetAppKit\Foo' )` y los callables de
-cadena. Cualquier otra cadena **NO DEBE** cambiar, ni ningún heredoc o nowdoc.
+inicial y con un `::método` opcional) **DEBE** reescribirse. Cuenta lo que vale
+la cadena: en comillas dobles un separador es `\\`, o una `\` que no empieza
+una secuencia de escape (`\n`, `\t`, `\x41`…). Cubre
+`class_exists( 'SnippetAppKit\Foo' )` y los callables de cadena. Cualquier
+otra cadena **NO DEBE** cambiar, ni ningún heredoc o nowdoc.
 *Prueba:* `tests/Unit/Build/NamespaceRewriterTest.php`.
 
 **R-5.4** La reescritura **NO DEBE** tocar comentarios ni nombres parecidos:
