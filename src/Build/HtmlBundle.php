@@ -60,6 +60,7 @@ final class HtmlBundle {
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
 			Postconditions::lines( $html, $page, $space ),
+			Postconditions::literal( $html, trim( $page ) ),
 			array_filter( array_map( static fn ( array $source, string $path ): ?Diagnostic => self::image( $root, $html, $images, $page, $source, $path ), $sources, $used ) ),
 			self::elsewhere( $html, explode( "\n", (string) preg_replace_callback( self::SOURCE, static fn ( array $source ): string => str_repeat( "\n", substr_count( $source[0], "\n" ) ), $page ) ), $files ),
 			array_map(

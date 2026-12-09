@@ -108,7 +108,7 @@ final class HtmlBundleTest extends TestCase {
 				'page.html:4: usa `https://example.org/a.png`, que no está en img',
 				'page.html:5: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
 				'page.html:6: nombra `a.png` fuera de un `src`, y esa ruta no existiría en producción; el bundle solo incrusta los `src`',
-				'page.html:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'page.html:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", 'page.html', 'img', 'eje_help', 'Eje' )[1] )
 		);
@@ -137,6 +137,15 @@ final class HtmlBundleTest extends TestCase {
 				)
 			)[1]
 		);
+	}
+
+	/**
+	 * R-5.7, R-4.5.4: a page that is only a name of the kit would stay in the
+	 * bundle as written, so it is a problem of the page, and not exit 3.
+	 */
+	public function test_kit_name(): void {
+		$this->assertSame( array( 'help/index.html:1: solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ), self::build( array( 'help/index.html' => "\nSnippetAppKit\\Runtime\\Clock\n" ) )[1] );
+		$this->assertSame( array(), self::build( array( 'help/index.html' => "<p>SnippetAppKit\\Runtime\\Clock</p>\n" ) )[1] );
 	}
 
 	/**

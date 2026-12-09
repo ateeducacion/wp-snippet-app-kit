@@ -58,6 +58,27 @@ final class RuntimeSeparationTest extends TestCase {
 	}
 
 	/**
+	 * R-2.3.2: the pattern of their names, also where rewriting moves them
+	 * for a namespace of two segments; not that namespace at the end of
+	 * another one.
+	 */
+	public function test_development_names(): void {
+		$names = array(
+			'\\SnippetAppKit\\Cli\\X'               => 1,
+			'Acme\\Evt\\Kit\\Build\\X'              => 1,
+			'\\Acme\\Evt\\Kit\\Dev'                 => 1,
+			"'Acme\\\\Evt\\\\Kit\\\\Manifest'"      => 1,
+			'Vendor\\Acme\\Evt\\Kit\\Cli'           => 0,
+			"'Vendor\\\\Acme\\\\Evt\\\\Kit\\\\Cli'" => 0,
+			'namespace\\Acme\\Evt\\Kit\\Cli'        => 0,
+			'AcmeEvt\\Kit\\Cli'                     => 0,
+			'\\Acme\\Evt\\Kit\\Builder'             => 0,
+			'\\Acme\\Evt\\Kit\\Runtime'             => 0,
+		);
+		$this->assertSame( $names, array_map( static fn ( string $name ): int|false => preg_match( Postconditions::development( 'Acme\\Evt' ), $name ), array_combine( array_keys( $names ), array_keys( $names ) ) ) );
+	}
+
+	/**
 	 * A name that only looks like them is fine, in a text that is not a name.
 	 */
 	public function test_similar_names(): void {
@@ -87,16 +108,16 @@ final class RuntimeSeparationTest extends TestCase {
 		);
 		$this->assertSame(
 			array(
-				'assets/css/SnippetAppKit\\Cli.css:1: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'assets/js/a.js:2: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'assets/js/a.js:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/A.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/A.php:6: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/A.php:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/A.php:8: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/B.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
-				'src/Evt/C.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción',
+				'assets/css/SnippetAppKit\\Cli.css:1: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'assets/js/a.js:2: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'assets/js/a.js:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/A.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/A.php:6: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/A.php:7: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/A.php:8: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/B.php:3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
+				'src/Evt/C.php:4: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción',
 			),
 			array_map(
 				static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(),
@@ -140,7 +161,7 @@ final class RuntimeSeparationTest extends TestCase {
 			'ignore' => array( 'load-order.php' ),
 		);
 		$this->assertSame(
-			array( 'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción' ),
+			array( 'snippet-app.json:/bundles/0: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, PackerTest::manifest( $bundle ) )[1] )
 		);
 	}

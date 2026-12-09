@@ -24,7 +24,7 @@ final class Postconditions {
 	 * The problem of something the app writes that names the kit's
 	 * development code.
 	 */
-	public const NAMES = 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`), que no llega a producción';
+	public const NAMES = 'nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción';
 
 	private const FOOTER_COMMENT = '// phpcs:enable';
 
@@ -32,14 +32,31 @@ final class Postconditions {
 	 * The pattern of a name of the kit's development code, which never
 	 * reaches a bundle (R-2.3.2): under `SnippetAppKit`, or under `<Ns>\Kit`,
 	 * where rewriting moves it (R-5.1). With one `\` or two, as in a string;
-	 * `MySnippetAppKit` is another name.
+	 * `MySnippetAppKit` is another name, and so is `<Ns>\Kit` at the end of
+	 * another namespace, as `Vendor\<Ns>\Kit`.
 	 *
-	 * @param string $space The app's namespace, `<Ns>`: one PHP name, as the
-	 *                      schema requires (R-3.1), with nothing to quote.
+	 * @param string $space The app's namespace, `<Ns>`: PHP names joined by
+	 *                      `\`, with nothing to quote.
 	 * @return string A regular expression.
 	 */
 	public static function development( string $space ): string {
-		return '/\b(?:snippetappkit|' . $space . '\\\\{1,2}kit)\\\\{1,2}(build|dev|manifest|cli)\b/i';
+		$moved = '(?<![\w\x80-\xff]\\\\)(?<![\w\x80-\xff]\\\\\\\\)' . str_replace( '\\', '\\\\{1,2}', $space ) . '\\\\{1,2}kit';
+		return '/\b(?:snippetappkit|' . $moved . ')\\\\{1,2}(build|dev|manifest|cli)\b/i';
+	}
+
+	/**
+	 * The problem of a text that the bundle carries as a string and that is
+	 * only a name of the kit (R-5.7): an asset, or the page of an `html`
+	 * bundle, which are not rewritten.
+	 *
+	 * @param string $path Its path.
+	 * @param string $text What the bundle carries of it.
+	 * @return list<Diagnostic> The problem, if it has it.
+	 */
+	public static function literal( string $path, string $text ): array {
+		return NamespaceRewriter::remains( Tokens::parse( '<?php ' . var_export( $text, true ) . ';' ) ) // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- As the bundle writes it.
+			? array( new Diagnostic( $path, 1, 'solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ) )
+			: array();
 	}
 
 	/**

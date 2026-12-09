@@ -163,7 +163,8 @@ final class Packer {
 
 	/**
 	 * The problems of the assets: a carriage return, which the bundle would
-	 * carry (R-2.4.3), and a name of the kit's development code (R-2.3.2).
+	 * carry (R-2.4.3), a name of the kit's development code (R-2.3.2), and
+	 * an asset that is only a name of the kit (R-5.7).
 	 *
 	 * @param array<string, string> $assets Contents of each asset by its path under `assets/`.
 	 * @param string                $space  `namespace` of the manifest.
@@ -176,6 +177,7 @@ final class Packer {
 				static fn ( string $path, string $content ): array => array_merge(
 					array_map( static fn ( int $line ): Diagnostic => new Diagnostic( 'assets/' . $path, $line, Files::LINE_ENDS ), Files::line_ends( $content ) ),
 					Postconditions::lines( 'assets/' . $path, $content, $space ),
+					Postconditions::literal( 'assets/' . $path, $content ),
 					// The name goes into the bundle too, as a key of the assets.
 					Postconditions::lines( 'assets/' . $path, $path, $space )
 				),

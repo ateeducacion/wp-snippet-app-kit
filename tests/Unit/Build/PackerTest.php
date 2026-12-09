@@ -297,6 +297,27 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-5.7, R-4.5.4: an asset that is only a name of the kit would stay in
+	 * the bundle as written, so it is a problem of the asset, and not exit 3;
+	 * with something more, it is text.
+	 */
+	public function test_kit_name_asset(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'App.php' );\n",
+				'src/Evt/App.php'        => "<?php\nnamespace Evt;\nfinal class App {}\n",
+				'assets/js/a.js'         => 'SnippetAppKit\\Runtime\\Clock',
+				'assets/js/b.js'         => "SnippetAppKit\\Runtime\\Clock\n",
+			)
+		);
+		$this->assertSame(
+			array( 'assets/js/a.js:1: solo contiene un nombre del kit, que el bundle llevaría como una cadena sin reescribir (R-5.7)' ),
+			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\App::set' ) ) ) )[1] )
+		);
+	}
+
+	/**
 	 * R-4.2.7, R-5.1: the kit's names move before the guards, so the guard of
 	 * a class of the kit carries its new name; `boot` moves too, and nothing
 	 * of the kit is left.
