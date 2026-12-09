@@ -262,7 +262,7 @@ estas construcciones en una unidad (los identificadores son los del
 | `interface`, `trait` o `enum` que declare métodos (G-08) | El validador ve sus métodos como funciones sueltas. |
 | `use function` (G-09) | El validador lo toma por una declaración. |
 | Clase anónima que extiende o implementa un nombre no cualificado (G-09) | El validador toma ese nombre por una clase nueva. |
-| `namespace <Ns>\Kit` o inferior en el aplicativo | Está reservado para el kit (R-5.8). |
+| `namespace <Ns>\Kit` o inferior en el aplicativo, o `namespace SnippetAppKit` o inferior, que la reescritura lleva ahí | Está reservado para el kit (R-5.8). |
 | `use SnippetAppKit` sin `as`, también con `const` o dentro de una lista | La reescritura (R-5.1) lo deja en `use <Ns>\Kit`, que importa `Kit` y no `SnippetAppKit`: los nombres que dependían de él dejan de resolverse y el nuevo `Kit` puede chocar con otro. Se escribe con alias o se importa el namespace concreto. |
 | Nombre cualificado que empieza por `SnippetAppKit\` sin `\` delante, fuera de un `use` y de la declaración `namespace` | PHP lo resuelve contra el namespace de la unidad, y la reescritura (R-5.1), que mira el texto, lo llevaría a otro nombre. Se escribe `\SnippetAppKit\…`. |
 
@@ -527,13 +527,19 @@ resultado que pase `php -l`.
 
 **R-5.7** Tras reescribir, el bundle **NO DEBE** contener ningún nombre ni
 cadena de R-5.1 y R-5.3 que empiece por `SnippetAppKit`. Si queda alguno, el
-empaquetador **DEBE** salir con `3` (R-4.5.4).
-*Prueba:* `tests/Unit/Build/PostconditionTest.php`.
+empaquetador **DEBE** salir con `3` (R-4.5.4). Un asset o la página de un
+bundle `html` que solo contenga un nombre del kit no llega ahí: el bundle lo
+lleva como una cadena que no se reescribe, así que **DEBE** ser un diagnóstico
+de ese fichero, en la línea del nombre (R-2.5).
+*Prueba:* `tests/Unit/Build/PostconditionTest.php`, y para el asset y la
+página `tests/Unit/Build/PackerTest.php` y `tests/Unit/Build/HtmlBundleTest.php`.
 
 **R-5.8** El namespace `<Ns>\Kit` y los que cuelgan de él, sin distinguir
-mayúsculas, están reservados: una
-unidad del aplicativo **NO DEBE** declararlos, y si lo hace es un diagnóstico
-(R-4.1.3).
+mayúsculas, están reservados: una unidad del aplicativo **NO DEBE** declararlos,
+ni declarar `SnippetAppKit` o uno que cuelgue de él, que la reescritura
+llevaría ahí (R-5.1). Si lo hace es un diagnóstico (R-4.1.3). El código del
+kit que llegue a un bundle sale de `src/Runtime/` (R-2.3.1), no del
+aplicativo.
 *Prueba:* `tests/Unit/Build/UnitReaderTest.php`.
 
 ---
