@@ -139,12 +139,9 @@ final class CliProcessTest extends TestCase {
 	 * R-2.5.4: `skills:sync` writes nothing if it cannot write every skill.
 	 */
 	public function test_skills_sync(): void {
-		$root                 = TempDir::project(
-			array(
-				'.agents/skills/blueprint/SKILL.md' => "vieja\n",
-				'.claude/skills'                    => "un fichero\n",
-			)
-		);
+		$root = TempDir::copy( (string) realpath( self::EJE ) );
+		TempDir::write( $root . '/.agents/skills/blueprint/SKILL.md', "vieja\n" );
+		TempDir::write( $root . '/.claude/skills', "un fichero\n" );
 		$before               = self::files( $root );
 		[ $code, $out, $err ] = self::cli( $root, 'skills:sync' );
 		$this->assertSame( array( 1, '' ), array( $code, $out ) );

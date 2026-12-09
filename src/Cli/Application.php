@@ -123,8 +123,7 @@ final class Application {
 				array( 'bundle' ) => self::bundle( $root, $pack, false ),
 				array( 'bundle', '--check' ) => self::bundle( $root, $pack, true ),
 				array( 'check' ) => self::check( $root, $pack, $skills ),
-				array( 'skills:sync' ) => self::outcome( Skills::sync( $root, $skills ), "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n" ),
-				array( 'skills:check' ) => self::outcome( Skills::check( $root, $skills ), "Skills: las del kit están al día y las dos carpetas coinciden.\n" ),
+				array( 'skills:sync' ), array( 'skills:check' ) => self::skills( $args[0], $root, $skills ),
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
 				default => self::other( $args, $root ),
 			};
@@ -379,20 +378,28 @@ final class Application {
 		 * @var Plugin $plugin
 		 */
 		$plugin             = require $loader;
-		[ $lines, $failed ] = 'sync-snippets' === $command ? self::sync( $plugin, $root, Field::object( $manifest, 'snippets' ) ) : self::check_snippets( $plugin, $manifest );
+		$snippets           = Field::object( $manifest, 'snippets' );
+		[ $lines, $failed ] = 'sync-snippets' === $command ? Report::of( Sync::run( $plugin, $root . '/' . Field::text( $snippets, 'dir' ), Field::text( $snippets, 'tag' ) ) ) : self::check_snippets( $plugin, $manifest );
 		return array( (int) $failed, implode( "\n", $lines ) . "\n", '' );
 	}
 
 	/**
-	 * Syncs the snippet files.
+	 * `skills:sync` or `skills:check` (R-11.3), once the manifest is valid
+	 * (R-3.2): an invalid one gives its problems, and no skill is read or
+	 * written.
 	 *
-	 * @param Plugin       $plugin   Code Snippets.
-	 * @param string       $root     The project.
-	 * @param array<mixed> $snippets `snippets` of the manifest.
-	 * @return array{list<string>, bool} The lines, and whether it failed.
+	 * @param string $command `skills:sync` or `skills:check`.
+	 * @param string $root    The project.
+	 * @param string $skills  The kit's skills/.
+	 * @return Outcome What happened.
 	 */
-	private static function sync( Plugin $plugin, string $root, array $snippets ): array {
-		return Report::of( Sync::run( $plugin, $root . '/' . Field::text( $snippets, 'dir' ), Field::text( $snippets, 'tag' ) ) );
+	private static function skills( string $command, string $root, string $skills ): array {
+		$problems = self::manifest( $root )[1];
+		return match ( true ) {
+			array() !== $problems => self::outcome( $problems, '' ),
+			'skills:sync' === $command => self::outcome( Skills::sync( $root, $skills ), "Skills del kit copiadas en .agents/skills/ y .claude/skills/.\n" ),
+			default => self::outcome( Skills::check( $root, $skills ), "Skills: las del kit están al día y las dos carpetas coinciden.\n" ),
+		};
 	}
 
 	/**
