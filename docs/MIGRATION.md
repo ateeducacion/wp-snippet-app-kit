@@ -269,7 +269,7 @@ están en `skills/README.md` del kit. Necesita el manifiesto, como los demás
 subcomandos salvo `init` y `help`. Si el aplicativo tenía
 su propio workflow para actualizar skills, como `update-agent-skills.yml` en
 el piloto, sobra para las que trae el kit. Una de terceros que el kit no trae
-deja de actualizarse sola: en el piloto, `wp-plugin-security`. Las skills
+deja de actualizarse sola. Las skills
 propias, como `changelog` en el piloto, se quedan como estaban. Revise
 también el `README.md` de las skills, si nombra el workflow que se borra.
 

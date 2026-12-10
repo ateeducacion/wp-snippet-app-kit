@@ -112,7 +112,7 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
   para que el aplicativo lo suba a Codecov. No necesita secretos. Si el kit
   instalado es más viejo que el workflow, falla y dice qué actualizar
   (ADR-0012, ADR-0014).
-- **Skills de agentes**: diez skills de terceros que comparten los
+- **Skills de agentes**: once skills de terceros que comparten los
   aplicativos, tal cual y con su origen y su licencia, que un workflow semanal
   actualiza. `skills:sync` las copia en `.agents/skills/` y `.claude/skills/`
   sin tocar las del aplicativo (ADR-0013).
