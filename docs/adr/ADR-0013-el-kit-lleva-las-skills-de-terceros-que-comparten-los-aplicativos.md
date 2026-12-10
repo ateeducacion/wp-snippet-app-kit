@@ -66,8 +66,8 @@ procedimientos), `profiler` (propia, solo en dos y distinta) y
 La alternativa era llevar también las propias que se parecen. Se descarta:
 cada una describe los objetivos y las decisiones de su aplicativo.
 
-`wp-plugin-security` se queda fuera por ahora. Un ejemplo de
-`references/secrets.md`, línea 61, pone el secreto en una ruta dentro de un
+`wp-plugin-security` se quedó fuera al principio. Un ejemplo de
+`references/secrets.md`, línea 61, ponía el secreto en una ruta dentro de un
 directorio personal, y `scripts/check-public.php` no deja publicar rutas así.
 Había tres salidas:
 
@@ -81,12 +81,18 @@ Había tres salidas:
   [fernandotellado/ai-skills#1](https://github.com/fernandotellado/ai-skills/issues/1).
   Mientras tanto, cada aplicativo sigue con su copia.
 
-Se elige la tercera: la decide quien mantiene el kit.
+Se eligió la tercera: la decidió quien mantiene el kit. El origen cambió la
+ruta por `/srv/secret-token/config.php` el 2026-12-10, y la skill entra como
+las demás, instalada con `gh skill install` desde su origen.
 
 ### La licencia de cada una
 
 La del `license:` del frontmatter cuando la skill la declara
-(`wp-code-snippets`, `GPL-3.0-or-later`), y si no, la del repositorio. La API de GitHub da
+(`wp-code-snippets`, `GPL-3.0-or-later`, y `wp-plugin-security`,
+`GPL-2.0-or-later`), y si no, la del repositorio. En
+`fernandotellado/ai-skills` no coinciden: su `LICENSE` es el texto de la GPL
+versión 3, y su README y la skill dicen `GPL-2.0-or-later`. Las dos son
+compatibles con el kit. La API de GitHub da
 `NOASSERTION` para `WordPress/agent-skills`, pero su `LICENSE` es la GPL
 versión 2 «o posterior» y su README dice `GPL-2.0-or-later`. Las demás son
 MIT y Apache-2.0. Todas son compatibles con GPL-3.0-or-later (Apache-2.0, con
@@ -115,9 +121,9 @@ Se elige el token del job. El PR lo dice en su descripción.
 
 ## Decisión
 
-- `skills/` lleva diez de las once, todas menos `wp-plugin-security`,
-  copiadas byte a byte de `wp-eventos`, y
-  `skills/README.md` da el origen y la licencia SPDX de cada una.
+- `skills/` lleva las once: diez copiadas byte a byte de `wp-eventos`, y
+  `wp-plugin-security` instalada desde su origen cuando se corrigió el
+  ejemplo. `skills/README.md` da el origen y la licencia SPDX de cada una.
 - `tests/Unit/Cli/SkillsTest.php` comprueba que cada una tiene su nombre y su
   procedencia en el frontmatter y una fila en el README con una licencia
   compatible, la suya si la declara.
@@ -155,11 +161,13 @@ Se elige el token del job. El PR lo dice en su descripción.
 ### Negativas
 
 - El PR semanal llega sin CI hasta que alguien lo cierra y lo vuelve a abrir.
-- `skills/` pesa 708 KB y va en el paquete de Composer. ADR-0002 decide sacar
+- `skills/` pesa 900 KB y va en el paquete de Composer. ADR-0002 decide sacar
   `tests/` y `docs/` del zip, pero `skills/` tiene que ir.
-- `skills:sync` copia el contenido, no los permisos. Ninguna de las diez trae
-  hoy un fichero ejecutable. Si una lo trae, en el aplicativo hay que correrlo
-  con su intérprete (`bash script.sh`), o copiar también el bit.
+- `skills:sync` copia el contenido, no los permisos. En su origen,
+  `wp-plugin-security` tiene tres scripts ejecutables, pero `gh skill install`
+  los escribe sin el bit, igual que estaban en los aplicativos, y la skill los
+  llama siempre con su intérprete (`bash scripts/selftest.sh`). Una skill que
+  necesite el bit obliga a copiarlo también.
 - `snippet-app check` falla en un aplicativo que adopta el kit hasta que corre
   `skills:sync`.
 - El CI común, `app-ci.yml`, no corre `make check` ni `skills:check`: una
@@ -186,6 +194,14 @@ Se elige el token del job. El PR lo dice en su descripción.
   `cloudflare/security-audit-skill`, `Apache-2.0` para
   `microsoft/playwright-cli`, `NOASSERTION` para `WordPress/agent-skills`, y su
   `LICENSE` y su README.
+- [fernandotellado/ai-skills#1](https://github.com/fernandotellado/ai-skills/issues/1)
+  y el commit `5ff4a904816696ad6f088c8ec4e5e481240de4f3` de ese repositorio,
+  que cambia el ejemplo. `gh skill install fernandotellado/ai-skills
+  wp-plugin-security --dir skills` lo instala con `github-tree-sha`
+  `6d0d5e0584d76c70a7c9d0ea000cd6c87c4ecfe6`. Comparada con la copia de
+  `wp-eventos`, solo cambian esa línea, el `github-tree-sha` y un
+  `github-repo-id` nuevo en el frontmatter. Los modos de su árbol, con
+  `gh api repos/fernandotellado/ai-skills/git/trees/<sha>?recursive=1`.
 - `erseco/update-agent-skills` v1.2.0, `action.yml`: las entradas `dir` y
   `github-token` y las salidas `changed` y `updated-skills`.
 - `peter-evans/create-pull-request` v8.1.3: `docs/concepts-guidelines.md`
