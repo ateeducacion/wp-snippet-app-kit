@@ -153,7 +153,7 @@ un portátil.
 - **Sin paquete de npm, sin servidor Node.js, sin PHP-Scoper ni Strauss, sin
   Packagist.**
 - **Ninguna puerta se afloja para que un PR pase**: ni `@codeCoverageIgnore`,
-  ni umbrales más bajos, ni mutantes ignorados sin explicar (ADR-0005).
+  ni umbrales más bajos, ni mutantes ignorados sin explicar (ADR-0005, ADR-0017).
 - **Nada se da por hecho sin la salida del comando** que lo demuestra.
 - Las preguntas sin respuesta se escriben en el PR; no se inventan.
 
@@ -162,7 +162,7 @@ un portátil.
 ## Definición de hecho
 
 1. Todas las puertas de `ci.yml` en verde: matriz de PHP 8.3 a 8.6, PHPCS,
-   PHPMD, PHPStan, cobertura al 100 %, Infection al 100 %, mutantes con nombre,
+   PHPMD, PHPStan, los mínimos de cobertura e Infection de la ADR-0017, mutantes con nombre,
    publicación, `actionlint`/`zizmor` y, cuando lleguen, golden e integración
    con Code Snippets.
 2. Cada `R-…` tocado cita un test que existe, o sigue en

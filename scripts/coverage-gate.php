@@ -1,11 +1,16 @@
 <?php
 /**
- * Coverage gate (R-13.1.3): fails unless every file under the given
- * directories is fully covered for the requested metrics.
+ * Coverage gate (R-13.1.3): fails unless the files under the given
+ * directories reach the minimum of each requested metric.
  *
  * Usage:
  *   php scripts/coverage-gate.php <report.cov> [--metrics=lines,methods]
- *       [--only=src] [--except=src/Dev/CodeSnippets.php] [--root=.]
+ *       [--min=lines:98,methods:98] [--only=src]
+ *       [--except=src/Dev/CodeSnippets.php] [--root=.]
+ *
+ * --min sets the minimum percentage of a metric, added over all the files;
+ * a metric it does not name must be at 100 %, in every file. A minimum of 0
+ * only reports the metric (ADR-0017).
  *
  * --except leaves out files or directories under --only, for a report of one
  * suite that is not meant to cover them (ADR-0008).
@@ -27,14 +32,18 @@ use SebastianBergmann\CodeCoverage\Node\File;
 const METRICS = array( 'lines', 'methods', 'branches', 'paths' );
 
 /**
- * Decides whether the counts reach 100 % for every metric.
+ * Decides whether the counts reach the minimum of every metric.
+ *
+ * A metric below its minimum is one problem for each file that misses some of
+ * it, and, when the minimum is under 100 %, one for the total too.
  *
  * @param array<string, array<string, array{0: int, 1: int}>> $counts   Per relative path, per metric: [covered, total].
  * @param list<string>                                        $expected Relative paths that must appear in the report.
  * @param list<string>                                        $metrics  Metrics to check.
+ * @param array<string, int>                                  $minimums Minimum percentage by metric; 100 when missing.
  * @return list<string> One message per problem, empty when the gate passes.
  */
-function evaluate( array $counts, array $expected, array $metrics ): array {
+function evaluate( array $counts, array $expected, array $metrics, array $minimums = array() ): array {
 	$problems = array();
 	foreach ( $expected as $path ) {
 		if ( ! isset( $counts[ $path ] ) ) {
@@ -42,15 +51,53 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 		}
 	}
 	ksort( $counts, SORT_STRING );
-	foreach ( $counts as $path => $by_metric ) {
-		foreach ( $metrics as $metric ) {
-			[ $covered, $total ] = $by_metric[ $metric ];
-			if ( $covered !== $total ) {
-				$problems[] = "{$path}: {$metric} {$covered}/{$total}";
-			}
+	foreach ( $metrics as $metric ) {
+		$minimum             = $minimums[ $metric ] ?? 100;
+		[ $covered, $total ] = total( $counts, $metric );
+		if ( $covered * 100 >= $minimum * $total ) {
+			continue;
 		}
+		if ( $minimum < 100 ) {
+			$problems[] = "{$metric}: {$covered}/{$total}, por debajo del mínimo del {$minimum} %";
+		}
+		$problems = array_merge( $problems, missed( $counts, $metric ) );
 	}
 	return $problems;
+}
+
+/**
+ * The files that miss some of a metric.
+ *
+ * @param array<string, array<string, array{0: int, 1: int}>> $counts Per-file counts, sorted by path.
+ * @param string                                              $metric The metric.
+ * @return list<string> `path: metric covered/total` for each.
+ */
+function missed( array $counts, string $metric ): array {
+	$missed = array();
+	foreach ( $counts as $path => $by_metric ) {
+		[ $covered, $total ] = $by_metric[ $metric ];
+		if ( $covered !== $total ) {
+			$missed[] = "{$path}: {$metric} {$covered}/{$total}";
+		}
+	}
+	return $missed;
+}
+
+/**
+ * Covered and total count of a metric, added over the report's files.
+ *
+ * @param array<string, array<string, array{0: int, 1: int}>> $counts Per-file counts.
+ * @param string                                              $metric The metric.
+ * @return array{0: int, 1: int} Covered and total.
+ */
+function total( array $counts, string $metric ): array {
+	$covered = 0;
+	$total   = 0;
+	foreach ( $counts as $by_metric ) {
+		$covered += $by_metric[ $metric ][0];
+		$total   += $by_metric[ $metric ][1];
+	}
+	return array( $covered, $total );
 }
 
 /**
@@ -63,13 +110,8 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 function totals( array $counts, array $metrics ): string {
 	$parts = array();
 	foreach ( $metrics as $metric ) {
-		$covered = 0;
-		$total   = 0;
-		foreach ( $counts as $by_metric ) {
-			$covered += $by_metric[ $metric ][0];
-			$total   += $by_metric[ $metric ][1];
-		}
-		$parts[] = $metric . ' ' . $covered . '/' . $total;
+		[ $covered, $total ] = total( $counts, $metric );
+		$parts[]             = $metric . ' ' . $covered . '/' . $total;
 	}
 	return implode( ', ', $parts );
 }
@@ -172,35 +214,81 @@ function lacks_path_data( array $counts, array $metrics ): bool {
  * Parses the command line.
  *
  * @param list<string> $argv Command-line arguments, script name first.
- * @return array{report: string, metrics: list<string>, only: list<string>, except: list<string>, root: string}|null Options, or null on a usage error.
+ * @return array{report: string, metrics: list<string>, minimums: array<string, int>, only: list<string>, except: list<string>, root: string}|null Options, or null on a usage error.
  */
 function parse_args( array $argv ): ?array {
 	$options = array(
 		'metrics' => 'lines,methods',
+		'min'     => '',
 		'only'    => 'src',
 		'except'  => '',
 		'root'    => (string) getcwd(),
 	);
 	$reports = array();
 	foreach ( array_slice( $argv, 1 ) as $arg ) {
-		if ( 1 === preg_match( '/^--(metrics|only|except|root)=(.*)$/', $arg, $m ) ) {
+		if ( 1 === preg_match( '/^--(metrics|min|only|except|root)=(.*)$/', $arg, $m ) ) {
 			$options[ $m[1] ] = $m[2];
 			continue;
 		}
 		$reports[] = $arg;
 	}
-	$metrics = explode( ',', $options['metrics'] );
-	$root    = rtrim( (string) realpath( $options['root'] ), '/' );
-	if ( 1 !== count( $reports ) || ! is_file( $reports[0] ) || array() !== array_diff( $metrics, METRICS ) || '' === $root ) {
+	$metrics  = explode( ',', $options['metrics'] );
+	$minimums = parse_minimums( $options['min'] );
+	$root     = rtrim( (string) realpath( $options['root'] ), '/' );
+	if ( 1 !== count( $reports ) || ! is_file( $reports[0] ) || array() !== array_diff( $metrics, METRICS ) || null === $minimums || array() !== array_diff( array_keys( $minimums ), $metrics ) || '' === $root ) {
 		return null;
 	}
 	return array(
-		'report'  => $reports[0],
-		'metrics' => $metrics,
-		'only'    => explode( ',', $options['only'] ),
-		'except'  => array_values( array_filter( explode( ',', $options['except'] ) ) ),
-		'root'    => $root,
+		'report'   => $reports[0],
+		'metrics'  => $metrics,
+		'minimums' => $minimums,
+		'only'     => explode( ',', $options['only'] ),
+		'except'   => array_values( array_filter( explode( ',', $options['except'] ) ) ),
+		'root'     => $root,
 	);
+}
+
+/**
+ * Parses `lines:98,branches:95`.
+ *
+ * @param string $text The value of --min, maybe empty.
+ * @return array<string, int>|null Minimum by metric, or null if a part is not `metric:0..100`.
+ */
+function parse_minimums( string $text ): ?array {
+	$minimums = array();
+	foreach ( array_filter( explode( ',', $text ) ) as $part ) {
+		if ( 1 !== preg_match( '/^(\w+):(\d{1,3})$/', $part, $m ) || (int) $m[2] > 100 ) {
+			return null;
+		}
+		$minimums[ $m[1] ] = (int) $m[2];
+	}
+	return $minimums;
+}
+
+/**
+ * Prints the problems, what is missing above the minimums, and the verdict.
+ *
+ * @param list<string>                                                                                                                       $problems What evaluate() said.
+ * @param array<string, array<string, array{0: int, 1: int}>>                                                                                $counts   Per-file counts.
+ * @param array{report: string, metrics: list<string>, minimums: array<string, int>, only: list<string>, except: list<string>, root: string} $args     The options.
+ */
+function report( array $problems, array $counts, array $args ): void {
+	foreach ( $problems as $problem ) {
+		fwrite( STDERR, $problem . "\n" );
+	}
+	// Below 100 % but above the minimum, what is missing is still said.
+	$missing = array() === $problems ? array_merge( ...array_map( static fn ( string $metric ): array => missed( $counts, $metric ), $args['metrics'] ) ) : array();
+	foreach ( $missing as $line ) {
+		fwrite( STDOUT, 'sin cubrir: ' . $line . "\n" );
+	}
+	$verdict = match ( true ) {
+		array() !== $problems => 'Cobertura incompleta',
+		array() !== $missing => 'Cobertura por encima del mínimo',
+		default => 'Cobertura al 100 %',
+	};
+	$except = array() === $args['except'] ? '' : ', salvo ' . implode( ', ', $args['except'] );
+	$floor  = array() === $args['minimums'] ? '' : ', mínimos ' . implode( ', ', array_map( static fn ( string $metric, int $min ): string => "{$metric} {$min} %", array_keys( $args['minimums'] ), $args['minimums'] ) );
+	fwrite( STDOUT, $verdict . ' (' . totals( $counts, $args['metrics'] ) . $floor . ') en ' . implode( ', ', $args['only'] ) . $except . ': ' . count( $counts ) . " ficheros.\n" );
 }
 
 /**
@@ -212,7 +300,7 @@ function parse_args( array $argv ): ?array {
 function main( array $argv ): int {
 	$args = parse_args( $argv );
 	if ( null === $args ) {
-		fwrite( STDERR, "uso: php scripts/coverage-gate.php <informe.cov> [--metrics=lines,methods,branches,paths] [--only=src] [--except=fichero] [--root=.]\n" );
+		fwrite( STDERR, "uso: php scripts/coverage-gate.php <informe.cov> [--metrics=lines,methods,branches,paths] [--min=lines:98] [--only=src] [--except=fichero] [--root=.]\n" );
 		return 2;
 	}
 	$coverage = require $args['report'];
@@ -226,13 +314,8 @@ function main( array $argv ): int {
 		return 2;
 	}
 	$expected = array_values( array_filter( php_files( $args['root'], $args['only'] ), static fn ( string $file ): bool => ! in_dirs( $file, $args['except'] ) ) );
-	$problems = evaluate( $counts, $expected, $args['metrics'] );
-	foreach ( $problems as $problem ) {
-		fwrite( STDERR, $problem . "\n" );
-	}
-	$verdict = array() === $problems ? 'Cobertura al 100 %' : 'Cobertura incompleta';
-	$except  = array() === $args['except'] ? '' : ', salvo ' . implode( ', ', $args['except'] );
-	fwrite( STDOUT, $verdict . ' (' . totals( $counts, $args['metrics'] ) . ') en ' . implode( ', ', $args['only'] ) . $except . ': ' . count( $counts ) . " ficheros.\n" );
+	$problems = evaluate( $counts, $expected, $args['metrics'], $args['minimums'] );
+	report( $problems, $counts, $args );
 	return array() === $problems ? 0 : 1;
 }
 

@@ -1,14 +1,14 @@
 ---
 id: ADR-0005
 title: "Cobertura y mutación al cien por cien, con puertas que se prueban"
-status: Propuesta
+status: Sustituida
 date: 2026-12-08
 related:
   issues: []
   prs: []
   adrs: [ADR-0001, ADR-0004, ADR-0006]
 supersedes: []
-superseded_by: []
+superseded_by: [ADR-0017]
 ai_assistance:
   tool: "Claude Code"
   model: "claude-opus-5-5"
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Sustituida por la [ADR-0017](ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md).
 
 ## Contexto
 

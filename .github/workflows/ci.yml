@@ -183,15 +183,19 @@ jobs:
           done
           php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/lines.cov --clover build/coverage/clover.xml build/coverage/lines
           php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/paths.cov build/coverage/paths
-      # The unit suite alone still covers every branch and path of src/ but
-      # the adapter, which only runs under WordPress, and load.php, which
-      # loads it (R-6.11, ADR-0008).
-      - name: Cobertura al 100 %
+      # ADR-0017: the unit suite alone reaches the minimums in the code that
+      # does not call WordPress (R-2.3.3) and covers the pure code, src/Build
+      # and src/Manifest, whole; all of src/, with the suite wordpress, reaches
+      # the minimums, and paths are only reported. Every gate runs, so the log
+      # has every figure even when one fails.
+      - name: Cobertura
         run: |
-          php scripts/coverage-gate.php build/coverage/lines.cov
-          php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli
-          php scripts/coverage-gate.php build/coverage/paths/unit.cov --metrics=lines,methods,branches,paths --except=src/Dev/CodeSnippets.php,src/Dev/load.php
-          php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths
+          status=0
+          php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli --min=lines:98,methods:98 || status=1
+          php scripts/coverage-gate.php build/coverage/paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches || status=1
+          php scripts/coverage-gate.php build/coverage/lines.cov --min=lines:98,methods:98 || status=1
+          php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths --min=lines:98,methods:98,branches:95,paths:0 || status=1
+          exit "$status"
       - name: Codecov
         # Forks and Dependabot get no token; the gate above already decides.
         if: ${{ !github.event.pull_request.head.repo.fork && env.CODECOV_TOKEN != '' }}

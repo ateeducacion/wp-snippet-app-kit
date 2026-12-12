@@ -22,9 +22,10 @@ namespace SnippetAppKit\Manifest;
  * Node declares every keyword as present because a keyword's value is only
  * read after check() has found the keyword in the node.
  *
- * There is no `foreach` and every `match` ends in `default`: Xdebug counts a
- * path through each that no input can take, and src/ is held to 100 % of
- * paths (ADR-0005, addendum on the paths Xdebug cannot mark).
+ * There is no `foreach` and every `match` ends in `default`: it was written
+ * when src/ was held to 100 % of paths, which Xdebug cannot reach through
+ * them (ADR-0005). Paths are only reported now (ADR-0017), and a `foreach`
+ * is fine where it reads better.
  *
  * @phpstan-type Node array{
  *     type: 'object'|'array'|'string'|'integer',

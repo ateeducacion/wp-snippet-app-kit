@@ -22,7 +22,8 @@ use function SnippetAppKit\Scripts\CoverageGate\lacks_path_data;
 require_once dirname( __DIR__, 2 ) . '/scripts/coverage-gate.php';
 
 /**
- * The coverage gate passes only at 100 % and never on a report that lacks data.
+ * The coverage gate passes only at the minimum of each metric, 100 % unless
+ * --min lowers it, and never on a report that lacks data (ADR-0017).
  */
 final class CoverageGateTest extends TestCase {
 
@@ -51,6 +52,58 @@ final class CoverageGateTest extends TestCase {
 		$counts                       = array( 'src/A.php' => self::counts( 4, 4 ) );
 		$counts['src/A.php']['lines'] = array( 999, 1000 );
 		$this->assertSame( array( 'src/A.php: lines 999/1000' ), evaluate( $counts, array( 'src/A.php' ), array( 'lines', 'methods' ) ) );
+	}
+
+	/**
+	 * R-13.4.1: a total one unit below its minimum fails, with the total and
+	 * the files that miss it; at the minimum it passes; a minimum of 0 only
+	 * reports.
+	 */
+	public function test_minimums(): void {
+		$counts                       = array(
+			'src/A.php' => self::counts( 4, 4 ),
+			'src/B.php' => self::counts( 4, 4 ),
+		);
+		$counts['src/A.php']['lines'] = array( 47, 50 );
+		$counts['src/B.php']['lines'] = array( 50, 50 );
+		$this->assertSame(
+			array( 'lines: 97/100, por debajo del mínimo del 98 %', 'src/A.php: lines 47/50' ),
+			evaluate( $counts, array( 'src/A.php', 'src/B.php' ), array( 'lines', 'methods' ), array( 'lines' => 98 ) )
+		);
+		$counts['src/A.php']['lines'] = array( 48, 50 );
+		$this->assertSame( array(), evaluate( $counts, array( 'src/A.php', 'src/B.php' ), array( 'lines', 'methods' ), array( 'lines' => 98 ) ) );
+		$this->assertSame( array( 'src/A.php: lines 48/50' ), evaluate( $counts, array( 'src/A.php', 'src/B.php' ), array( 'lines' ), array( 'lines' => 100 ) ) );
+		$this->assertSame( array(), evaluate( $counts, array( 'src/A.php', 'src/B.php' ), array( 'lines' ), array( 'lines' => 0 ) ) );
+		$this->assertSame( array( 'src/A.php: lines 48/50' ), evaluate( $counts, array( 'src/A.php', 'src/B.php' ), array( 'lines' ) ), 'a metric without a minimum is at 100 %' );
+	}
+
+	/**
+	 * R-13.4.1, end to end: the script fails one line below the minimum,
+	 * passes at it and names what is missing, and rejects a bad minimum.
+	 */
+	public function test_script_minimums(): void {
+		$root = TempDir::create();
+		$body = '';
+		for ( $i = 0; $i < 99; $i++ ) {
+			$body .= "\t\$a = {$i};\n";
+		}
+		$file = $root . '/src/Small.php';
+		TempDir::write( $file, "<?php\nfunction small() {\n{$body}\treturn 1;\n}\n" );
+		$lines = array();
+		for ( $line = 3; $line <= 102; $line++ ) {
+			$lines[ $line ] = $line <= 4 ? -1 : 1;
+		}
+		$report = self::report( $root, $file, $lines );
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--metrics=lines', '--min=lines:99' ) );
+		$this->assertSame( 1, $result['code'] );
+		$this->assertSame( "lines: 98/100, por debajo del mínimo del 99 %\nsrc/Small.php: lines 98/100\n", $result['stderr'] );
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--metrics=lines', '--min=lines:98' ) );
+		$this->assertSame( 0, $result['code'], $result['stderr'] );
+		$this->assertSame( "sin cubrir: src/Small.php: lines 98/100\nCobertura por encima del mínimo (lines 98/100, mínimos lines 98 %) en src: 1 ficheros.\n", $result['stdout'] );
+		foreach ( array( '--min=lines:101', '--min=lines', '--min=paths:0', '--min=lines:9x' ) as $bad ) {
+			$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--metrics=lines', $bad ) );
+			$this->assertSame( 2, $result['code'], $bad );
+		}
 	}
 
 	/**
