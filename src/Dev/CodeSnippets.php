@@ -103,7 +103,7 @@ final class CodeSnippets implements Plugin {
 	 * @return bool Whether it is.
 	 */
 	public function rejected( string $error ): bool {
-		return '' !== $error && $error === \__( 'Could not activate snippet: code did not pass validation.', 'code-snippets' );
+		return '' !== $error && \__( 'Could not activate snippet: code did not pass validation.', 'code-snippets' ) === $error;
 	}
 
 	/**

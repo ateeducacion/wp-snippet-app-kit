@@ -349,7 +349,7 @@ final class CliTest extends TestCase {
 		unlink( $root . '/assets/css/app.css' );
 		file_put_contents( $outside . '/x.css', 'body{secreto}' );
 		symlink( $outside . '/x.css', $root . '/assets/css/app.css' );
-		$manifest          = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		$manifest           = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
 		[ $bundles, $said ] = Packer::pack( $root, $manifest );
 		$this->assertStringContainsString( 'assets/css/app.css:1: sale del proyecto con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
 		$this->assertStringNotContainsString( 'secreto', $bundles['snippets/eje-app.php'] );
@@ -372,6 +372,19 @@ final class CliTest extends TestCase {
 			$this->assertStringNotContainsString( 'secreto', $content );
 		}
 		unlink( $outside );
+	}
+
+	/**
+	 * R-2.5.4: an output of the packer that leaves the project is not written,
+	 * even if the packer says nothing of it.
+	 */
+	public function test_an_unsafe_output_is_not_written(): void {
+		$root   = self::eje();
+		$pack   = static fn (): array => array( array( '../fuera.php' => "<?php\n" ), array() );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "../fuera.php:1: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'bundle' ), $root, false, $pack ) );
+		$this->assertSame( $before, self::files( $root ) );
+		$this->assertFileDoesNotExist( dirname( $root ) . '/fuera.php' );
 	}
 
 	/**

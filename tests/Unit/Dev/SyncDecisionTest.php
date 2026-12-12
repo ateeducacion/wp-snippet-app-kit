@@ -232,7 +232,17 @@ final class SyncDecisionTest extends TestCase {
 	public function test_a_database_failure_is_not_forced(): void {
 		$body   = "if ( false ) {\n\tfunction strlen() {\n\t\treturn 0;\n\t}\n}";
 		$code   = "/**\n * Snippet Name: EVT A\n */\n" . $body . "\n";
-		$plugin = new FakePlugin( array( self::stored( array( 'active' => false, 'code' => $code ) ) ), activation: 'No se pudo guardar el snippet en la base de datos.' );
+		$plugin = new FakePlugin(
+			array(
+				self::stored(
+					array(
+						'active' => false,
+						'code'   => $code,
+					)
+				),
+			),
+			activation: 'No se pudo guardar el snippet en la base de datos.'
+		);
 		$this->assertSame(
 			array( self::outcome( 3, 'unchanged', false, 'No se pudo guardar el snippet en la base de datos.' ) ),
 			Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n" . $code ) ), 'evt' )

@@ -142,7 +142,7 @@ final class InitTest extends TestCase {
 		$root    = TempDir::create();
 		$outside = TempDir::create();
 		symlink( $outside, $root . '/.github' );
-		$before = TempDir::files( $root );
+		$before           = TempDir::files( $root );
 		[ $code, , $err ] = self::init( $root );
 		$this->assertSame( 1, $code );
 		$this->assertStringContainsString( '.github/dependabot.yml:1: sale del proyecto, o no es una ruta relativa', $err );

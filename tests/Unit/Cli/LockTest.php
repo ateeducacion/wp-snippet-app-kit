@@ -57,6 +57,7 @@ final class LockTest extends TestCase {
 	 * A lock that cannot be opened is an error, not a run without a lock.
 	 */
 	public function test_lock_failure_is_reported(): void {
+		$this->assertStringContainsString( 'snippet-app-', Disk::lock_path( '/no/existe' ) );
 		$root = TempDir::create();
 		$path = Disk::lock_path( $root );
 		mkdir( $path );

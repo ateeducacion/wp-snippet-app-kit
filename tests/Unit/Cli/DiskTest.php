@@ -39,6 +39,15 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/dir/x', 'x' );
 		$this->assertFalse( Disk::put( $root . '/dir', 'a file cannot go over a directory' ) );
 		$this->assertSame( array( 'x' ), self::names( $root . '/dir' ) );
+		mkdir( $root . '/readonly' );
+		chmod( $root . '/readonly', 0555 );
+		try {
+			if ( ! is_writable( $root . '/readonly' ) ) {
+				$this->assertFalse( Disk::put( $root . '/readonly/a.txt', 'a' ) );
+			}
+		} finally {
+			chmod( $root . '/readonly', 0755 );
+		}
 	}
 
 	/**
@@ -102,6 +111,53 @@ final class DiskTest extends TestCase {
 		$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
 		$this->assertSame( 'new b', (string) file_get_contents( $root . '/b.txt' ) );
 		$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
+	}
+
+	/**
+	 * A link is replaced, not followed: what it points to is kept.
+	 */
+	public function test_a_link_is_replaced(): void {
+		$root = TempDir::project( array( 'target.txt' => 'target' ) );
+		symlink( $root . '/target.txt', $root . '/link.txt' );
+		$temp = Disk::stage( $root . '/link.txt', 'new' );
+		$this->assertSame( array(), Disk::commit( array( $root . '/link.txt' => $temp ) ) );
+		$this->assertFalse( is_link( $root . '/link.txt' ) );
+		$this->assertSame( 'new', (string) file_get_contents( $root . '/link.txt' ) );
+		$this->assertSame( 'target', (string) file_get_contents( $root . '/target.txt' ) );
+	}
+
+	/**
+	 * A directory that was put is put back when a later destination fails.
+	 */
+	public function test_a_put_directory_is_put_back(): void {
+		$root = TempDir::project(
+			array(
+				'x/SKILL.md' => 'old x',
+				'y/y.txt'    => 'old y',
+			)
+		);
+		$temp = $root . '/staged';
+		mkdir( $temp );
+		file_put_contents( $temp . '/new.txt', 'new' );
+		$staged = array(
+			$root . '/x'       => $temp,
+			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' ),
+		);
+		chmod( $root . '/y', 0555 );
+		try {
+			$problems = Disk::commit( $staged );
+			if ( is_writable( $root . '/y' ) ) {
+				$this->assertSame( array(), $problems );
+				return;
+			}
+			$this->assertSame( $root . '/y/y.txt', $problems[0][0] );
+			$this->assertSame( 'old x', (string) file_get_contents( $root . '/x/SKILL.md' ) );
+			$this->assertSame( array( 'SKILL.md' ), self::names( $root . '/x' ) );
+			$this->assertSame( 'old y', (string) file_get_contents( $root . '/y/y.txt' ) );
+		} finally {
+			chmod( $root . '/y', 0755 );
+			array_map( 'unlink', self::entries( $root . '/y', '.', '.tmp' ) );
+		}
 	}
 
 	/**
@@ -317,6 +373,16 @@ final class DiskTest extends TestCase {
 		}
 		Disk::discard( $staged );
 		$this->assertSame( array( 'otro.tmp' ), self::names( $root ) );
+	}
+
+	/**
+	 * An empty directory is removed too.
+	 */
+	public function test_remove_an_empty_directory(): void {
+		$root = TempDir::create();
+		mkdir( $root . '/empty' );
+		$this->assertTrue( Disk::remove( $root . '/empty' ) );
+		$this->assertDirectoryDoesNotExist( $root . '/empty' );
 	}
 
 	/**
