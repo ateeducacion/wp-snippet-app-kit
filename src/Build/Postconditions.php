@@ -113,7 +113,7 @@ final class Postconditions {
 		}
 		$comments = array_filter(
 			$tokens,
-			static fn ( \PhpToken $token ): bool => $token->pos >= strlen( $header ) && self::is_comment( $token )
+			static fn ( \PhpToken $token ): bool => self::after_header( $token, $header )
 		);
 		return array_keys(
 			array_filter(
@@ -126,6 +126,17 @@ final class Postconditions {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Whether a token is a comment of the body, after the header.
+	 *
+	 * @param \PhpToken $token  A token of the bundle.
+	 * @param string    $header The header it must come after.
+	 * @return bool True if it is.
+	 */
+	private static function after_header( \PhpToken $token, string $header ): bool {
+		return $token->pos >= strlen( $header ) && self::is_comment( $token );
 	}
 
 	/**

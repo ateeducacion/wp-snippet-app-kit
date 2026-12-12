@@ -120,7 +120,7 @@ final class LoadOrder {
 	 *             values in order, or 1 if the entry was built at run time.
 	 */
 	private static function line( array $tokens, array $paths, int $i ): int {
-		$same = array_values( array_filter( $tokens, static fn ( \PhpToken $token ): bool => $token->is( T_CONSTANT_ENCAPSED_STRING ) && stripslashes( substr( $token->text, 1, -1 ) ) === $paths[ $i ] ) );
+		$same = array_values( array_filter( $tokens, static fn ( \PhpToken $token ): bool => self::is_string( $token, $paths[ $i ] ) ) );
 		return $same[ count( array_keys( array_slice( $paths, 0, $i ), $paths[ $i ], true ) ) ]->line ?? 1;
 	}
 
@@ -137,6 +137,27 @@ final class LoadOrder {
 			array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) )
 		);
 		// Hidden files and directories are left out, as Files::names() leaves them out.
-		return array_filter( $files, static fn ( string $file ): bool => str_ends_with( strtolower( $file ), '.php' ) && ! str_contains( '/' . $file, '/.' ) );
+		return array_filter( $files, static fn ( string $file ): bool => self::is_unit( $file ) );
+	}
+
+	/**
+	 * Whether a relative path is a PHP file that is not hidden.
+	 *
+	 * @param string $file The path.
+	 * @return bool True if it is.
+	 */
+	private static function is_unit( string $file ): bool {
+		return str_ends_with( strtolower( $file ), '.php' ) && ! str_contains( '/' . $file, '/.' );
+	}
+
+	/**
+	 * Whether a token is the string literal of a path.
+	 *
+	 * @param \PhpToken $token The token.
+	 * @param string    $path  The path.
+	 * @return bool True if it is.
+	 */
+	private static function is_string( \PhpToken $token, string $path ): bool {
+		return $token->is( T_CONSTANT_ENCAPSED_STRING ) && stripslashes( substr( $token->text, 1, -1 ) ) === $path;
 	}
 }

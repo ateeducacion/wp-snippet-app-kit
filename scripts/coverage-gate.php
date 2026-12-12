@@ -54,6 +54,27 @@ function evaluate( array $counts, array $expected, array $metrics ): array {
 }
 
 /**
+ * Covered and total count of each metric, added over the report's files.
+ *
+ * @param array<string, array<string, array{0: int, 1: int}>> $counts  Per-file counts.
+ * @param list<string>                                        $metrics Metrics to add.
+ * @return string `lines 10/10, methods 2/2`, in the order of the metrics.
+ */
+function totals( array $counts, array $metrics ): string {
+	$parts = array();
+	foreach ( $metrics as $metric ) {
+		$covered = 0;
+		$total   = 0;
+		foreach ( $counts as $by_metric ) {
+			$covered += $by_metric[ $metric ][0];
+			$total   += $by_metric[ $metric ][1];
+		}
+		$parts[] = $metric . ' ' . $covered . '/' . $total;
+	}
+	return implode( ', ', $parts );
+}
+
+/**
  * Reads per-file counts from a php-code-coverage report.
  *
  * A file outside the root is not this checkout's, even if its path has the
@@ -211,7 +232,7 @@ function main( array $argv ): int {
 	}
 	$verdict = array() === $problems ? 'Cobertura al 100 %' : 'Cobertura incompleta';
 	$except  = array() === $args['except'] ? '' : ', salvo ' . implode( ', ', $args['except'] );
-	fwrite( STDOUT, $verdict . ' (' . implode( ',', $args['metrics'] ) . ') en ' . implode( ', ', $args['only'] ) . $except . ': ' . count( $counts ) . " ficheros.\n" );
+	fwrite( STDOUT, $verdict . ' (' . totals( $counts, $args['metrics'] ) . ') en ' . implode( ', ', $args['only'] ) . $except . ': ' . count( $counts ) . " ficheros.\n" );
 	return array() === $problems ? 0 : 1;
 }
 

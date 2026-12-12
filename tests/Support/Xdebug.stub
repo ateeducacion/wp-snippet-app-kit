@@ -1,0 +1,22 @@
+<?php
+/**
+ * PHPStan stub: xdebug_get_code_coverage() with path coverage returns lines,
+ * and branches and paths by function (R-13.1.2, ADR-0016).
+ *
+ * PHPStan's own stub types it as line coverage only.
+ *
+ * @package SnippetAppKit
+ */
+
+/**
+ * What Xdebug collected, by file.
+ *
+ * @return array<string, array{
+ *     lines: array<int, int>,
+ *     functions: array<string, array{
+ *         branches: array<int, array{op_start: int, op_end: int, line_start: int, line_end: int, hit: int, out: array<int, int>, out_hit: array<int, int>}>,
+ *         paths: array<int, array{path: array<int, int>, hit: int}>
+ *     }>
+ * }>
+ */
+function xdebug_get_code_coverage(): array {}

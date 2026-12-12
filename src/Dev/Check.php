@@ -48,10 +48,30 @@ final class Check {
 		$verdicts = $plugin->verdicts( strtoupper( $prefix ) );
 		$failed   = count( array_filter( array_column( $loaded, 1 ), static fn ( bool $exists ): bool => ! $exists ) ) + count( array_filter( array_column( $verdicts, 1 ), static fn ( string $problem ): bool => '' !== $problem ) );
 		$lines    = array_merge(
-			array_map( static fn ( array $item ): string => ( $item[1] ? '✓' : '✗' ) . ' Primera pasada: ' . $item[0], $loaded ),
-			array_map( static fn ( array $verdict ): string => '' === $verdict[1] ? '✓ ' . $verdict[0] : '✗ ' . $verdict[0] . ': ' . $verdict[1], $verdicts )
+			array_map( static fn ( array $item ): string => self::first_pass( $item ), $loaded ),
+			array_map( static fn ( array $verdict ): string => self::verdict( $verdict ), $verdicts )
 		);
 		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es) de las de arriba.', $failed ) ), true );
+	}
+
+	/**
+	 * One line of the first pass.
+	 *
+	 * @param array{string, bool} $item What was checked: name, and whether it exists.
+	 * @return string The line.
+	 */
+	private static function first_pass( array $item ): string {
+		return ( $item[1] ? '✓' : '✗' ) . ' Primera pasada: ' . $item[0];
+	}
+
+	/**
+	 * One line of what Code Snippets says.
+	 *
+	 * @param array{string, string} $verdict What was saved and the problem, if any.
+	 * @return string The line.
+	 */
+	private static function verdict( array $verdict ): string {
+		return '' === $verdict[1] ? '✓ ' . $verdict[0] : '✗ ' . $verdict[0] . ': ' . $verdict[1];
 	}
 
 	/**

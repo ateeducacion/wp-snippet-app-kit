@@ -9,6 +9,7 @@ namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Closures;
 use SnippetAppKit\Tests\Support\PhpOnly;
 use SnippetAppKit\Tests\Support\Tokens;
 
@@ -153,6 +154,15 @@ final class SourcePolicyTest extends TestCase {
 			}
 		}
 		$this->assertSame( array(), $problems );
+	}
+
+	/**
+	 * R-13.1.2: no closure of src/ holds a branch. Xdebug names every closure
+	 * of a file under one key that php-code-coverage collapses, so the path
+	 * gate would never count it: the branch goes to a named method (ADR-0016).
+	 */
+	public function test_closures_have_no_branches(): void {
+		$this->assertSame( array(), Closures::problems( self::files( 'src' ) ) );
 	}
 
 	/**

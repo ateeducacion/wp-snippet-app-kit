@@ -107,10 +107,25 @@ final class NamespaceRewriter {
 		$grouped = array_flip( self::grouped( $tokens, $imports ) );
 		$bare    = array_flip( self::bare( $tokens, $imports ) );
 		$changes = array_map(
-			static fn ( int $i ): ?string => isset( $grouped[ $i ] ) ? null : self::change( $tokens[ $i ], isset( $bare[ $i ] ), $target ),
+			static fn ( int $i ): ?string => self::new_text( $tokens, $grouped, $bare, $target, $i ),
 			array_keys( $tokens )
 		);
 		return array_filter( $changes, static fn ( ?string $text ): bool => null !== $text );
+	}
+
+	/**
+	 * The new text of a token, or null if it is inside a group import or does
+	 * not change.
+	 *
+	 * @param list<\PhpToken> $tokens  Tokens.
+	 * @param array<int, int> $grouped Tokens inside a group import, as keys.
+	 * @param array<int, int> $bare    Tokens where a bare name names a namespace, as keys.
+	 * @param string          $target  What replaces `SnippetAppKit`.
+	 * @param int             $i       Index of the token.
+	 * @return string|null Its new text, or null.
+	 */
+	private static function new_text( array $tokens, array $grouped, array $bare, string $target, int $i ): ?string {
+		return isset( $grouped[ $i ] ) ? null : self::change( $tokens[ $i ], isset( $bare[ $i ] ), $target );
 	}
 
 	/**
@@ -178,10 +193,23 @@ final class NamespaceRewriter {
 			. '(?:' . $separator . self::SEGMENT . ')*(?:::' . self::SEGMENT . ')?' . $quote . '$)/i';
 		$moved     = preg_replace_callback(
 			$pattern,
-			static fn ( array $found ): string => $found[1] . str_replace( '\\', self::JOINS[ $quote ] ?? $found[3], ( '' === $found[2] ? '' : '\\' ) . $target ),
+			static fn ( array $found ): string => self::moved( $found, $quote, $target ),
 			$text
 		) ?? throw new \RuntimeException( 'no se pudo comprobar si una cadena nombra el kit: ' . preg_last_error_msg() );
 		return $moved === $text ? null : $moved;
+	}
+
+	/**
+	 * A matched literal with its name moved, keeping the separator of the
+	 * string and adding one before the name if it had it.
+	 *
+	 * @param array<int|string, string> $found The match: quote, separator or nothing, separator.
+	 * @param string                    $quote  The quote of the literal.
+	 * @param string                    $target What replaces `SnippetAppKit`.
+	 * @return string The new literal.
+	 */
+	private static function moved( array $found, string $quote, string $target ): string {
+		return $found[1] . str_replace( '\\', self::JOINS[ $quote ] ?? $found[3], ( '' === $found[2] ? '' : '\\' ) . $target );
 	}
 
 	/**

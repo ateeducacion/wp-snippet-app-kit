@@ -47,7 +47,7 @@ final class WpEnvCoherence {
 			array( self::source( $wp_env, 'development', $mapping, $mapping ), null, './', 'wp_env.mount' ),
 			array( self::source( $wp_env, 'tests', $mapping, $mapping ), null, './', 'wp_env.mount' ),
 		);
-		$wrong   = array_filter( $checks, static fn ( array $check ): bool => ! self::agrees( self::at( $wp_env, $check[0] ) ?? $check[1], $check[2] ) );
+		$wrong   = array_filter( $checks, static fn ( array $check ): bool => self::wrong( $wp_env, $check ) );
 		return Diagnostic::sort(
 			array_combine(
 				array_map( static fn ( array $check ): string => Diagnostic::pointer( '', ...$check[0] ), $wrong ),
@@ -61,6 +61,17 @@ final class WpEnvCoherence {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Whether one value that wp-env uses disagrees with the manifest.
+	 *
+	 * @param mixed                                                                $wp_env Decoded `.wp-env.json`.
+	 * @param array{list<string>, int|float|string|null, int|float|string, string} $check Keys to follow, the default, the expected value and the manifest's key.
+	 * @return bool True if it disagrees.
+	 */
+	private static function wrong( mixed $wp_env, array $check ): bool {
+		return ! self::agrees( self::at( $wp_env, $check[0] ) ?? $check[1], $check[2] );
 	}
 
 	/**
@@ -105,6 +116,17 @@ final class WpEnvCoherence {
 	 * @return mixed What is there, or null if there is nothing.
 	 */
 	private static function at( mixed $value, array $keys ): mixed {
-		return array_reduce( $keys, static fn ( mixed $found, string $key ): mixed => is_array( $found ) ? ( $found[ $key ] ?? null ) : null, $value );
+		return array_reduce( $keys, static fn ( mixed $found, string $key ): mixed => self::key( $found, $key ), $value );
+	}
+
+	/**
+	 * One key of a decoded JSON value.
+	 *
+	 * @param mixed  $found The value so far.
+	 * @param string $key   The key to follow.
+	 * @return mixed What is there, or null if it is not an array or has no such key.
+	 */
+	private static function key( mixed $found, string $key ): mixed {
+		return is_array( $found ) ? ( $found[ $key ] ?? null ) : null;
 	}
 }

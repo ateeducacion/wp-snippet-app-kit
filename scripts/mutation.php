@@ -202,7 +202,7 @@ const MUTANTS = array(
 		'name'   => 'HTML en línea que dice `;` pasa por el `;` del código',
 		'breaks' => 'R-4.2.4',
 		'file'   => 'src/Build/Tokens.php',
-		'from'   => '$ids = array_map( static fn ( string|int $kind ): int => is_int( $kind ) ? $kind : ord( $kind ), (array) $text );',
+		'from'   => '$ids = array_map( static fn ( string|int $kind ): int => self::id( $kind ), (array) $text );',
 		'to'     => '$ids = (array) $text;',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\TokensTest::test_find_skips_html' ),
 	),
