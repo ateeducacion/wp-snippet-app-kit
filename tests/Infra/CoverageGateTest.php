@@ -139,6 +139,60 @@ final class CoverageGateTest extends TestCase {
 	}
 
 	/**
+	 * A branch of a named method that no test took fails the gate: what a
+	 * closure used to hide from it (R-13.1.2, ADR-0016).
+	 */
+	public function test_script_fails_on_uncovered_branch_of_a_method(): void {
+		$root = TempDir::create();
+		$file = $root . '/src/A.php';
+		TempDir::write( $file, "<?php\nnamespace Ns;\nfinal class A {\n\tpublic function b( int \$x ): int {\n\t\treturn \$x > 0 ? 1 : 0;\n\t}\n}\n" );
+		$report = self::path_report(
+			$root,
+			$file,
+			array( 5 => 1 ),
+			array(
+				'Ns\\A->b' => array(
+					'branches' => array(
+						array(
+							'op_start'   => 0,
+							'op_end'     => 3,
+							'line_start' => 5,
+							'line_end'   => 5,
+							'hit'        => 1,
+							'out'        => array( 4, 8 ),
+							'out_hit'    => array( 1, 0 ),
+						),
+						array(
+							'op_start'   => 4,
+							'op_end'     => 7,
+							'line_start' => 5,
+							'line_end'   => 5,
+							'hit'        => 0,
+							'out'        => array( 9 ),
+							'out_hit'    => array( 0 ),
+						),
+					),
+					'paths'    => array(
+						array(
+							'path' => array( 0, 4 ),
+							'hit'  => 1,
+						),
+						array(
+							'path' => array( 0, 8 ),
+							'hit'  => 0,
+						),
+					),
+				),
+			)
+		);
+		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--metrics=branches,paths' ) );
+		$this->assertSame( 1, $result['code'], $result['stderr'] );
+		$this->assertStringContainsString( 'src/A.php: branches 1/2', $result['stderr'] );
+		$this->assertStringContainsString( 'src/A.php: paths 1/2', $result['stderr'] );
+		$this->assertStringContainsString( 'Cobertura incompleta (branches 1/2, paths 1/2)', $result['stdout'] );
+	}
+
+	/**
 	 * --except leaves a file out of the report and of the files expected,
 	 * and says so; a file named as --except is not a directory prefix.
 	 */
@@ -153,7 +207,7 @@ final class CoverageGateTest extends TestCase {
 		$this->assertSame( "src/B.php.d/C.php: no está en el informe de cobertura\n", $result['stderr'] );
 		$result = Process::run( array( PHP_BINARY, self::script(), $report, '--root=' . $root, '--except=src/B.php,src/B.php.d' ) );
 		$this->assertSame( 0, $result['code'], $result['stderr'] );
-		$this->assertSame( "Cobertura al 100 % (lines,methods) en src, salvo src/B.php, src/B.php.d: 1 ficheros.\n", $result['stdout'] );
+		$this->assertSame( "Cobertura al 100 % (lines 1/1, methods 1/1) en src, salvo src/B.php, src/B.php.d: 1 ficheros.\n", $result['stdout'] );
 	}
 
 	/**
@@ -213,6 +267,36 @@ final class CoverageGateTest extends TestCase {
 		$coverage = new CodeCoverage( new FakeCoverageDriver(), $filter );
 		$coverage->append( RawCodeCoverageData::fromXdebugWithoutPathCoverage( array( $file => $lines ) ), 'test' );
 		$path = $root . '/coverage-' . md5( (string) json_encode( $lines ) ) . '.cov';
+		( new PhpReport() )->process( $coverage, $path );
+		return $path;
+	}
+
+	/**
+	 * Writes a .cov report for one file with path data, as Xdebug gives it:
+	 * lines, and branches and paths by function name.
+	 *
+	 * @param string                                                                                                                                                                                                                             $root      Directory where the report is written.
+	 * @param string                                                                                                                                                                                                                             $file      Absolute path of the covered file.
+	 * @param array<int, int>                                                                                                                                                                                                                    $lines     Line => 1 (executed) or -1 (not executed).
+	 * @param array<string, array{branches: array<int, array{op_start: int, op_end: int, line_start: int, line_end: int, hit: int, out: array<int, int>, out_hit: array<int, int>}>, paths: array<int, array{path: array<int, int>, hit: int}>}> $functions Function coverage.
+	 * @return string Path of the written report.
+	 */
+	private static function path_report( string $root, string $file, array $lines, array $functions ): string {
+		$filter = new Filter();
+		$filter->includeFile( $file );
+		$coverage = new CodeCoverage( new FakeCoverageDriver(), $filter );
+		$coverage->append(
+			RawCodeCoverageData::fromXdebugWithPathCoverage(
+				array(
+					$file => array(
+						'lines'     => $lines,
+						'functions' => $functions,
+					),
+				)
+			),
+			'test'
+		);
+		$path = $root . '/coverage-paths-' . md5( (string) json_encode( array( $lines, $functions ) ) ) . '.cov';
 		( new PhpReport() )->process( $coverage, $path );
 		return $path;
 	}
