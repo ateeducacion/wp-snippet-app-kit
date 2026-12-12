@@ -43,23 +43,58 @@ final class Packer {
 		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
+			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( $root, array_column( $bundles, 0 ), Field::text( $manifest, 'source' ), $changelog ), ...array_column( $bundles, 2 ) ) ),
 		);
 	}
 
 	/**
-	 * One problem for each bundle whose `output` an earlier one already has:
-	 * only one of the two would come back, and be written.
+	 * One problem for each output that is not a path of the project, that
+	 * would overwrite a source or another file, or that an earlier bundle
+	 * already has: only one of the two would come back, and be written.
 	 *
-	 * @param list<string> $outputs `output` of each bundle, in order.
+	 * @param string       $root      Absolute path of the project.
+	 * @param list<string> $outputs   `output` of each bundle, in order.
+	 * @param string       $source    `source` of the manifest.
+	 * @param string       $changelog `changelog` of the manifest.
 	 * @return list<Diagnostic> The problems.
 	 */
-	private static function outputs( array $outputs ): array {
-		$firsts = array_flip( array_reverse( $outputs, true ) );
-		return array_map(
-			static fn ( int $i ): Diagnostic => new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i, 'output' ), 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $outputs[ $i ] ], 'output' ) . ', y un bundle taparía al otro' ),
-			array_keys( array_diff_key( $outputs, array_flip( $firsts ) ) )
-		);
+	private static function outputs( string $root, array $outputs, string $source, string $changelog ): array {
+		$problems = array();
+		$firsts   = array();
+		$count    = count( $outputs );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$output   = $outputs[ $i ];
+			$path     = Files::normal( $output );
+			$pointer  = Diagnostic::pointer( '', 'bundles', $i, 'output' );
+			$problems = array_merge( $problems, self::output( $root, $output, $pointer, $source, $changelog ) );
+			if ( isset( $firsts[ $path ] ) ) {
+				$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
+			}
+			$firsts[ $path ] = $firsts[ $path ] ?? $i;
+		}
+		return $problems;
+	}
+
+	/**
+	 * The problems of one output path.
+	 *
+	 * @param string $root      Absolute path of the project.
+	 * @param string $output    The path.
+	 * @param string $pointer   Where it is in the manifest.
+	 * @param string $source    `source` of the manifest.
+	 * @param string $changelog `changelog` of the manifest.
+	 * @return list<Diagnostic> Its problems.
+	 */
+	private static function output( string $root, string $output, string $pointer, string $source, string $changelog ): array {
+		$path = Files::normal( $output );
+		$from = Files::normal( $source );
+		return match ( true ) {
+			'' === Files::confined( $root, $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
+			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
+			$path === $from, str_starts_with( $path, $from . '/' ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de source, y sobrescribiría una fuente' ) ),
+			in_array( $path, array( Files::normal( $changelog ), 'snippet-app.json', '.wp-env.json' ), true ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sobrescribe un fichero del proyecto que no es un bundle' ) ),
+			default => array(),
+		};
 	}
 
 	/**
@@ -89,9 +124,26 @@ final class Packer {
 		$space                        = Field::text( $manifest, 'namespace' );
 		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
 			? self::src( $root, $manifest, $bundle, $text )
-			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ), $space ), null );
+			: self::html( $root, $bundle, $text, $space, $i );
 		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
 		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code, $problems );
+	}
+
+	/**
+	 * Builds an `html` bundle, if its page and its images are in the project.
+	 *
+	 * @param string       $root   Absolute path of the project.
+	 * @param array<mixed> $bundle The bundle.
+	 * @param string       $header Its header.
+	 * @param string       $space  `namespace` of the manifest.
+	 * @param int          $i      Its index in `bundles`.
+	 * @return array{string, list<Diagnostic>, null} The bundle, its problems and no guard prefix.
+	 */
+	private static function html( string $root, array $bundle, string $header, string $space, int $i ): array {
+		$paths = array( Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ) );
+		return array() === array_filter( $paths, static fn ( string $path ): bool => '' === Files::confined( $root, $path ) )
+			? array( ...HtmlBundle::build( $root, $header, $paths[0], $paths[1], Field::text( $bundle, 'function' ), $space ), null )
+			: array( '', array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), 'nombra un fichero que sale del proyecto' ) ), null );
 	}
 
 	/**
@@ -205,9 +257,12 @@ final class Packer {
 	 * @return array{string, list<Diagnostic>} The version, or nothing with a problem.
 	 */
 	private static function version( string $root, string $changelog ): array {
-		return is_file( $root . '/' . $changelog )
-			? ChangelogVersion::read( $changelog, Files::read( $root . '/' . $changelog ) )
-			: array( '', array( new Diagnostic( $changelog, 1, 'no existe, y el bundle no tendría versión' ) ) );
+		$path = Files::confined( $root, $changelog );
+		return match ( true ) {
+			'' === $path => array( '', array( new Diagnostic( $changelog, 1, 'sale del proyecto, o no es una ruta relativa' ) ) ),
+			is_file( $path ) => ChangelogVersion::read( $changelog, Files::read( $path ) ),
+			default => array( '', array( new Diagnostic( $changelog, 1, 'no existe, y el bundle no tendría versión' ) ) ),
+		};
 	}
 
 	/**

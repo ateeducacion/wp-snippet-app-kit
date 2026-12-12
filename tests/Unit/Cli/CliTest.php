@@ -276,6 +276,51 @@ final class CliTest extends TestCase {
 	}
 
 	/**
+	 * R-2.5.4: an output that leaves the project, or that would overwrite a
+	 * source, is a diagnostic and nothing is written; so is a snippets
+	 * directory outside the project.
+	 */
+	public function test_paths_confined(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "../fuera.php"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+		$this->assertFileDoesNotExist( dirname( $root ) . '/fuera.php' );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "src/Eje/App.php"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: está dentro de source, y sobrescribiría una fuente\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "."', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: no es un fichero, sino el directorio del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"dir": "snippets"', '"dir": "../fuera"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/snippets/dir: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'sync-snippets' ), $root, true ) );
+	}
+
+	/**
+	 * R-2.5.4: an html bundle whose page leaves the project is a diagnostic,
+	 * and the file outside is not read into a bundle.
+	 */
+	public function test_html_paths_confined(): void {
+		$root    = self::eje();
+		$outside = $root . '-fuera.html';
+		file_put_contents( $outside, '<p>secreto</p>' );
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"html": "assets/help/index.html"', '"html": "../' . basename( $outside ) . '"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1: nombra un fichero que sale del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+		foreach ( self::files( $root ) as $content ) {
+			$this->assertStringNotContainsString( 'secreto', $content );
+		}
+		unlink( $outside );
+	}
+
+	/**
 	 * R-2.5.3, R-2.5.4: with problems in the sources, `bundle` and `bundle
 	 * --check` print them all and write nothing.
 	 */
@@ -313,16 +358,20 @@ final class CliTest extends TestCase {
 	}
 
 	/**
-	 * R-2.5.4: a bundle that cannot be written is a diagnostic, and the others
-	 * are not written either.
+	 * R-2.5.4: a folder that cannot be written is a diagnostic for each bundle,
+	 * and the files that were there are left as they were.
 	 */
 	public function test_unwritable(): void {
 		$root = self::eje();
 		file_put_contents( $root . '/snippets/eje-app.php', 'viejo' );
-		mkdir( $root . '/snippets/eje-ayuda.php.tmp' );
 		$before = self::files( $root );
-		$this->assertSame( array( 1, '', "snippets/eje-ayuda.php:1: no se pudo escribir\n" ), self::cli( array( 'bundle' ), $root ) );
-		$this->assertSame( $before, self::files( $root ) );
+		chmod( $root . '/snippets', 0555 );
+		try {
+			$this->assertSame( array( 1, '', "snippets/eje-app.php:1: no se pudo escribir\nsnippets/eje-ayuda.php:1: no se pudo escribir\n" ), self::cli( array( 'bundle' ), $root ) );
+			$this->assertSame( $before, self::files( $root ) );
+		} finally {
+			chmod( $root . '/snippets', 0755 );
+		}
 	}
 
 	/**

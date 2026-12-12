@@ -187,4 +187,38 @@ final class LoadOrderTest extends TestCase {
 			)
 		);
 	}
+
+	/**
+	 * R-4.1.1: `source` and each unit have to stay in the project, a link
+	 * included.
+	 */
+	public function test_outside_the_project(): void {
+		$root    = TempDir::project( array( 'src/Evt/load-order.php' => "<?php\nreturn array( 'Enlace/x.php' );\n" ) );
+		$outside = TempDir::project( array( 'x.php' => '<?php' ) );
+		symlink( $outside, $root . '/src/Evt/Enlace' );
+		$this->assertSame(
+			array(
+				array(),
+				array( 'src/Evt/load-order.php:2: `Enlace/x.php` sale del proyecto con un enlace; tiene que ser un fichero de src/Evt' ),
+			),
+			self::format( LoadOrder::read( $root, 'src/Evt', self::IGNORE ) )
+		);
+		$this->assertSame(
+			array(
+				array(),
+				array( '../fuera:1: sale del proyecto, o no es una ruta relativa' ),
+			),
+			self::format( LoadOrder::read( $root, '../fuera', array() ) )
+		);
+	}
+
+	/**
+	 * A result as the two lists the tests compare.
+	 *
+	 * @param array{list<string>, list<Diagnostic>} $read Units and diagnostics.
+	 * @return array{list<string>, list<string>} Units and formatted diagnostics.
+	 */
+	private static function format( array $read ): array {
+		return array( $read[0], array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $read[1] ) );
+	}
 }

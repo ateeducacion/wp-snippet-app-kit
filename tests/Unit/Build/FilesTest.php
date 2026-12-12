@@ -60,4 +60,45 @@ final class FilesTest extends TestCase {
 			array_map( Files::normal( ... ), array( './img/', 'img', 'x/../img', 'a/b/../c', 'a//b/.', 'a/../../b', '../../a', '../../../a', '' ) )
 		);
 	}
+
+	/**
+	 * A path of a project is relative, with `/`, without control characters,
+	 * and does not go above where it starts.
+	 */
+	public function test_inside(): void {
+		foreach ( array( 'a', 'a/b.php', './a', 'a/../b', '.github/x', 'a/./b', '.' ) as $path ) {
+			$this->assertTrue( Files::inside( $path ), $path );
+		}
+		foreach ( array( '', '/a', 'C:/a', 'a\\b', "a\nb", '../a', 'a/../../b', '..' ) as $path ) {
+			$this->assertFalse( Files::inside( $path ), $path );
+		}
+	}
+
+	/**
+	 * A path is confined when neither `..` nor a link of any part of it that
+	 * is there takes it out of the project.
+	 */
+	public function test_confined(): void {
+		$root    = TempDir::project( array( 'a/b.txt' => 'b' ) );
+		$outside = TempDir::project( array( 'x.txt' => 'x' ) );
+		symlink( $outside, $root . '/escape' );
+		symlink( $root . '/a', $root . '/inside' );
+		symlink( $root, $root . '/self' );
+		symlink( $root . '/missing', $root . '/broken' );
+		$base = (string) realpath( $root );
+		$this->assertSame( $base . '/a/b.txt', Files::confined( $root, 'a/b.txt' ) );
+		$this->assertSame( $base, Files::confined( $root, '.' ) );
+		$this->assertSame( $base . '/a/b.txt', Files::confined( $root, './a/b.txt' ) );
+		$this->assertSame( $base . '/a/b.txt', Files::confined( $root, 'a/../a/b.txt' ) );
+		$this->assertSame( $base . '/missing/x', Files::confined( $root, 'missing/x' ) );
+		$this->assertSame( $base . '/a/b.txt', Files::confined( $root, 'inside/b.txt' ) );
+		$this->assertSame( $base . '/a/b.txt', Files::confined( $root, 'inside/../a/b.txt' ) );
+		$this->assertSame( '', Files::confined( $root, 'escape/x.txt' ) );
+		$this->assertSame( '', Files::confined( $root, 'escape/../a/b.txt' ), 'the link is resolved before the `..`' );
+		$this->assertSame( '', Files::confined( $root, 'self/missing/../../x' ) );
+		$this->assertSame( '', Files::confined( $root, 'broken/x.txt' ) );
+		$this->assertSame( '', Files::confined( $root, '../x' ) );
+		$this->assertSame( '', Files::confined( $root . '/missing', 'a' ) );
+		$this->assertSame( '', Files::confined( $root . '/a/b.txt', 'a' ) );
+	}
 }

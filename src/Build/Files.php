@@ -70,6 +70,76 @@ final class Files {
 	}
 
 	/**
+	 * Whether a path is a relative path of a project: not empty, with `/`,
+	 * no control characters, and no `..` above where it starts.
+	 *
+	 * @param string $path The path.
+	 * @return bool True if it is.
+	 */
+	public static function inside( string $path ): bool {
+		$normal = self::normal( $path );
+		return match ( true ) {
+			'' === $path => false,
+			str_starts_with( $path, '/' ), 1 === preg_match( '/^[A-Za-z]:/', $path ) => false,
+			str_contains( $path, '\\' ) => false,
+			1 === preg_match( '/[\x00-\x1F\x7F]/', $path ) => false,
+			default => ! str_starts_with( $normal . '/', '../' ),
+		};
+	}
+
+	/**
+	 * The path of a file of a project, or nothing if it would leave it,
+	 * through `..` or a link.
+	 *
+	 * @param string $root Absolute path of the project.
+	 * @param string $path A relative path.
+	 * @return string The path under the root, or '' if it is not one.
+	 */
+	public static function confined( string $root, string $path ): string {
+		$base = realpath( $root );
+		return self::inside( $path ) && false !== $base && is_dir( $base ) ? self::beneath( $base, $path ) : '';
+	}
+
+	/**
+	 * A relative path under a base, unless a part of it that is there
+	 * resolves outside. Links and `..` are resolved in the order of the file
+	 * system, not after a lexical normalization, which could hide one.
+	 *
+	 * @param string $base A real absolute path of a directory.
+	 * @param string $path A relative path that inside() accepts.
+	 * @return string The path under the base, or '' if a link leaves it.
+	 */
+	private static function beneath( string $base, string $path ): string {
+		$parts  = explode( '/', $path );
+		$count  = count( $parts );
+		$prefix = $base;
+		for ( $i = 0; $i < $count; $i++ ) {
+			$part = $parts[ $i ];
+			if ( '' === $part || '.' === $part ) {
+				continue;
+			}
+			if ( '..' === $part ) {
+				$prefix = dirname( $prefix );
+				if ( $base !== $prefix && ! str_starts_with( $prefix, $base . '/' ) ) {
+					return '';
+				}
+				continue;
+			}
+			$next = $prefix . '/' . $part;
+			if ( ! file_exists( $next ) && ! is_link( $next ) ) {
+				$prefix = $next;
+				continue;
+			}
+			$real = realpath( $next );
+			if ( false === $real || ( $base !== $real && ! str_starts_with( $real, $base . '/' ) ) ) {
+				return '';
+			}
+			$prefix = $real;
+		}
+		return $prefix;
+	}
+
+	/**
 	 * The names of the files of a directory that are not hidden, as
 	 * `glob( '<dir>/*' )` gives them to the apps' packers, without its
 	 * directories.

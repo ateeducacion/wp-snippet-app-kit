@@ -61,7 +61,7 @@ endif
 ifeq ($(filter install,$(SNIPPET_APP_OVERRIDES)),)
 install: ## Instala las dependencias de Composer y npm en el host
 	composer install
-	[ ! -f package.json ] || npm install
+	@if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
 endif
 
 ifeq ($(filter bundle,$(SNIPPET_APP_OVERRIDES)),)

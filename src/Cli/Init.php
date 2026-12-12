@@ -117,18 +117,20 @@ final class Init {
 	private static function write( string $root, array $texts ): array {
 		$written  = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$root}/{$file}", $text ), self::FILES, $texts );
 		$problems = array_map( static fn ( int $index ): Diagnostic => new Diagnostic( self::FILES[ $index ], 1, 'no se pudo escribir' ), array_keys( $written, false, true ) );
-		return array() === $problems ? array() : self::undo( $root, $problems );
+		return array() === $problems ? array() : self::undo( $root, $written, $problems );
 	}
 
 	/**
-	 * Removes what was written, none of which was there before.
+	 * Removes what this run wrote, none of which was there before: a file
+	 * that was in the way is not its to remove.
 	 *
 	 * @param string           $root     The app.
+	 * @param array<int, bool> $written  Whether each of FILES was written.
 	 * @param list<Diagnostic> $problems Why.
 	 * @return list<Diagnostic> The same problems.
 	 */
-	private static function undo( string $root, array $problems ): array {
-		array_map( static fn ( string $file ): bool => Disk::remove( "{$root}/{$file}" ), self::FILES );
+	private static function undo( string $root, array $written, array $problems ): array {
+		array_map( static fn ( string $file ): bool => Disk::remove( "{$root}/{$file}" ), array_intersect_key( self::FILES, array_filter( $written ) ) );
 		return $problems;
 	}
 }

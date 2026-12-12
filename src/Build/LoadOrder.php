@@ -27,8 +27,12 @@ final class LoadOrder {
 	 *                                               read, and the problems.
 	 */
 	public static function read( string $root, string $source, array $ignore ): array {
+		$base = Files::confined( $root, $source );
+		if ( '' === $base ) {
+			return array( array(), array( new Diagnostic( $source, 1, 'sale del proyecto, o no es una ruta relativa' ) ) );
+		}
 		$file = $source . '/load-order.php';
-		$path = $root . '/' . $file;
+		$path = $base . '/load-order.php';
 		try {
 			$order = self::load( $path );
 		} catch ( \Throwable $error ) {
@@ -89,13 +93,15 @@ final class LoadOrder {
 	 */
 	private static function message( string $root, string $source, array $paths, int $i ): ?string {
 		$path = $paths[ $i ];
+		$file = Files::confined( $root, $source . '/' . $path );
 		return match ( true ) {
 			str_contains( $path, '\\' ) => 'separa con `\\`; las rutas van con `/`',
 			str_starts_with( $path, '/' ), 1 === preg_match( '/^[A-Za-z]:/', $path ) => 'es una ruta absoluta; tiene que ser relativa a ' . $source,
 			in_array( '..', explode( '/', $path ), true ) => 'sale de ' . $source . ' con `..`',
 			Files::normal( $path ) !== $path => 'tiene `.` o `/` de más; escríbala como `' . Files::normal( $path ) . '`',
 			in_array( $path, array_slice( $paths, 0, $i ), true ) => 'está repetida',
-			! self::readable( $root . '/' . $source . '/' . $path ) => 'no existe o no se puede leer',
+			'' === $file => 'sale del proyecto con un enlace; tiene que ser un fichero de ' . $source,
+			! self::readable( $file ) => 'no existe o no se puede leer',
 			default => null,
 		};
 	}

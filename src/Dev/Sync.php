@@ -198,7 +198,7 @@ final class Sync {
 		if ( $current['active'] ) {
 			return self::result( $current['name'], $current['id'], 'unchanged', true, '' );
 		}
-		[ $active, $error ] = self::activate( $plugin, $current['id'] );
+		[ $active, $error ] = self::activate( $plugin, $current['id'], $current['name'], $current['code'] );
 		return self::result( $current['name'], $current['id'], 'unchanged', $active, $error, $active );
 	}
 
@@ -217,25 +217,56 @@ final class Sync {
 			return self::result( $fields['name'], 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' );
 		}
 		// Activating an active snippet updates no row, which Code Snippets reports as a failure.
-		[ $active, $error ] = $plugin->active( $saved ) ? array( true, '' ) : self::activate( $plugin, $saved );
+		[ $active, $error ] = $plugin->active( $saved ) ? array( true, '' ) : self::activate( $plugin, $saved, $fields['name'], $fields['code'] );
 		return self::result( $fields['name'], $saved, $status, $active, $error );
 	}
 
 	/**
-	 * Activates a snippet, and if the validator of Code Snippets rejects it,
-	 * activates it in the table with a warning (R-6.6).
+	 * Activates a snippet, and if the validator of Code Snippets rejects it
+	 * and PHP accepts its code, activates it in the table with a warning
+	 * (R-6.6). A failure that is not the validator's, such as one of the
+	 * database, is reported as it is: it is not bypassed.
 	 *
 	 * @param Plugin $plugin Code Snippets.
 	 * @param int    $id     The snippet.
+	 * @param string $name   Its name.
+	 * @param string $code   Its code.
 	 * @return array{bool, string} Whether it is active, and the warning or the error.
 	 */
-	private static function activate( Plugin $plugin, int $id ): array {
+	private static function activate( Plugin $plugin, int $id, string $name, string $code ): array {
 		$error = $plugin->activate( $id );
 		return match ( true ) {
 			'' === $error => array( true, '' ),
-			$plugin->force( $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
+			self::rejected( $plugin, $name ) && self::parses( $code ) && $plugin->force( $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
 			default => array( false, $error ),
 		};
+	}
+
+	/**
+	 * Whether the validator of Code Snippets rejects a snippet.
+	 *
+	 * @param Plugin $plugin Code Snippets.
+	 * @param string $name   Its name.
+	 * @return bool Whether it does.
+	 */
+	private static function rejected( Plugin $plugin, string $name ): bool {
+		$verdicts = array_column( $plugin->verdicts( $name ), 1, 0 );
+		return isset( $verdicts[ $name ] ) && '' !== $verdicts[ $name ];
+	}
+
+	/**
+	 * Whether PHP accepts a snippet's code, as `php -l` would.
+	 *
+	 * @param string $code Its code, with or without the opening tag.
+	 * @return bool Whether it does.
+	 */
+	private static function parses( string $code ): bool {
+		try {
+			$tokens = token_get_all( '<?php ' . (string) preg_replace( '/^\s*<\?php/', '', $code ), TOKEN_PARSE );
+			return array() !== $tokens;
+		} catch ( \ParseError ) {
+			return false;
+		}
 	}
 
 	/**

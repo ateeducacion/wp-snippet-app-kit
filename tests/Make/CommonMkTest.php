@@ -167,7 +167,7 @@ final class CommonMkTest extends TestCase {
 		);
 		$wp      = 'npx @wordpress/env@11.3.0 ' . self::WP_CLI;
 		$recipes = array(
-			array( array( 'install' ), self::lines( 'composer install', '[ ! -f package.json ] || npm install' ) ),
+			array( array( 'install' ), self::lines( 'composer install', 'if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi' ) ),
 			array( array( 'bundle' ), self::lines( 'vendor/bin/snippet-app bundle' ) ),
 			array( array( 'down' ), self::lines( 'npx @wordpress/env@11.3.0 stop' ) ),
 			array( array( 'lint' ), self::lines( './vendor/bin/phpcs' ) ),

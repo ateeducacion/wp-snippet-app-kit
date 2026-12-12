@@ -102,8 +102,32 @@ final class SyncDecisionTest extends TestCase {
 				array(),
 			),
 			'same, inactive'                    => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ) ), self::outcome( 3, 'unchanged', true, '', true ), array( 'activate(3)' ) ),
-			'same, inactive, forced'            => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare' ), self::outcome( 3, 'unchanged', true, 'activado saltando el validador de Code Snippets: Cannot redeclare', true ), array( 'activate(3)', 'force(3)' ) ),
-			'same, inactive, not activated'     => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false ), self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ), array( 'activate(3)', 'force(3)' ) ),
+			'same, inactive, forced'            => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+				self::outcome( 3, 'unchanged', true, 'activado saltando el validador de Code Snippets: Cannot redeclare', true ),
+				array( 'activate(3)', 'verdicts(EVT A)', 'force(3)' ),
+			),
+			'same, inactive, not activated'     => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false, verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'verdicts(EVT A)', 'force(3)' ),
+			),
+			'same, inactive, not the validator' => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare' ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'verdicts(EVT A)' ),
+			),
+			'same, inactive, another verdict'   => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A extra', 'Cannot redeclare' ) ) ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'verdicts(EVT A)' ),
+			),
+			'same, inactive, empty verdict'     => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', '' ) ) ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'verdicts(EVT A)' ),
+			),
+
 			'locked, its code changed'          => array(
 				new FakePlugin(
 					array(
@@ -135,8 +159,16 @@ final class SyncDecisionTest extends TestCase {
 				array( 'save(3)', 'active(3)' ),
 			),
 			'not saved'                         => array( new FakePlugin( save_id: 0 ), self::outcome( 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' ), array( 'save(new)' ) ),
-			'new, rejected and forced'          => array( new FakePlugin( row_active: false, activation: 'Cannot redeclare' ), self::outcome( 7, 'created', true, 'activado saltando el validador de Code Snippets: Cannot redeclare' ), array( 'save(new)', 'active(7)', 'activate(7)', 'force(7)' ) ),
-			'new, rejected and not forced'      => array( new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false ), self::outcome( 7, 'created', false, 'Cannot redeclare' ), array( 'save(new)', 'active(7)', 'activate(7)', 'force(7)' ) ),
+			'new, rejected and forced'          => array(
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+				self::outcome( 7, 'created', true, 'activado saltando el validador de Code Snippets: Cannot redeclare' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'verdicts(EVT A)', 'force(7)' ),
+			),
+			'new, rejected and not forced'      => array(
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false, verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+				self::outcome( 7, 'created', false, 'Cannot redeclare' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'verdicts(EVT A)', 'force(7)' ),
+			),
 		);
 	}
 
@@ -151,6 +183,28 @@ final class SyncDecisionTest extends TestCase {
 	public function test_table( FakePlugin $plugin, array $result, array $calls ): void {
 		$this->assertSame( array( $result ), Sync::run( $plugin, TempDir::project( array( 'a.php' => self::FILE ) ), 'evt' ) );
 		$this->assertSame( array( 'snippets()', ...$calls ), $plugin->calls );
+	}
+
+	/**
+	 * R-6.6: a snippet that the validator rejects but PHP does not accept is
+	 * not forced: activating it would stop the site.
+	 */
+	public function test_invalid_php_is_not_forced(): void {
+		$code   = "/**\n * Snippet Name: EVT A\n */\necho ;\n";
+		$plugin = new FakePlugin(
+			array(
+				self::stored(
+					array(
+						'active' => false,
+						'code'   => $code,
+					)
+				),
+			),
+			activation: 'Cannot redeclare',
+			verdicts: array( array( 'EVT A', 'Cannot redeclare' ) )
+		);
+		$this->assertSame( array( self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ) ), Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n" . $code ) ), 'evt' ) );
+		$this->assertSame( array( 'snippets()', 'activate(3)', 'verdicts(EVT A)' ), $plugin->calls );
 	}
 
 	/**

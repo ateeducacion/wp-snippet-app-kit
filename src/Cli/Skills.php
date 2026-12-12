@@ -40,51 +40,106 @@ final class Skills {
 
 	/**
 	 * `skills:sync`: each skill of the kit, into both folders, in place of the
-	 * one there was, all or none (R-2.5.4). Each is written beside its place
-	 * and renamed over it once every one is written. If one cannot be written,
-	 * what was written goes, and so do the folders that were not there.
+	 * one there was, all or none (R-2.5.4). Each is written in a unique
+	 * temporary directory beside its place and moved over it once every one is
+	 * written. If one cannot be written, what was written goes, and so do the
+	 * folders that this run made and are still empty.
 	 *
 	 * @param string $root The app.
 	 * @param string $kit  The kit's skills.
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
-		$fresh    = array_filter( array_map( static fn ( string $folder ): string => Disk::fresh( $root, $folder ), self::FOLDERS ) );
-		$places   = array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
-		$written  = array_map( static fn ( string $place ): bool => self::write( $root . '/' . self::staged( $place ), self::tree( $kit . '/' . basename( $place ) ) ), $places );
-		$problems = array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ), array_diff_key( $places, array_filter( $written ) ) ) );
-		$made     = array_merge( array_map( static fn ( string $place ): string => self::staged( $place ), $places ), $fresh );
-		return array() === $problems ? self::place( $root, $places ) : self::discard( $root, $made, $problems );
+		$fresh    = self::fresh( $root );
+		$places   = self::places( $kit );
+		$staged   = array_combine( $places, array_map( static fn ( string $place ): string => self::stage( $root, $place, $kit ), $places ) );
+		$problems = array_map(
+			static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ),
+			array_keys( array_filter( $staged, static fn ( string $temp ): bool => '' === $temp ) )
+		);
+		return array() === $problems ? self::place( $root, $staged ) : self::discard( $root, $staged, $fresh, $problems );
+	}
+
+	/**
+	 * Where each skill of the kit goes, in both folders.
+	 *
+	 * @param string $kit The kit's skills.
+	 * @return list<string> Their places, relative to the app.
+	 */
+	private static function places( string $kit ): array {
+		return array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
+	}
+
+	/**
+	 * Writes a skill beside its place, in a temporary directory of its own.
+	 *
+	 * @param string $root  The app.
+	 * @param string $place Its place, relative to the app.
+	 * @param string $kit   The kit's skills.
+	 * @return string The temporary directory, or nothing if it could not be written.
+	 */
+	private static function stage( string $root, string $place, string $kit ): string {
+		$temp = Disk::temporary( "{$root}/{$place}", '.tmp' );
+		$tree = self::tree( "{$kit}/" . basename( $place ) );
+		Disk::make( $temp );
+		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree );
+		$failed  = array_filter( $written, static fn ( bool $done ): bool => ! $done );
+		if ( array() === $failed ) {
+			return $temp;
+		}
+		Disk::remove( $temp );
+		return '';
 	}
 
 	/**
 	 * Puts each written skill in its place.
 	 *
-	 * @param string       $root   The app.
-	 * @param list<string> $places Their places, relative to the app.
-	 * @return list<Diagnostic> None.
+	 * @param string                $root   The app.
+	 * @param array<string, string> $staged Their places, and where each is written.
+	 * @return list<Diagnostic> The ones that could not be put.
 	 */
-	private static function place( string $root, array $places ): array {
-		array_walk(
-			$places,
-			static function ( string $place ) use ( $root ): void {
-				self::swap( $root, $place );
-			}
-		);
-		return array();
+	private static function place( string $root, array $staged ): array {
+		$failed = Disk::commit( array_combine( array_map( static fn ( string $place ): string => "{$root}/{$place}", array_keys( $staged ) ), $staged ) );
+		return array_map( static fn ( string $path ): Diagnostic => new Diagnostic( substr( $path, strlen( $root ) + 1 ), 1, 'no se pudo escribir' ), $failed );
 	}
 
 	/**
 	 * Removes what was made, and says why.
 	 *
-	 * @param string           $root     The app.
-	 * @param list<string>     $made     What was made, relative to the app.
-	 * @param list<Diagnostic> $problems Why.
+	 * @param string                $root     The app.
+	 * @param array<string, string> $staged   Their places, and where each was written.
+	 * @param list<string>          $fresh    The folders that were not there, the deepest first.
+	 * @param list<Diagnostic>      $problems Why.
 	 * @return list<Diagnostic> The same problems.
 	 */
-	private static function discard( string $root, array $made, array $problems ): array {
-		array_map( static fn ( string $path ): bool => Disk::remove( "{$root}/{$path}" ), $made );
+	private static function discard( string $root, array $staged, array $fresh, array $problems ): array {
+		Disk::discard( $staged );
+		self::prune( $root, $fresh );
 		return $problems;
+	}
+
+	/**
+	 * The folders of the two skill trees that are not there, with their
+	 * parents, the deepest first.
+	 *
+	 * @param string $root The app.
+	 * @return list<string> Paths relative to the app.
+	 */
+	private static function fresh( string $root ): array {
+		$folders = array_unique( array_merge( self::FOLDERS, array_map( dirname( ... ), self::FOLDERS ) ) );
+		$missing = array_filter( $folders, static fn ( string $folder ): bool => ! file_exists( $root . '/' . $folder ) );
+		usort( $missing, static fn ( string $a, string $b ): int => substr_count( $b, '/' ) <=> substr_count( $a, '/' ) );
+		return $missing;
+	}
+
+	/**
+	 * Removes the folders that this run made, if they are empty.
+	 *
+	 * @param string       $root  The app.
+	 * @param list<string> $fresh The folders, the deepest first.
+	 */
+	private static function prune( string $root, array $fresh ): void {
+		array_map( static fn ( string $folder ): bool => @rmdir( $root . '/' . $folder ), $fresh ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A folder that is not empty is not this run's to remove.
 	}
 
 	/**
@@ -160,57 +215,5 @@ final class Skills {
 		$differ = array_keys( array_diff_assoc( $expected, $actual ) + array_diff_assoc( $actual, $expected ) );
 		sort( $differ, SORT_STRING );
 		return array() === $differ ? array() : array( new Diagnostic( "{$place}/{$differ[0]}", 1, $message ) );
-	}
-
-	/**
-	 * Where a skill is written before it takes its place: beside it, hidden.
-	 *
-	 * @param string $place Its place, relative to the app.
-	 * @return string The other, relative to the app.
-	 */
-	private static function staged( string $place ): string {
-		return dirname( $place ) . '/.' . basename( $place ) . '.tmp';
-	}
-
-	/**
-	 * Writes the files of a skill into a directory, empty first.
-	 *
-	 * @param string                $dir  The directory.
-	 * @param array<string, string> $tree The files, by their path relative to it.
-	 * @return bool Whether every one was written.
-	 */
-	private static function write( string $dir, array $tree ): bool {
-		Disk::remove( $dir );
-		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$dir}/{$file}", $text ), array_keys( $tree ), $tree );
-		return array() === array_filter( $written, static fn ( bool $done ): bool => ! $done );
-	}
-
-	/**
-	 * Puts a written skill in its place, unless it is there already: when
-	 * one folder is the other through a link, both places are one, and the
-	 * first swap took the written skill.
-	 *
-	 * @param string $root  The app.
-	 * @param string $place Its place, relative to the app.
-	 */
-	private static function swap( string $root, string $place ): void {
-		if ( is_dir( $root . '/' . self::staged( $place ) ) ) {
-			self::replace( $root, $place );
-		}
-	}
-
-	/**
-	 * Puts a written skill in its place, and removes the one that was there.
-	 *
-	 * @param string $root  The app.
-	 * @param string $place Its place, relative to the app.
-	 */
-	private static function replace( string $root, string $place ): void {
-		$old = $root . '/' . dirname( $place ) . '/.' . basename( $place ) . '.old';
-		Disk::remove( $old );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A place with nothing in it has nothing to move away.
-		@rename( "{$root}/{$place}", $old );
-		rename( $root . '/' . self::staged( $place ), "{$root}/{$place}" );
-		Disk::remove( $old );
 	}
 }

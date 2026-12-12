@@ -95,7 +95,7 @@ final class SkillsTest extends TestCase {
 		symlink( '../../.agents/skills/uno', $root . '/.claude/skills/uno' );
 		symlink( '../../../fuera', $root . '/.agents/skills/uno/enlace' );
 		$this->assertSame( array(), Skills::sync( $root, self::kit() ) );
-		$skill = array(
+		$skill     = array(
 			'dos'                 => '(dir)',
 			'dos/SKILL.md'        => "dos\n",
 			'propia'              => '(dir)',
@@ -105,7 +105,15 @@ final class SkillsTest extends TestCase {
 			'uno/references'      => '(dir)',
 			'uno/references/z.md' => "z\n",
 		);
-		$this->assertSame( array( 'README.md' => "Las del aplicativo.\n" ) + $skill, TempDir::files( $root . '/.agents/skills' ) );
+		$leftovers = array(
+			'.dos.tmp'      => '(dir)',
+			'.uno.old'      => '(dir)',
+			'.uno.old/a.md' => "de una vez anterior\n",
+			'.uno.tmp'      => '(dir)',
+			'.uno.tmp/a.md' => "de una vez anterior\n",
+			'README.md'     => "Las del aplicativo.\n",
+		);
+		$this->assertSame( $leftovers + $skill, TempDir::files( $root . '/.agents/skills' ), 'lo que dejó otra ejecución no es de esta' );
 		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
 		$this->assertSame( array( 'a.md' => "a\n" ), TempDir::files( $root . '/fuera' ) );
 		$this->assertSame( array(), Skills::check( $root, self::kit() ) );
