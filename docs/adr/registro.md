@@ -39,3 +39,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0013](ADR-0013-el-kit-lleva-las-skills-de-terceros-que-comparten-los-aplicativos.md) | El kit lleva las skills de terceros que comparten los aplicativos y las actualiza cada semana | Propuesta |
 | [ADR-0014](ADR-0014-el-aplicativo-llama-al-kit-por-etiqueta.md) | El aplicativo llama al workflow del kit por etiqueta y Dependabot solo mezcla sus parches | Propuesta |
 | [ADR-0015](ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md) | La publicación pasa la puerta de ci.yml sobre la etiqueta antes de crear la Release | Propuesta |
+| [ADR-0016](ADR-0016-una-closure-de-src-no-lleva-ramas.md) | Una closure de src/ no lleva ramas: se extraen a un método con nombre | Propuesta |

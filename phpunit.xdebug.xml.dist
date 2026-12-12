@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory="build/phpunit-cache"
+         executionOrder="random"
+         beStrictAboutOutputDuringTests="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnIncomplete="true"
+         failOnSkipped="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         failOnEmptyTestSuite="true">
+    <!-- R-13.1.4: risky, incomplete and skipped tests fail the run. -->
+    <!-- La suite xdebug lee datos reales de Xdebug, así que corre aparte, en un
+         paso de CI que carga la extensión (R-13.1.2, ADR-0016). -->
+    <testsuites>
+        <testsuite name="xdebug">
+            <directory>tests/Xdebug</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

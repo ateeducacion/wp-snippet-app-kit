@@ -11,6 +11,7 @@
     "require-dev": {
         "infection/infection": "^0.35",
         "justinrainbow/json-schema": "^6.16",
+        "nikic/php-parser": "^5.10",
         "phpcompatibility/phpcompatibility-wp": "^2.1",
         "phpmd/phpmd": "^3.0",
         "phpstan/phpstan": "^2.4",

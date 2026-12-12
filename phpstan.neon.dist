@@ -11,6 +11,7 @@ parameters:
 	# PhpToken::tokenize() returns a list; PHPStan's own stub says array.
 	stubFiles:
 		- tests/Support/PhpToken.stub
+		- tests/Support/Xdebug.stub
 	# WordPress and Code Snippets are not installed here: the adapter and the
 	# wordpress suite call only what this file declares.
 	scanFiles:
@@ -20,6 +21,7 @@ parameters:
 			- tests/Support/WordPress.stub
 		analyseAndScan:
 			- tests/Support/PhpToken.stub
+			- tests/Support/Xdebug.stub
 			# Fixtures are data: apps' code and third-party files. The script
 			# that refreshes the golden ones is code, and it is analysed.
 			- tests/fixtures/apps

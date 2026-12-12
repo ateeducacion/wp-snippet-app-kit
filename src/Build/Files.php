@@ -78,9 +78,20 @@ final class Files {
 	 * @return array<int, string> Their names, in no order, or none if it does not exist.
 	 */
 	public static function names( string $dir ): array {
-		$names = array_filter( self::entries( $dir ), static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name ) );
+		$names = array_filter( self::entries( $dir ), static fn ( string $name ): bool => self::visible( $dir, $name ) );
 		sort( $names, SORT_STRING );
 		return $names;
+	}
+
+	/**
+	 * Whether an entry of a directory is a file that is not hidden.
+	 *
+	 * @param string $dir  The directory.
+	 * @param string $name The entry's name.
+	 * @return bool True if it is.
+	 */
+	private static function visible( string $dir, string $name ): bool {
+		return ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name );
 	}
 
 	/**
