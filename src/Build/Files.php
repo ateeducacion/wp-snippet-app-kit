@@ -130,29 +130,56 @@ final class Files {
 		$count  = count( $parts );
 		$prefix = $base;
 		for ( $i = 0; $i < $count; $i++ ) {
-			$part = $parts[ $i ];
-			if ( '' === $part || '.' === $part ) {
-				continue;
-			}
-			if ( '..' === $part ) {
-				$prefix = dirname( $prefix );
-				if ( $base !== $prefix && ! str_starts_with( $prefix, $base . '/' ) ) {
-					return '';
-				}
-				continue;
-			}
-			$next = $prefix . '/' . $part;
-			if ( ! file_exists( $next ) && ! is_link( $next ) ) {
-				$prefix = $next;
-				continue;
-			}
-			$real = realpath( $next );
-			if ( false === $real || ( $base !== $real && ! str_starts_with( $real, $base . '/' ) ) ) {
+			$prefix = self::resolve( $base, $prefix, $parts[ $i ] );
+			if ( '' === $prefix ) {
 				return '';
 			}
-			$prefix = $real;
 		}
 		return $prefix;
+	}
+
+	/**
+	 * One part of a path, under a base: the part itself, the parent for
+	 * `..`, or the link's target.
+	 *
+	 * @param string $base   A real absolute path of a directory.
+	 * @param string $prefix What the earlier parts resolved to.
+	 * @param string $part   The next part.
+	 * @return string What it resolves to, or '' if it leaves the base.
+	 */
+	private static function resolve( string $base, string $prefix, string $part ): string {
+		if ( '' === $part || '.' === $part ) {
+			return $prefix;
+		}
+		if ( '..' === $part ) {
+			return self::up( $base, $prefix );
+		}
+		$next = $prefix . '/' . $part;
+		return ! file_exists( $next ) && ! is_link( $next ) ? $next : self::target( $base, $next );
+	}
+
+	/**
+	 * The parent of a resolved path, if it is still under the base.
+	 *
+	 * @param string $base   A real absolute path of a directory.
+	 * @param string $prefix A path under it.
+	 * @return string The parent, or '' if it leaves the base.
+	 */
+	private static function up( string $base, string $prefix ): string {
+		$up = dirname( $prefix );
+		return $base === $up || str_starts_with( $up, $base . '/' ) ? $up : '';
+	}
+
+	/**
+	 * What a path that is there resolves to, if it is still under the base.
+	 *
+	 * @param string $base A real absolute path of a directory.
+	 * @param string $next The path.
+	 * @return string Its target, or '' if it leaves the base or cannot be resolved.
+	 */
+	private static function target( string $base, string $next ): string {
+		$real = realpath( $next );
+		return false === $real || ( $base !== $real && ! str_starts_with( $real, $base . '/' ) ) ? '' : $real;
 	}
 
 	/**

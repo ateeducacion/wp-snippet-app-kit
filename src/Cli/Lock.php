@@ -1,0 +1,66 @@
+<?php
+/**
+ * The lock of a project, so its commands do not write at once.
+ *
+ * @package SnippetAppKit
+ */
+
+declare(strict_types=1);
+
+namespace SnippetAppKit\Cli;
+
+/**
+ * An exclusive lock of a project, by a file in the temporary directory.
+ *
+ * It serializes the kit's own commands. A process with unrestricted access to
+ * the disk can still ignore it, and that is not what it protects from.
+ */
+final class Lock {
+
+	/**
+	 * Takes the lock of a project, waiting for another process to release it.
+	 *
+	 * The lock is a file in the temporary directory, named after the real path
+	 * of the project: every command of the project finds it and nothing is
+	 * added to the project. It is never removed: a lock file that disappears
+	 * while another process waits on it would let two in.
+	 *
+	 * @param string $root The project.
+	 * @return resource The lock, to give to release().
+	 * @throws \RuntimeException If it cannot be taken.
+	 */
+	public static function acquire( string $root ) {
+		$path = self::path( $root );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A lock that cannot be opened is a diagnostic.
+		$handle = @fopen( $path, 'c' );
+		if ( false === $handle ) {
+			throw new \RuntimeException( 'no se puede abrir el bloqueo ' . $path );
+		}
+		if ( ! flock( $handle, LOCK_EX ) ) {
+			fclose( $handle );
+			throw new \RuntimeException( 'no se puede bloquear ' . $path );
+		}
+		return $handle;
+	}
+
+	/**
+	 * The lock file of a project.
+	 *
+	 * @param string $root The project.
+	 * @return string Its path.
+	 */
+	public static function path( string $root ): string {
+		$real = realpath( $root );
+		return sys_get_temp_dir() . '/snippet-app-' . hash( 'sha256', false === $real ? $root : $real ) . '.lock';
+	}
+
+	/**
+	 * Releases a lock.
+	 *
+	 * @param resource $handle The lock.
+	 */
+	public static function release( $handle ): void {
+		flock( $handle, LOCK_UN );
+		fclose( $handle );
+	}
+}

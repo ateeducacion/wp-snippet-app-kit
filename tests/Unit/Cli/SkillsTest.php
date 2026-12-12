@@ -129,7 +129,7 @@ final class SkillsTest extends TestCase {
 		$root   = TempDir::project( array( '.claude/skills/dos' => "un fichero\n" ) );
 		$before = TempDir::files( $root );
 		$this->assertSame(
-			array( '.claude/skills/dos:1: es un fichero, y no se sustituye por un directorio' ),
+			array( '.claude/skills/dos:1: no se puede poner un directorio sobre un fichero' ),
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
 		);
 		$this->assertSame( $before, TempDir::files( $root ) );

@@ -171,7 +171,7 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/snippets/app.php/inside.txt', 'inside' );
 		$temp = Disk::stage( $root . '/snippets/other.php', 'bundle' );
 		$this->assertSame(
-			array( array( $root . '/snippets/app.php', 'es un directorio, y no se sustituye por un fichero' ) ),
+			array( array( $root . '/snippets/app.php', 'no se puede poner un fichero sobre un directorio' ) ),
 			Disk::commit( array( $root . '/snippets/app.php' => $temp ) )
 		);
 		$this->assertSame( 'inside', (string) file_get_contents( $root . '/snippets/app.php/inside.txt' ) );
@@ -187,7 +187,7 @@ final class DiskTest extends TestCase {
 		mkdir( $root . '/stage' );
 		file_put_contents( $root . '/stage/x', 'x' );
 		$this->assertSame(
-			array( array( $root . '/skill.txt', 'es un fichero, y no se sustituye por un directorio' ) ),
+			array( array( $root . '/skill.txt', 'no se puede poner un directorio sobre un fichero' ) ),
 			Disk::commit( array( $root . '/skill.txt' => $root . '/stage' ) )
 		);
 		$this->assertSame( 'old', (string) file_get_contents( $root . '/skill.txt' ) );
@@ -203,7 +203,7 @@ final class DiskTest extends TestCase {
 		$temp = Disk::stage( $root . '/a.txt', 'a' );
 		$this->assertSame( array( array( $root, 'el destino contiene al temporal' ) ), Disk::commit( array( $root => $temp ) ) );
 		$temp = Disk::stage( $root . '/a.txt', 'a' );
-		$this->assertSame( array( array( $root . '/fifo', 'no es un fichero, un directorio ni un enlace' ) ), Disk::commit( array( $root . '/fifo' => $temp ) ) );
+		$this->assertSame( array( array( $root . '/fifo', 'no se puede poner un fichero sobre otra cosa' ) ), Disk::commit( array( $root . '/fifo' => $temp ) ) );
 		$temp = Disk::stage( $root . '/a.txt', 'a' );
 		$this->assertSame( array( array( '', 'no hay nada que poner' ) ), Disk::commit( array( '' => $temp ) ) );
 	}

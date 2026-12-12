@@ -119,7 +119,7 @@ final class Application {
 	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills ): array {
 		$lock = null;
 		try {
-			$lock = self::locks( $args ) ? Disk::lock( $root ) : null;
+			$lock = self::locks( $args ) ? Lock::acquire( $root ) : null;
 			return match ( $args ) {
 				array( 'help' ) => array( 0, self::USAGE, '' ),
 				array( 'bundle' ) => self::bundle( $root, $pack, false ),
@@ -134,7 +134,7 @@ final class Application {
 			return array( 3, '', 'snippet-app: error interno del kit: ' . $broken->getMessage() . "\n" );
 		} finally {
 			if ( null !== $lock ) {
-				Disk::unlock( $lock );
+				Lock::release( $lock );
 			}
 		}
 	}
@@ -259,17 +259,7 @@ final class Application {
 	private static function lint( string $output, string $temp ): array {
 		exec( escapeshellarg( PHP_BINARY ) . ' -n -d log_errors=0 -l ' . escapeshellarg( $temp ), $lines, $code ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- R-4.5.1: php -l with the PHP that runs the CLI.
 		$text = implode( "\n", $lines );
-		return 0 === $code ? array() : array( new Diagnostic( $output, self::line( $text ), 'no pasa php -l: ' . preg_replace( '/^.*?error: +| in ' . preg_quote( $temp, '/' ) . ' on line \d+.*$/s', '', $text ) ) );
-	}
-
-	/**
-	 * The line that `php -l` names.
-	 *
-	 * @param string $text What it printed.
-	 * @return int The line, or 0 if it names none.
-	 */
-	private static function line( string $text ): int {
-		return (int) preg_replace( '/^.*? on line (\d+).*$/s', '$1', $text );
+		return 0 === $code ? array() : array( new Diagnostic( $output, (int) preg_replace( '/^.*? on line (\d+).*$/s', '$1', $text ), 'no pasa php -l: ' . preg_replace( '/^.*?error: +| in ' . preg_quote( $temp, '/' ) . ' on line \d+.*$/s', '', $text ) ) );
 	}
 
 	/**

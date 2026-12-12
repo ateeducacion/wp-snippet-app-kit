@@ -353,10 +353,18 @@ const MUTANTS = array(
 	array(
 		'name'   => 'el bloqueo del proyecto no espera',
 		'breaks' => 'R-2.5.4',
-		'file'   => 'src/Cli/Disk.php',
+		'file'   => 'src/Cli/Lock.php',
 		'from'   => 'flock( $handle, LOCK_EX )',
 		'to'     => 'true',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\LockTest::test_two_commands_do_not_write_at_once' ),
+	),
+	array(
+		'name'   => 'un fichero se pone sobre un directorio',
+		'breaks' => 'R-2.5.4',
+		'file'   => 'src/Cli/Place.php',
+		'from'   => "'dir'  => array( 'dir' ),",
+		'to'     => "'dir'  => array( 'file', 'dir' ),",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\DiskTest::test_a_directory_is_not_replaced_by_a_file' ),
 	),
 	array(
 		'name'   => 'skills:check no compara las dos copias de una skill del aplicativo',

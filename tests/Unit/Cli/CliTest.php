@@ -397,7 +397,7 @@ final class CliTest extends TestCase {
 		mkdir( $root . '/snippets/eje-app.php' );
 		file_put_contents( $root . '/snippets/eje-app.php/keep.txt', 'keep' );
 		$before = self::files( $root );
-		$this->assertSame( array( 1, '', "snippets/eje-app.php:1: es un directorio, y no se sustituye por un fichero\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( array( 1, '', "snippets/eje-app.php:1: no se puede poner un fichero sobre un directorio\n" ), self::cli( array( 'bundle' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
 	}
 

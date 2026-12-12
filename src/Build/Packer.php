@@ -71,11 +71,11 @@ final class Packer {
 				if ( isset( $firsts[ $path ] ) ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
 				}
-				$parents = array_keys( array_filter( $firsts, static fn ( int $j, string $other ): bool => str_starts_with( $path, $other . '/' ), ARRAY_FILTER_USE_BOTH ) );
+				$parents = array_values( array_filter( array_keys( $firsts ), static fn ( string $other ): bool => str_starts_with( $path, $other . '/' ) ) );
 				if ( array() !== $parents ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $parents[0] ], 'output' ) . ', y no son dos ficheros' );
 				}
-				$children = array_keys( array_filter( $firsts, static fn ( int $j, string $other ): bool => str_starts_with( $other, $path . '/' ), ARRAY_FILTER_USE_BOTH ) );
+				$children = array_values( array_filter( array_keys( $firsts ), static fn ( string $other ): bool => str_starts_with( $other, $path . '/' ) ) );
 				if ( array() !== $children ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'contiene la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $children[0] ], 'output' ) . ', y no son dos ficheros' );
 				}
