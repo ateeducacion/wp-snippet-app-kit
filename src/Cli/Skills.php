@@ -70,7 +70,10 @@ final class Skills {
 		if ( array() !== $unsafe ) {
 			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
 		}
-		$stages   = array_map( static fn ( string $base, string $place ): array => self::stage( $base, basename( $place ), $kit ), array_keys( $targets ), $targets );
+		// Every skill is read before anything is written: one that cannot be
+		// read throws while there is nothing to remove.
+		$trees    = array_map( static fn ( string $place ): array => self::tree( "{$kit}/" . basename( $place ) ), $targets );
+		$stages   = array_map( self::stage( ... ), array_keys( $targets ), $trees );
 		$staged   = array_combine( array_keys( $targets ), array_column( $stages, 0 ) );
 		$written  = array_combine( array_keys( $targets ), array_column( $stages, 1 ) );
 		$problems = array_map( static fn ( string $base ): Diagnostic => new Diagnostic( $targets[ $base ], 1, 'no se pudo escribir' ), array_keys( array_filter( $written, static fn ( bool $done ): bool => ! $done ) ) );
@@ -90,19 +93,17 @@ final class Skills {
 	/**
 	 * Writes a skill beside its place, in a temporary directory of its own.
 	 *
-	 * @param string $base  Its place, confined to the app.
-	 * @param string $skill The skill's name.
-	 * @param string $kit   The kit's skills.
+	 * @param string                $base Its place, confined to the app.
+	 * @param array<string, string> $tree Its files, already read.
 	 * @return array{string, bool} The temporary directory, and whether all of it was written.
 	 */
-	private static function stage( string $base, string $skill, string $kit ): array {
+	private static function stage( string $base, array $tree ): array {
 		$temp = Disk::temporary( $base, '.tmp' );
 		if ( ! Disk::make( $temp ) ) {
 			return array( '', false );
 		}
-		$tree    = self::tree( "{$kit}/{$skill}" );
-		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree );
-		return array( $temp, array() === array_filter( $written, static fn ( bool $done ): bool => ! $done ) );
+		$failures = array_filter( array_map( static fn ( string $file, string $text ): string => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree ) );
+		return array( $temp, array() === $failures );
 	}
 
 	/**

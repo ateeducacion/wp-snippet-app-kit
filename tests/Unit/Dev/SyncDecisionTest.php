@@ -113,6 +113,11 @@ final class SyncDecisionTest extends TestCase {
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
 				array( 'activate(3)', 'rejected()', 'force(3)' ),
 			),
+			'same, inactive, force throws'        => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ), force_throws: true ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'rejected()', 'force(3)' ),
+			),
 			'same, inactive, forced but inactive' => array(
 				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ), active_after: false ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),

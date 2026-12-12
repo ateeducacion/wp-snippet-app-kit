@@ -51,6 +51,7 @@ final class FakePlugin implements Plugin {
 	 * @param list<string>                $rejections What rejected() takes as the validator's.
 	 * @param bool                        $throws     Whether activate() throws.
 	 * @param bool                        $active_after What active() says after an activation.
+	 * @param bool                        $force_throws Whether force() throws.
 	 */
 	public function __construct(
 		private array $stored = array(),
@@ -62,7 +63,8 @@ final class FakePlugin implements Plugin {
 		private array $verdicts = array(),
 		private array $rejections = array(),
 		private bool $throws = false,
-		private bool $active_after = true
+		private bool $active_after = true,
+		private bool $force_throws = false
 	) {}
 
 	/**
@@ -120,9 +122,13 @@ final class FakePlugin implements Plugin {
 	 *
 	 * @param int $id The snippet.
 	 * @return bool What it was told.
+	 * @throws \RuntimeException If it was told to.
 	 */
 	public function force( int $id ): bool {
-		$this->calls[]   = "force({$id})";
+		$this->calls[] = "force({$id})";
+		if ( $this->force_throws ) {
+			throw new \RuntimeException( 'no se pudo forzar' );
+		}
 		$this->activated = true;
 		return $this->forced;
 	}

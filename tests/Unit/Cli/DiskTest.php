@@ -11,6 +11,7 @@ namespace SnippetAppKit\Tests\Unit\Cli;
 
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Cli\Disk;
+use SnippetAppKit\Tests\Support\FaultyStream;
 use SnippetAppKit\Tests\Support\TempDir;
 
 /**
@@ -29,21 +30,21 @@ final class DiskTest extends TestCase {
 	 */
 	public function test_put(): void {
 		$root = TempDir::create();
-		$this->assertTrue( Disk::put( $root . '/a/b/c.txt', 'c' ) );
+		$this->assertSame( '', Disk::put( $root . '/a/b/c.txt', 'c' ) );
 		$this->assertSame( 'c', (string) file_get_contents( $root . '/a/b/c.txt' ) );
-		$this->assertTrue( Disk::put( $root . '/a/b/c.txt', 'otra' ) );
+		$this->assertSame( '', Disk::put( $root . '/a/b/c.txt', 'otra' ) );
 		$this->assertSame( 'otra', (string) file_get_contents( $root . '/a/b/c.txt' ) );
 		file_put_contents( $root . '/a/b/d.txt', 'not a directory' );
-		$this->assertFalse( Disk::put( $root . '/a/b/d.txt/e.txt', 'e' ) );
+		$this->assertSame( 'no se pudo escribir', Disk::put( $root . '/a/b/d.txt/e.txt', 'e' ) );
 		mkdir( $root . '/dir' );
 		file_put_contents( $root . '/dir/x', 'x' );
-		$this->assertFalse( Disk::put( $root . '/dir', 'a file cannot go over a directory' ) );
+		$this->assertSame( 'no se pudo escribir', Disk::put( $root . '/dir', 'a file cannot go over a directory' ) );
 		$this->assertSame( array( 'x' ), self::names( $root . '/dir' ) );
 		mkdir( $root . '/readonly' );
 		chmod( $root . '/readonly', 0555 );
 		try {
 			if ( ! is_writable( $root . '/readonly' ) ) {
-				$this->assertFalse( Disk::put( $root . '/readonly/a.txt', 'a' ) );
+				$this->assertSame( 'no se pudo escribir', Disk::put( $root . '/readonly/a.txt', 'a' ) );
 			}
 		} finally {
 			chmod( $root . '/readonly', 0755 );
@@ -71,20 +72,20 @@ final class DiskTest extends TestCase {
 	 */
 	public function test_stage(): void {
 		$root = TempDir::create();
-		$temp = Disk::stage( $root . '/snippets/app.php', 'bundle' );
+		$temp = Disk::stage( $root . '/snippets/app.php', 'bundle' )[0];
 		$this->assertSame( 'bundle', (string) file_get_contents( $temp ) );
 		$this->assertSame( $root . '/snippets', dirname( $temp ) );
 		file_put_contents( $root . '/snippets/other.php', 'x' );
 		file_put_contents( $root . '/blocked', 'x' );
-		$this->assertSame( '', Disk::stage( $root . '/blocked/app.php', 'bundle' ) );
+		$this->assertSame( '', Disk::stage( $root . '/blocked/app.php', 'bundle' )[0] );
 
 		mkdir( $root . '/readonly' );
 		chmod( $root . '/readonly', 0555 );
 		try {
 			if ( is_writable( $root . '/readonly' ) ) {
-				$this->assertNotSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' ) );
+				$this->assertNotSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' )[0] );
 			} else {
-				$this->assertSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' ) );
+				$this->assertSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' )[0] );
 				$this->assertSame( array(), self::names( $root . '/readonly' ), 'the temporary of a failed write is removed' );
 			}
 		} finally {
@@ -104,8 +105,8 @@ final class DiskTest extends TestCase {
 			)
 		);
 		$staged = array(
-			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'new a' ),
-			$root . '/b.txt' => Disk::stage( $root . '/b.txt', 'new b' ),
+			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'new a' )[0],
+			$root . '/b.txt' => Disk::stage( $root . '/b.txt', 'new b' )[0],
 		);
 		$this->assertSame( array(), Disk::commit( $staged ) );
 		$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
@@ -119,7 +120,7 @@ final class DiskTest extends TestCase {
 	public function test_a_link_is_replaced(): void {
 		$root = TempDir::project( array( 'target.txt' => 'target' ) );
 		symlink( $root . '/target.txt', $root . '/link.txt' );
-		$temp = Disk::stage( $root . '/link.txt', 'new' );
+		$temp = Disk::stage( $root . '/link.txt', 'new' )[0];
 		$this->assertSame( array(), Disk::commit( array( $root . '/link.txt' => $temp ) ) );
 		$this->assertFalse( is_link( $root . '/link.txt' ) );
 		$this->assertSame( 'new', (string) file_get_contents( $root . '/link.txt' ) );
@@ -141,7 +142,7 @@ final class DiskTest extends TestCase {
 		file_put_contents( $temp . '/new.txt', 'new' );
 		$staged = array(
 			$root . '/x'       => $temp,
-			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' ),
+			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' )[0],
 		);
 		chmod( $root . '/y', 0555 );
 		try {
@@ -169,7 +170,7 @@ final class DiskTest extends TestCase {
 		$root = TempDir::project( array( 'snippets/keep.txt' => 'keep' ) );
 		mkdir( $root . '/snippets/app.php' );
 		file_put_contents( $root . '/snippets/app.php/inside.txt', 'inside' );
-		$temp = Disk::stage( $root . '/snippets/other.php', 'bundle' );
+		$temp = Disk::stage( $root . '/snippets/other.php', 'bundle' )[0];
 		$this->assertSame(
 			array( array( $root . '/snippets/app.php', 'no se puede poner un fichero sobre un directorio' ) ),
 			Disk::commit( array( $root . '/snippets/app.php' => $temp ) )
@@ -200,11 +201,11 @@ final class DiskTest extends TestCase {
 	public function test_other_kinds_are_rejected(): void {
 		$root = TempDir::create();
 		posix_mkfifo( $root . '/fifo', 0600 );
-		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
 		$this->assertSame( array( array( $root, 'el destino contiene al temporal' ) ), Disk::commit( array( $root => $temp ) ) );
-		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
 		$this->assertSame( array( array( $root . '/fifo', 'no se puede poner un fichero sobre otra cosa' ) ), Disk::commit( array( $root . '/fifo' => $temp ) ) );
-		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
 		$this->assertSame( array( array( '', 'no hay nada que poner' ) ), Disk::commit( array( '' => $temp ) ) );
 	}
 
@@ -219,8 +220,8 @@ final class DiskTest extends TestCase {
 				'b.txt' => 'old b',
 			)
 		);
-		$temp = Disk::stage( $root . '/a.txt', 'new a' );
-		$gone = Disk::stage( $root . '/b.txt', 'new b' );
+		$temp = Disk::stage( $root . '/a.txt', 'new a' )[0];
+		$gone = Disk::stage( $root . '/b.txt', 'new b' )[0];
 		unlink( $gone );
 		$this->assertSame(
 			array( array( $root . '/b.txt', 'no hay nada que poner' ) ),
@@ -248,8 +249,8 @@ final class DiskTest extends TestCase {
 			)
 		);
 		$staged = array(
-			$root . '/a/a.txt' => Disk::stage( $root . '/a/a.txt', 'new a' ),
-			$root . '/b/b.txt' => Disk::stage( $root . '/b/b.txt', 'new b' ),
+			$root . '/a/a.txt' => Disk::stage( $root . '/a/a.txt', 'new a' )[0],
+			$root . '/b/b.txt' => Disk::stage( $root . '/b/b.txt', 'new b' )[0],
 		);
 		chmod( $root . '/b', 0555 );
 		try {
@@ -271,8 +272,8 @@ final class DiskTest extends TestCase {
 	public function test_commit_removes_a_new_file(): void {
 		$root   = TempDir::create();
 		$staged = array(
-			$root . '/nuevo.txt'  => Disk::stage( $root . '/nuevo.txt', 'nuevo' ),
-			$root . '/b/otro.txt' => Disk::stage( $root . '/b/otro.txt', 'otro' ),
+			$root . '/nuevo.txt'  => Disk::stage( $root . '/nuevo.txt', 'nuevo' )[0],
+			$root . '/b/otro.txt' => Disk::stage( $root . '/b/otro.txt', 'otro' )[0],
 		);
 		chmod( $root . '/b', 0555 );
 		try {
@@ -302,16 +303,16 @@ final class DiskTest extends TestCase {
 		file_put_contents( $temp . '/locked/inside.txt', 'inside' );
 		$staged = array(
 			$root . '/x'       => $temp,
-			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' ),
+			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' )[0],
 		);
 		chmod( $root . '/y', 0555 );
 		chmod( $temp . '/locked', 0555 );
 		try {
 			$problems = Disk::commit( $staged );
-			$restore  = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'no se pudo restaurar' ) ) );
+			$restore  = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'que sigue en' ) ) );
 			$this->assertCount( 1, $restore );
 			$this->assertSame( $root . '/x', $restore[0][0] );
-			$this->assertSame( 1, preg_match( '/lo anterior, que sigue en (.+)$/', $restore[0][1], $matches ) );
+			$this->assertSame( 1, preg_match( '/^no se pudo quitar lo nuevo para restaurar lo anterior, que sigue en (.+)$/', $restore[0][1], $matches ) );
 			$backup = $matches[1] ?? '';
 			$this->assertNotSame( '', $backup );
 			$this->assertDirectoryExists( $backup );
@@ -354,13 +355,127 @@ final class DiskTest extends TestCase {
 	}
 
 	/**
+	 * A write that stops halfway, as on a full disk, removes its temporary
+	 * file, and names it when that cannot be removed either; a rename that
+	 * fails removes it too. Nothing is ever put in place.
+	 */
+	public function test_a_failed_write_removes_its_temporary(): void {
+		$root = TempDir::create();
+		FaultyStream::on();
+		try {
+			FaultyStream::$short_write = true;
+			$this->assertSame( 'no se pudo escribir', Disk::put( "faulty://{$root}/a.txt", 'abcdef' ) );
+			$this->assertSame( array( '', 'no se pudo escribir' ), Disk::stage( "faulty://{$root}/b.txt", 'abcdef' ) );
+			$this->assertSame( array(), self::names( $root ) );
+
+			FaultyStream::$fail_unlink = true;
+			$problem                   = Disk::put( "faulty://{$root}/a.txt", 'abcdef' );
+			$this->assertSame( 1, preg_match( '/^no se pudo escribir, y quedó el temporal faulty:\/\/(.+) sin borrar$/', $problem, $matches ) );
+			$this->assertNotSame( 'abcdef', (string) file_get_contents( $matches[1] ?? '' ), 'the temporary that is left is the partial one' );
+			unlink( $matches[1] ?? '' );
+
+			FaultyStream::$short_write = false;
+			FaultyStream::$fail_unlink = false;
+			FaultyStream::$fail_rename = true;
+			$this->assertSame( 'no se pudo escribir', Disk::put( "faulty://{$root}/a.txt", 'abcdef' ) );
+			$this->assertSame( array(), self::names( $root ) );
+		} finally {
+			FaultyStream::off();
+		}
+	}
+
+	/**
+	 * A file whose replacement fails before it changes keeps no backup: the
+	 * backup is another name of the same file, which a rename of one over
+	 * the other would keep, so it is removed instead.
+	 */
+	public function test_a_failed_replacement_leaves_no_backup(): void {
+		$root = TempDir::project(
+			array(
+				'a.txt' => 'old a',
+				'b.txt' => 'old b',
+			)
+		);
+		$temp = Disk::stage( $root . '/a.txt', 'new' )[0];
+		// The second rename finds the temporary gone, after the destination
+		// has its backup.
+		$problems = Disk::commit(
+			array(
+				$root . '/a.txt' => $temp,
+				$root . '/b.txt' => $temp,
+			)
+		);
+		$this->assertSame( array( array( $root . '/b.txt', 'no se pudo poner' ) ), $problems );
+		$this->assertSame( 'old a', (string) file_get_contents( $root . '/a.txt' ) );
+		$this->assertSame( 'old b', (string) file_get_contents( $root . '/b.txt' ) );
+		$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ), 'no backup or temporary is left' );
+	}
+
+	/**
+	 * A directory that cannot be moved aside is not replaced, and nothing
+	 * else changes.
+	 */
+	public function test_a_directory_that_cannot_be_moved_aside(): void {
+		$root = TempDir::project( array( 'ro/x/SKILL.md' => 'old x' ) );
+		$temp = $root . '/staged';
+		mkdir( $temp );
+		file_put_contents( $temp . '/new.txt', 'new' );
+		chmod( $root . '/ro', 0555 );
+		try {
+			if ( is_writable( $root . '/ro' ) ) {
+				// Root moves it anyway: there is no failure to check.
+				$this->assertSame( array(), Disk::commit( array( $root . '/ro/x' => $temp ) ) );
+				return;
+			}
+			$this->assertSame( array( array( $root . '/ro/x', 'no se pudo apartar lo anterior' ) ), Disk::commit( array( $root . '/ro/x' => $temp ) ) );
+			$this->assertSame( array( 'ro', 'ro/x', 'ro/x/SKILL.md' ), self::names( $root ) );
+		} finally {
+			chmod( $root . '/ro', 0755 );
+		}
+	}
+
+	/**
+	 * A new directory that a rollback cannot remove is named, not left
+	 * silently.
+	 */
+	public function test_a_new_directory_that_stays_is_reported(): void {
+		$root = TempDir::create();
+		$temp = $root . '/staged';
+		mkdir( $temp . '/locked', 0777, true );
+		file_put_contents( $temp . '/locked/inside.txt', 'inside' );
+		mkdir( $root . '/b' );
+		$staged = array(
+			$root . '/nuevo'      => $temp,
+			$root . '/b/otro.txt' => Disk::stage( $root . '/b/otro.txt', 'otro' )[0],
+		);
+		chmod( $root . '/b', 0555 );
+		chmod( $temp . '/locked', 0555 );
+		try {
+			if ( is_writable( $root . '/b' ) ) {
+				// Root writes anyway: there is no failure to check.
+				$this->assertSame( array(), Disk::commit( $staged ) );
+				return;
+			}
+			$problems = Disk::commit( $staged );
+			$this->assertSame( $root . '/b/otro.txt', $problems[0][0] );
+			$this->assertContains( array( $root . '/nuevo', 'no se pudo quitar lo nuevo' ), $problems );
+		} finally {
+			chmod( $root . '/b', 0755 );
+			if ( is_dir( $root . '/nuevo/locked' ) ) {
+				chmod( $root . '/nuevo/locked', 0755 );
+			}
+			array_map( 'unlink', self::entries( $root . '/b', '.', '.tmp' ) );
+		}
+	}
+
+	/**
 	 * Discarding removes only the temporary paths it is given, and names the
 	 * ones it cannot remove.
 	 */
 	public function test_discard(): void {
 		$root   = TempDir::create();
 		$staged = array(
-			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'a' ),
+			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'a' )[0],
 			$root . '/b.txt' => '',
 		);
 		file_put_contents( $root . '/otro.tmp', 'another process' );

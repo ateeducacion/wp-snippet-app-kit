@@ -50,11 +50,11 @@ final class Disk {
 	 *
 	 * @param string $path The file.
 	 * @param string $text Its contents.
-	 * @return bool Whether all of it was written.
+	 * @return string What went wrong, nothing when all of it was written.
 	 */
-	public static function put( string $path, string $text ): bool {
-		$temp = self::temporary( $path, '.tmp' );
-		return self::make( dirname( $path ) ) && self::raw( $temp, $text ) && self::move( $temp, $path );
+	public static function put( string $path, string $text ): string {
+		[ $temp, $problem ] = self::stage( $path, $text );
+		return '' === $problem ? self::move( $temp, $path ) : $problem;
 	}
 
 	/**
@@ -74,11 +74,12 @@ final class Disk {
 	 *
 	 * @param string $path The destination.
 	 * @param string $text The contents.
-	 * @return string The temporary file, or nothing if it could not be written.
+	 * @return array{string, string} The temporary file, and what went wrong; the file is nothing when something did.
 	 */
-	public static function stage( string $path, string $text ): string {
-		$temp = self::temporary( $path, '.tmp' );
-		return self::make( dirname( $path ) ) && self::raw( $temp, $text ) ? $temp : '';
+	public static function stage( string $path, string $text ): array {
+		$temp    = self::temporary( $path, '.tmp' );
+		$problem = self::make( dirname( $path ) ) ? self::raw( $temp, $text ) : 'no se pudo escribir';
+		return array( '' === $problem ? $temp : '', $problem );
 	}
 
 	/**
@@ -115,23 +116,23 @@ final class Disk {
 	}
 
 	/**
-	 * Writes a file without a temporary one: the caller has a unique path.
+	 * Writes a new file, which no other process has: `x` refuses one that is
+	 * there. A file it made and could not fill is removed.
 	 *
-	 * @param string $path The file.
+	 * @param string $path The file, a unique path.
 	 * @param string $text Its contents.
-	 * @return bool Whether all of it was written.
+	 * @return string What went wrong, nothing when all of it was written.
 	 */
-	private static function raw( string $path, string $text ): bool {
+	private static function raw( string $path, string $text ): string {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that cannot be made is a diagnostic, and `x` never reuses another process's.
 		$handle = @fopen( $path, 'xb' );
 		if ( false === $handle ) {
-			return false;
+			return 'no se pudo escribir';
 		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A write that fails is a diagnostic.
 		$written = @fwrite( $handle, $text );
 		fclose( $handle );
-		// A partial write leaves the temporary: nothing uses it, and its name says so.
-		return strlen( $text ) === $written;
+		return strlen( $text ) === $written ? '' : self::dropped( $path );
 	}
 
 	/**
@@ -140,15 +141,21 @@ final class Disk {
 	 *
 	 * @param string $temp The temporary file.
 	 * @param string $path The destination.
-	 * @return bool Whether it was put.
+	 * @return string What went wrong, nothing when it was put.
 	 */
-	private static function move( string $temp, string $path ): bool {
+	private static function move( string $temp, string $path ): string {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A name that cannot be put is a diagnostic.
-		if ( @rename( $temp, $path ) ) {
-			return true;
-		}
-		self::remove( $temp );
-		return false;
+		return @rename( $temp, $path ) ? '' : self::dropped( $temp );
+	}
+
+	/**
+	 * Removes a temporary file that failed, and says so.
+	 *
+	 * @param string $temp The file.
+	 * @return string The failure, and the file if it could not be removed.
+	 */
+	private static function dropped( string $temp ): string {
+		return self::remove( $temp ) ? 'no se pudo escribir' : "no se pudo escribir, y quedó el temporal {$temp} sin borrar";
 	}
 
 	/**

@@ -213,11 +213,12 @@ final class Application {
 		if ( array() !== $unsafe ) {
 			return self::outcome( self::unwritten( $outputs, $unsafe, 'sale del proyecto, o no es una ruta relativa' ), '' );
 		}
-		$staged = array_map( static fn ( string $path, string $bundle ): string => Disk::stage( $path, $bundle ), $paths, $bundles );
-		$failed = array_keys( array_filter( $staged, static fn ( string $temp ): bool => '' === $temp ) );
-		return array() === $failed
+		$stages   = array_map( static fn ( string $path, string $bundle ): array => Disk::stage( $path, $bundle ), $paths, $bundles );
+		$staged   = array_column( $stages, 0 );
+		$failures = array_filter( array_column( $stages, 1 ) );
+		return array() === $failures
 			? self::linted( $outputs, $paths, $staged )
-			: self::discarded( $outputs, $staged, self::unwritten( $outputs, $failed ) );
+			: self::discarded( $outputs, $staged, array_map( static fn ( int $i, string $failure ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $failure ), array_keys( $failures ), $failures ) );
 	}
 
 	/**
@@ -228,7 +229,7 @@ final class Application {
 	 * @param string       $message What went wrong.
 	 * @return list<Diagnostic> One for each.
 	 */
-	private static function unwritten( array $outputs, array $indices, string $message = 'no se pudo escribir' ): array {
+	private static function unwritten( array $outputs, array $indices, string $message ): array {
 		return array_map( static fn ( int $i ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $message ), $indices );
 	}
 

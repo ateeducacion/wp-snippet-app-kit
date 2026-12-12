@@ -170,9 +170,10 @@ final class Place {
 		if ( @rename( $temp, $path ) ) {
 			return array( true, $backup, '' );
 		}
-		// The destination is intact: the backup goes back with a rename of the
-		// rollback, which reports it if that fails.
-		return array( false, $backup, 'no se pudo poner' );
+		// The destination is intact, and the backup is another name of the same
+		// inode: renaming it over the destination would succeed and keep both,
+		// so it is removed here, and the rollback has nothing to put back.
+		return array( false, '', '' === $backup || Disk::remove( $backup ) ? 'no se pudo poner' : "no se pudo poner, y quedó el respaldo {$backup} sin borrar" );
 	}
 
 	/**
@@ -235,13 +236,10 @@ final class Place {
 	 */
 	private static function restore( string $path, string $backup, bool $placed ): array {
 		if ( '' === $backup ) {
-			if ( $placed ) {
-				Disk::remove( $path );
-			}
-			return array();
+			return ! $placed || Disk::remove( $path ) ? array() : array( array( $path, 'no se pudo quitar lo nuevo' ) );
 		}
-		if ( is_dir( $path ) ) {
-			Disk::remove( $path );
+		if ( is_dir( $path ) && ! Disk::remove( $path ) ) {
+			return array( array( $path, "no se pudo quitar lo nuevo para restaurar lo anterior, que sigue en {$backup}" ) );
 		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A backup that cannot be put back is reported.
 		return @rename( $backup, $path ) ? array() : array( array( $path, "no se pudo restaurar lo anterior, que sigue en {$backup}" ) );

@@ -143,8 +143,9 @@ final class Init {
 	 * @return list<Diagnostic> Each file it could not write.
 	 */
 	private static function write( array $paths, array $texts ): array {
-		$written  = array_map( static fn ( string $path, string $text ): bool => Disk::put( $path, $text ), $paths, $texts );
-		$problems = array_map( static fn ( int $index ): Diagnostic => new Diagnostic( self::FILES[ $index ], 1, 'no se pudo escribir' ), array_keys( $written, false, true ) );
+		$failures = array_filter( array_map( static fn ( string $path, string $text ): string => Disk::put( $path, $text ), $paths, $texts ) );
+		$written  = array_map( static fn ( int $index ): bool => ! isset( $failures[ $index ] ), array_keys( $paths ) );
+		$problems = array_map( static fn ( int $index, string $failure ): Diagnostic => new Diagnostic( self::FILES[ $index ], 1, $failure ), array_keys( $failures ), $failures );
 		return array() === $problems ? array() : self::undo( $paths, $written, $problems );
 	}
 

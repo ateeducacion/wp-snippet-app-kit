@@ -204,6 +204,49 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
+	 * R-11.3: an app that is not there is refused, and nothing is written.
+	 */
+	public function test_sync_refuses_a_missing_app(): void {
+		$root = TempDir::create() . '/no-existe';
+		$this->assertSame(
+			array( '.agents/skills/dos:1: sale del proyecto, o no es una ruta relativa', '.claude/skills/dos:1: sale del proyecto, o no es una ruta relativa', '.agents/skills/uno:1: sale del proyecto, o no es una ruta relativa', '.claude/skills/uno:1: sale del proyecto, o no es una ruta relativa' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertFileDoesNotExist( $root );
+	}
+
+	/**
+	 * R-11.3, R-2.5.4: a skill of the kit that cannot be read stops the sync
+	 * before anything is written: no temporary directory is left, and the
+	 * skills and files that were there stay as they were.
+	 */
+	public function test_sync_reads_every_skill_before_writing(): void {
+		$root   = TempDir::project(
+			array(
+				'.agents/skills/uno/SKILL.md' => "vieja\n",
+				'.claude/notas.md'            => "notas\n",
+			)
+		);
+		$kit    = self::kit();
+		$before = TempDir::files( $root );
+		chmod( $kit . '/uno/references/z.md', 0000 );
+		try {
+			if ( is_readable( $kit . '/uno/references/z.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				$this->assertSame( array(), Skills::sync( $root, $kit ) );
+				return;
+			}
+			Skills::sync( $root, $kit );
+			$this->fail( 'an unreadable skill throws' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'no se puede leer', $e->getMessage() );
+			$this->assertSame( $before, TempDir::files( $root ) );
+		} finally {
+			chmod( $kit . '/uno/references/z.md', 0644 );
+		}
+	}
+
+	/**
 	 * R-11.3, R-2.5.4: a folder that cannot be written is one problem for
 	 * each skill, and nothing is written, not even the folders that were not
 	 * there.

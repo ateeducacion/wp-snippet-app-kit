@@ -65,6 +65,14 @@ conviene saber antes de actualizar.
   través de enlaces (los rechaza) ni fuera del aplicativo, y no borra las
   carpetas temporales ni de respaldo de otra ejecución.
 - **`init` solo borra los ficheros que escribió**, no los que se encontró en el camino.
+- **Una escritura que falla a medias, como con el disco lleno, borra su
+  temporal**, y si no puede borrarlo lo nombra en el diagnóstico.
+- **Un fichero cuya sustitución falla no deja un `.old` al lado**: el respaldo
+  era otro nombre del mismo fichero, y renombrar uno sobre otro lo dejaba.
+- **Una vuelta atrás que no puede quitar lo nuevo lo dice**, en vez de darse
+  por buena, y conserva el respaldo.
+- **`skills:sync` lee todas las skills del kit antes de escribir**: una que no
+  se puede leer ya no deja directorios temporales en el aplicativo.
 
 ### Eliminado
 
