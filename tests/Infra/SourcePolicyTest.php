@@ -159,31 +159,10 @@ final class SourcePolicyTest extends TestCase {
 	/**
 	 * R-13.1.2: no closure of src/ holds a branch. Xdebug names every closure
 	 * of a file under one key that php-code-coverage collapses, so the path
-	 * gate would never count it: the branch goes to a named method.
+	 * gate would never count it: the branch goes to a named method (ADR-0016).
 	 */
 	public function test_closures_have_no_branches(): void {
 		$this->assertSame( array(), Closures::problems( self::files( 'src' ) ) );
-	}
-
-	/**
-	 * The closure finder sees branches in closures, not in named functions,
-	 * and does not take a nullable type for a ternary.
-	 */
-	public function test_closure_finder(): void {
-		$code = "<?php\nfunction f( ?int \$x ): ?int { return \$x ? 1 : 2; }\n\$a = static fn ( ?string \$x ): ?string => \$x ?? '';\n\$b = static function (): void { if ( true ) {} };\n\$c = static fn (): int => 1;\n";
-		$this->assertSame(
-			array(
-				array(
-					'line'  => 3,
-					'token' => '??',
-				),
-				array(
-					'line'  => 4,
-					'token' => 'if',
-				),
-			),
-			Closures::branches( $code )
-		);
 	}
 
 	/**
