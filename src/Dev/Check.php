@@ -41,7 +41,7 @@ final class Check {
 		$loaded   = array_merge(
 			array(),
 			...array_map(
-				static fn ( string $kind ): array => array_map( static fn ( string $name ): array => array( self::KINDS[ $kind ] . ' ' . $name, self::exists( $plugin, $kind, $name ) ), self::names( $check, $kind ) ),
+				static fn ( string $kind ): array => array_map( static fn ( string $name ): array => array( self::KINDS[ $kind ] . ' ' . $name, self::exists( $plugin, $kind, $name ) ), $check[ $kind ] ?? array() ),
 				array_keys( self::KINDS )
 			)
 		);
@@ -52,17 +52,6 @@ final class Check {
 			array_map( static fn ( array $verdict ): string => self::verdict( $verdict ), $verdicts )
 		);
 		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es) de las de arriba.', $failed ) ), true );
-	}
-
-	/**
-	 * The names asked for one kind of `check`, or none.
-	 *
-	 * @param array<string, list<string>> $check `check` of the manifest.
-	 * @param string                      $kind  Its key.
-	 * @return list<string> The names.
-	 */
-	private static function names( array $check, string $kind ): array {
-		return $check[ $kind ] ?? array();
 	}
 
 	/**

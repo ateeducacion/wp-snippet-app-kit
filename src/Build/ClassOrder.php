@@ -33,21 +33,9 @@ final class ClassOrder {
 		return array_values(
 			array_map(
 				static fn ( array $declared ): Diagnostic => new Diagnostic( $declared[2], $declared[3], 'la clase `' . $declared[4] . '` extiende `' . $declared[1][1] . '`, que el bundle declara más abajo, en ' . $classes[ $firsts[ $declared[1][0] ] ][2] . ':' . $classes[ $firsts[ $declared[1][0] ] ][3] . '; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `' . $declared[1][1] . '` tiene que ir antes, en load-order.php o en su unidad' ),
-				array_filter( $classes, static fn ( array $declared, int $i ): bool => self::comes_late( $declared, $i, $firsts ), ARRAY_FILTER_USE_BOTH )
+				array_filter( $classes, static fn ( array $declared, int $i ): bool => ( $firsts[ $declared[1][0] ] ?? $i ) > $i, ARRAY_FILTER_USE_BOTH )
 			)
 		);
-	}
-
-	/**
-	 * Whether the parent of a class comes after it in the bundle.
-	 *
-	 * @param array{string, array{string, string}, string, int, string} $declared The class.
-	 * @param int                                                       $i        Its position among the classes.
-	 * @param array<string, int>                                        $firsts   Position of each declared class, by its full name in lower case.
-	 * @return bool True if the parent comes later.
-	 */
-	private static function comes_late( array $declared, int $i, array $firsts ): bool {
-		return ( $firsts[ $declared[1][0] ] ?? $i ) > $i;
 	}
 
 	/**

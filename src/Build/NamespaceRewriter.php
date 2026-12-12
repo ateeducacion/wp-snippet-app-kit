@@ -59,7 +59,7 @@ final class NamespaceRewriter {
 	public static function rewrite( string $code, string $space ): string {
 		$tokens  = Tokens::parse( '<?php ' . $code );
 		$changes = self::changes( $tokens, $space . '\\Kit' );
-		return implode( '', array_map( static fn ( int $i ): string => self::text( $tokens, $changes, $i ), array_slice( array_keys( $tokens ), 1 ) ) );
+		return implode( '', array_map( static fn ( int $i ): string => $changes[ $i ] ?? $tokens[ $i ]->text, array_slice( array_keys( $tokens ), 1 ) ) );
 	}
 
 	/**
@@ -111,18 +111,6 @@ final class NamespaceRewriter {
 			array_keys( $tokens )
 		);
 		return array_filter( $changes, static fn ( ?string $text ): bool => null !== $text );
-	}
-
-	/**
-	 * The text of a token: its new one, or the same.
-	 *
-	 * @param list<\PhpToken>    $tokens  Tokens.
-	 * @param array<int, string> $changes New text, by index of the token.
-	 * @param int                $i       Index of the token.
-	 * @return string Its text.
-	 */
-	private static function text( array $tokens, array $changes, int $i ): string {
-		return $changes[ $i ] ?? $tokens[ $i ]->text;
 	}
 
 	/**

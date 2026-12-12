@@ -102,7 +102,9 @@ Que solo quite la anotación de los traits y respete la de las closures. Es el
 - **Pros:** arregla la causa para todo el mundo.
 - **Contras:** no depende de este repositorio, no hay plazo, y el kit está en
   PHPUnit 12, así que la versión arreglada tardaría en llegarle. Mientras
-  tanto la puerta seguiría diciendo «100 %» sin medirlo.
+  tanto la puerta seguiría diciendo «100 %» sin medirlo. Y conservar las
+  claves puede no bastar: hay que comprobar que el análisis estático y
+  `Node\File` las incorporan a los contadores.
 
 ### Opción 4: solo documentar la limitación
 
@@ -118,9 +120,17 @@ cuenta, y `tests/Infra/SourcePolicyTest.php` rechaza una closure con rama.
 
 Es un workaround de una limitación de las herramientas de cobertura, no una
 recomendación de estilo: una closure con condiciones es PHP perfectamente
-válido. Se retira cuando php-code-coverage conserve la clave de cada closure
-(#1437) y el kit use una versión de PHPUnit que la traiga; entonces esta ADR se
+válido. Se retira cuando las ramas y caminos de las closures se cuenten de
+verdad en el informe, no solo cuando desaparezca la colisión de claves: la
+prueba es que la suite `xdebug` (`phpunit.xdebug.xml.dist`) vea contada la rama
+de una closure, no solo la del método con nombre. Entonces esta ADR se
 sustituye y la regla desaparece.
+
+La suite `xdebug` corre en un paso de CI con Xdebug cargado y comprueba dos
+cosas contra datos reales de Xdebug: que la regla rechaza exactamente las
+construcciones que Xdebug cuenta como rama, y que hoy la rama de un método con
+nombre se cuenta mientras la de una closure se pierde. Si la segunda deja de
+ser cierta, el test falla y pide retirar la regla.
 
 ## Consecuencias
 
