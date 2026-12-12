@@ -5,7 +5,7 @@ status: Propuesta
 date: 2026-12-12
 related:
   issues: [15]
-  prs: []
+  prs: [31]
   adrs: [ADR-0005, ADR-0006]
 supersedes: []
 superseded_by: []
@@ -24,23 +24,33 @@ informe `.cov` de PHPUnit (ADR-0005).
 
 Xdebug llama a cada closure `Espacio\{closure:/ruta/Fichero.php:inicio-fin}`.
 php-code-coverage 12.5.8 quita todo lo que va entre llaves al final de un
-nombre de función (`vendor/phpunit/php-code-coverage/src/Data/RawCodeCoverageData.php`,
-líneas 72 a 79): lo hace por la anotación que Xdebug pone a los métodos de los
-traits, pero también se lleva la de las closures. Todas las closures de un
-fichero quedan bajo la misma clave, `SnippetAppKit\Build\`, y cada una pisa a
-la anterior. `src/Node/File.php` de php-code-coverage solo cuenta las ramas y
-caminos de las funciones y métodos que encuentra su análisis estático, y esa
-clave no es ninguno de los dos.
+nombre de función (`src/Data/RawCodeCoverageData.php`, método
+`processXdebugPathAndBranchCoverage()`): lo hace por la anotación que Xdebug
+pone a los métodos de los traits (`Foo->bar{trait-method:…}`), pero también se
+lleva la de las closures, porque la clave empieza por el namespace y no por
+`{`. Todas las closures de un fichero quedan bajo la misma clave,
+`SnippetAppKit\Build\`, y cada una pisa a la anterior. En el namespace global
+las claves empiezan por `{closure:` y no se tocan, así que el fallo solo se ve
+dentro de un namespace.
 
-Por eso el informe guarda los datos de una sola closure por fichero, la
-última, y la puerta no los mira: hoy da «Cobertura al 100 %» aunque en
-`src/Build/Tokens.php`, línea 100, y en `src/Build/NamespaceRewriter.php`,
-línea 181, haya ramas sin recorrer. Las líneas de las closures sí se cuentan;
-lo que se pierde son las ramas y los caminos.
+`src/Node/File.php` de php-code-coverage solo cuenta las ramas y caminos de las
+funciones y métodos que encuentra su análisis estático, y esa clave no es
+ninguno de los dos. Por eso el informe guarda los datos de una sola closure
+por fichero, la última, y la puerta no los mira: daba «Cobertura al 100 %»
+aunque en `src/Build/Tokens.php`, línea 100, y en
+`src/Build/NamespaceRewriter.php`, línea 181, hubiera ramas sin recorrer. Las
+líneas de las closures sí se cuentan; lo que se pierde son las ramas y los
+caminos.
 
-En `main` de php-code-coverage sigue igual (commit `cb177f7`, de septiembre de
-2026, líneas 504 a 511 del mismo fichero), así que subir de versión no lo
+En `main` de php-code-coverage sigue igual (comprobado el 2026-12-12 en
+`processXdebugPathAndBranchCoverage()`), así que subir de versión no lo
 arregla, y el kit está en PHPUnit 12 (ADR-0006).
+
+No toda construcción que parece una rama lo es para Xdebug. Medido con Xdebug
+3.5.3 sobre PHP 8.3, con `XDEBUG_CC_BRANCH_CHECK`, sí hay rama en `if`,
+`elseif`, ternario completo, `&&`, `||`, `and`, `or`, `match`, `switch`,
+bucles y `try`/`catch`; no la hay en `??`, `?:`, `??=`, `?->`, `xor`,
+`instanceof` ni `<=>`. La regla solo prohíbe lo que Xdebug cuenta.
 
 ## Problema
 
@@ -64,26 +74,30 @@ sin depender de que lo arreglen aguas arriba?
 
 ### Opción 1: la rama va a un método con nombre, y una regla lo exige
 
-Una closure de `src/` no lleva ramas: `if`, ternario, `??`, `&&`, `||`, `and`,
-`or`, `xor`, `match`, bucles o `switch` se extraen a un método privado con
-nombre, y la closure solo lo llama. `tests/Infra/SourcePolicyTest.php` lo
-comprueba fichero a fichero con `tests/Support/Closures.php`.
+Una closure de `src/` no lleva rama: `if`, ternario completo, `&&`, `||`,
+`and`, `or`, `match`, `switch`, bucles y `try`/`catch` se extraen a un método
+privado con nombre, y la closure solo lo llama.
+`tests/Infra/SourcePolicyTest.php` lo comprueba fichero a fichero con
+`tests/Support/Closures.php`, sobre el AST de `nikic/php-parser`.
 
 - **Pros:** no depende de nadie; la puerta cuenta la rama como la de cualquier
   método; la regla impide que vuelva a escaparse; se puede hacer hoy.
-- **Contras:** obliga a reescribir parte de `src/` (25 closures con ramas en 11
-  ficheros) y añade una regla más que aprender.
+- **Contras:** obliga a reescribir parte de `src/` y añade una regla más que
+  aprender.
 
 ### Opción 2: contar las closures en `scripts/coverage-gate.php`
 
 - **Pros:** no toca `src/`.
-- **Contras:** imposible con el informe de hoy: los datos se pierden en
-  `RawCodeCoverageData` antes de que se escriba el `.cov`, y la clave colapsada
-  no dice de qué closure son ni cuántas había.
+- **Contras:** no es posible con el informe `.cov` de hoy: los datos se
+  pierden en `RawCodeCoverageData` antes de que se escriba. En teoría sí se
+  podrían recoger de la API de Xdebug antes de su transformación (un driver o
+  un informe propio), pero eso es más código que mantener y duplica lo que ya
+  hace php-code-coverage.
 
 ### Opción 3: proponer el arreglo en php-code-coverage
 
-Que solo quite la anotación de los traits y respete la de las closures.
+Que solo quite la anotación de los traits y respete la de las closures. Es el
+[issue #1437](https://github.com/sebastianbergmann/php-code-coverage/issues/1437).
 
 - **Pros:** arregla la causa para todo el mundo.
 - **Contras:** no depende de este repositorio, no hay plazo, y el kit está en
@@ -98,16 +112,22 @@ Que solo quite la anotación de los traits y respete la de las closures.
 
 ## Decisión
 
-Haremos la opción 1: ninguna closure de `src/` lleva ramas. La rama se extrae
-a un método privado con nombre, que la puerta sí cuenta, y
-`tests/Infra/SourcePolicyTest.php` rechaza una closure con rama. A la vez se
-propone la opción 3 aguas arriba (issue #15), sin que el kit dependa de ella.
+Haremos la opción 1, como arreglo temporal: ninguna closure de `src/` lleva
+ramas. La rama se extrae a un método privado con nombre, que la puerta sí
+cuenta, y `tests/Infra/SourcePolicyTest.php` rechaza una closure con rama.
+
+Es un workaround de una limitación de las herramientas de cobertura, no una
+recomendación de estilo: una closure con condiciones es PHP perfectamente
+válido. Se retira cuando php-code-coverage conserve la clave de cada closure
+(#1437) y el kit use una versión de PHPUnit que la traiga; entonces esta ADR se
+sustituye y la regla desaparece.
 
 ## Consecuencias
 
 ### Positivas
 
-- R-13.1.2 se cumple también en las closures, sin esperar a nadie.
+- Las ramas que hoy se pierden dentro de closures de `src/` quedan cubiertas
+  por la puerta, sin esperar a nadie.
 - La regla se comprueba en la suite `infra`, que corre sin Xdebug, así que un
   descuido se ve antes de la puerta cara.
 - Los métodos extraídos tienen nombre y se mutan y se leen como cualquier otro.
@@ -117,7 +137,9 @@ propone la opción 3 aguas arriba (issue #15), sin que el kit dependa de ella.
 - `src/` gana métodos pequeños y algunos parámetros que antes capturaba la
   closure.
 - La regla es una limitación conocida del ecosistema trasladada al estilo del
-  código; el día que php-code-coverage lo arregle, se puede retirar.
+  código, y no mide nada de lo que Xdebug no cuenta (`??`, `?:`, `?->`, `xor`).
+- Mientras #1437 siga abierto, la puerta no ve las ramas de closures fuera de
+  `src/` (los tests).
 
 ### Neutras
 
