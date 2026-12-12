@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace SnippetAppKit\Build;
 
 /**
- * Reads a file without a warning when it is missing.
+ * Reads files without a warning when one is missing.
  */
 final class Files {
 
@@ -20,14 +20,30 @@ final class Files {
 	public const LINE_ENDS = 'tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF';
 
 	/**
-	 * Contents of a file.
+	 * Contents of a file, or false if it is not one or cannot be read.
 	 *
 	 * @param string $path Absolute path.
-	 * @return string Its contents, or nothing if it is not a file: whoever
-	 *                needs it reports that as a diagnostic.
+	 * @return string|false Its contents, `''` for an empty file, or false.
+	 */
+	public static function contents( string $path ): string|false {
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that cannot be read is a diagnostic of the caller.
+		return @file_get_contents( $path );
+	}
+
+	/**
+	 * Contents of a file, or nothing if it is not there or cannot be read:
+	 * for the optional ones. Whoever needs to tell those apart uses
+	 * contents().
+	 *
+	 * @param string $path Absolute path.
+	 * @return string Its contents, or nothing.
 	 */
 	public static function read( string $path ): string {
-		return is_file( $path ) ? (string) file_get_contents( $path ) : '';
+		$contents = self::contents( $path );
+		return false === $contents ? '' : $contents;
 	}
 
 	/**

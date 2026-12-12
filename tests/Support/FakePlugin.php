@@ -32,6 +32,13 @@ final class FakePlugin implements Plugin {
 	public array $saved = array();
 
 	/**
+	 * Whether an activation or a forced activation was asked for.
+	 *
+	 * @var bool
+	 */
+	private bool $activated = false;
+
+	/**
 	 * Sets up the double.
 	 *
 	 * @param list<Stored>                $stored     The snippets of the table.
@@ -41,6 +48,9 @@ final class FakePlugin implements Plugin {
 	 * @param bool                        $forced     What force() says.
 	 * @param list<string>                $registered `kind:name` of what is registered.
 	 * @param list<array{string, string}> $verdicts   What verdicts() says.
+	 * @param array<int, string>          $invalid    What invalid() says, by id.
+	 * @param bool                        $throws     Whether activate() throws.
+	 * @param bool                        $active_after What active() says after an activation.
 	 */
 	public function __construct(
 		private array $stored = array(),
@@ -49,7 +59,10 @@ final class FakePlugin implements Plugin {
 		private string $activation = '',
 		private bool $forced = true,
 		private array $registered = array(),
-		private array $verdicts = array()
+		private array $verdicts = array(),
+		private array $invalid = array(),
+		private bool $throws = false,
+		private bool $active_after = true
 	) {}
 
 	/**
@@ -83,7 +96,7 @@ final class FakePlugin implements Plugin {
 	 */
 	public function active( int $id ): bool {
 		$this->calls[] = "active({$id})";
-		return $this->row_active;
+		return $this->activated ? $this->active_after : $this->row_active;
 	}
 
 	/**
@@ -91,9 +104,14 @@ final class FakePlugin implements Plugin {
 	 *
 	 * @param int $id The snippet.
 	 * @return string What it was told.
+	 * @throws \RuntimeException If it was told to.
 	 */
 	public function activate( int $id ): string {
 		$this->calls[] = "activate({$id})";
+		if ( $this->throws ) {
+			throw new \RuntimeException( 'no se pudo activar' );
+		}
+		$this->activated = true;
 		return $this->activation;
 	}
 
@@ -104,8 +122,20 @@ final class FakePlugin implements Plugin {
 	 * @return bool What it was told.
 	 */
 	public function force( int $id ): bool {
-		$this->calls[] = "force({$id})";
+		$this->calls[]   = "force({$id})";
+		$this->activated = true;
 		return $this->forced;
+	}
+
+	/**
+	 * Writes down a read of the validator's verdict.
+	 *
+	 * @param int $id The snippet.
+	 * @return string What it was told.
+	 */
+	public function invalid( int $id ): string {
+		$this->calls[] = "invalid({$id})";
+		return $this->invalid[ $id ] ?? '';
 	}
 
 	/**

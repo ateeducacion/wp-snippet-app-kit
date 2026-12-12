@@ -87,7 +87,7 @@ final class SkillsTest extends TestCase {
 				'.agents/skills/uno/sobra/x.md'  => "x\n",
 				'.agents/skills/.uno.tmp/a.md'   => "de una vez anterior\n",
 				'.agents/skills/.uno.old/a.md'   => "de una vez anterior\n",
-				'.claude/skills/dos'             => "un fichero\n",
+				'.claude/skills/dos/SKILL.md'    => "vieja dos\n",
 				'fuera/a.md'                     => "a\n",
 			)
 		);
@@ -114,11 +114,83 @@ final class SkillsTest extends TestCase {
 			'README.md'     => "Las del aplicativo.\n",
 		);
 		$this->assertSame( $leftovers + $skill, TempDir::files( $root . '/.agents/skills' ), 'lo que dejó otra ejecución no es de esta' );
-		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
+		$placed = array(
+			'dos'             => '(dir)',
+			'dos/SKILL.md'    => "dos\n",
+			'propia'          => '(dir)',
+			'propia/SKILL.md' => "propia\n",
+			'uno'             => '-> ../../.agents/skills/uno',
+		);
+		$this->assertSame( $placed, TempDir::files( $root . '/.claude/skills' ), 'un enlace interno se conserva' );
 		$this->assertSame( array( 'a.md' => "a\n" ), TempDir::files( $root . '/fuera' ) );
 		$this->assertSame( array(), Skills::check( $root, self::kit() ) );
 		$this->assertSame( array(), Skills::sync( $root, TempDir::create() ) );
-		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
+		$this->assertSame( $placed, TempDir::files( $root . '/.claude/skills' ) );
+	}
+
+	/**
+	 * R-11.3, R-2.5.4: a file where a skill goes is not deleted to make room
+	 * for its directory: nothing is written and it is named.
+	 */
+	public function test_sync_does_not_replace_a_file_with_a_directory(): void {
+		$root   = TempDir::project( array( '.claude/skills/dos' => "un fichero\n" ) );
+		$before = TempDir::files( $root );
+		$this->assertSame(
+			array( '.claude/skills/dos:1: es un fichero, y no se sustituye por un directorio' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $root ) );
+	}
+
+	/**
+	 * R-11.3: a skill folder that is a link out of the app is not written,
+	 * and what is outside is untouched.
+	 */
+	public function test_sync_does_not_leave_the_app(): void {
+		$root    = TempDir::project( array( '.claude/keep.txt' => 'k' ) );
+		$outside = TempDir::project( array( 'fuera/SKILL.md' => "fuera\n" ) );
+		symlink( $outside, $root . '/.claude/skills' );
+		$before = TempDir::files( $outside );
+		$this->assertSame(
+			array(
+				'.claude/skills/dos:1: sale del proyecto, o no es una ruta relativa',
+				'.claude/skills/uno:1: sale del proyecto, o no es una ruta relativa',
+			),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $outside ) );
+	}
+
+	/**
+	 * R-11.3: an empty skill is still a skill, in both folders.
+	 */
+	public function test_sync_an_empty_skill(): void {
+		$kit = TempDir::create();
+		mkdir( $kit . '/vacia' );
+		$root = TempDir::create();
+		$this->assertSame( array(), Skills::sync( $root, $kit ) );
+		$this->assertSame( array( 'vacia' => '(dir)' ), TempDir::files( $root . '/.agents/skills' ) );
+		$this->assertSame( array( 'vacia' => '(dir)' ), TempDir::files( $root . '/.claude/skills' ) );
+	}
+
+	/**
+	 * R-11.3: a skill file that cannot be read is an error, not an empty file.
+	 */
+	public function test_check_rejects_an_unreadable_skill(): void {
+		$root = TempDir::project( array( '.agents/skills/uno/SKILL.md' => "uno\n" ) );
+		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
+		try {
+			if ( is_readable( $root . '/.agents/skills/uno/SKILL.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				$this->assertSame( array(), Skills::check( $root, self::kit() ) );
+				return;
+			}
+			$this->expectException( \RuntimeException::class );
+			$this->expectExceptionMessage( 'no se puede leer' );
+			Skills::check( $root, self::kit() );
+		} finally {
+			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
+		}
 	}
 
 	/**

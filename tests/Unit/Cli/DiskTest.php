@@ -14,8 +14,12 @@ use SnippetAppKit\Cli\Disk;
 use SnippetAppKit\Tests\Support\TempDir;
 
 /**
- * Every write and rename is checked, a failed one undoes the rest, and a
- * removal never follows a link.
+ * Every write and rename is checked, a failed one undoes the rest, a
+ * directory is never deleted to make room for a file, and a removal never
+ * follows a link.
+ *
+ * The tests that need a failure of the disk make a directory read-only: as
+ * root that does not stop a write, so they check what root does instead.
  */
 final class DiskTest extends TestCase {
 
@@ -54,7 +58,7 @@ final class DiskTest extends TestCase {
 
 	/**
 	 * A staged bundle is written beside it, and nothing is staged where the
-	 * directory cannot be made.
+	 * directory cannot be made or written.
 	 */
 	public function test_stage(): void {
 		$root = TempDir::create();
@@ -64,6 +68,19 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/snippets/other.php', 'x' );
 		file_put_contents( $root . '/blocked', 'x' );
 		$this->assertSame( '', Disk::stage( $root . '/blocked/app.php', 'bundle' ) );
+
+		mkdir( $root . '/readonly' );
+		chmod( $root . '/readonly', 0555 );
+		try {
+			if ( is_writable( $root . '/readonly' ) ) {
+				$this->assertNotSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' ) );
+			} else {
+				$this->assertSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' ) );
+				$this->assertSame( array(), self::names( $root . '/readonly' ), 'the temporary of a failed write is removed' );
+			}
+		} finally {
+			chmod( $root . '/readonly', 0755 );
+		}
 	}
 
 	/**
@@ -71,7 +88,7 @@ final class DiskTest extends TestCase {
 	 * files.
 	 */
 	public function test_commit(): void {
-		$root = TempDir::project(
+		$root   = TempDir::project(
 			array(
 				'a.txt' => 'old a',
 				'b.txt' => 'old b',
@@ -88,25 +105,107 @@ final class DiskTest extends TestCase {
 	}
 
 	/**
-	 * If one destination cannot be put, the ones already put are undone: the
-	 * old contents come back and nothing new is left.
+	 * R-2.5.4: a bundle is a regular file, so an existing directory is never
+	 * moved aside and deleted for it: nothing changes, every file is kept,
+	 * and no temporary is left.
 	 */
-	public function test_commit_undoes_the_rest(): void {
+	public function test_a_directory_is_not_replaced_by_a_file(): void {
+		$root = TempDir::project( array( 'snippets/keep.txt' => 'keep' ) );
+		mkdir( $root . '/snippets/app.php' );
+		file_put_contents( $root . '/snippets/app.php/inside.txt', 'inside' );
+		$temp = Disk::stage( $root . '/snippets/other.php', 'bundle' );
+		$this->assertSame(
+			array( array( $root . '/snippets/app.php', 'es un directorio, y no se sustituye por un fichero' ) ),
+			Disk::commit( array( $root . '/snippets/app.php' => $temp ) )
+		);
+		$this->assertSame( 'inside', (string) file_get_contents( $root . '/snippets/app.php/inside.txt' ) );
+		Disk::discard( array( $temp ) );
+		$this->assertSame( array( 'app.php', 'app.php/inside.txt', 'keep.txt' ), self::names( $root . '/snippets' ) );
+	}
+
+	/**
+	 * A directory is not put over a file either: the file is kept.
+	 */
+	public function test_a_file_is_not_replaced_by_a_directory(): void {
+		$root = TempDir::project( array( 'skill.txt' => 'old' ) );
+		mkdir( $root . '/stage' );
+		file_put_contents( $root . '/stage/x', 'x' );
+		$this->assertSame(
+			array( array( $root . '/skill.txt', 'es un fichero, y no se sustituye por un directorio' ) ),
+			Disk::commit( array( $root . '/skill.txt' => $root . '/stage' ) )
+		);
+		$this->assertSame( 'old', (string) file_get_contents( $root . '/skill.txt' ) );
+	}
+
+	/**
+	 * Neither a fifo nor a destination that contains the temporary is a place
+	 * for a write.
+	 */
+	public function test_other_kinds_are_rejected(): void {
+		$root = TempDir::create();
+		posix_mkfifo( $root . '/fifo', 0600 );
+		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$this->assertSame( array( array( $root, 'el destino contiene al temporal' ) ), Disk::commit( array( $root => $temp ) ) );
+		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$this->assertSame( array( array( $root . '/fifo', 'no es un fichero, un directorio ni un enlace' ) ), Disk::commit( array( $root . '/fifo' => $temp ) ) );
+		$temp = Disk::stage( $root . '/a.txt', 'a' );
+		$this->assertSame( array( array( '', 'no hay nada que poner' ) ), Disk::commit( array( '' => $temp ) ) );
+	}
+
+	/**
+	 * A temporary that is gone is no thing to put, and it stops the commit
+	 * before any destination changes.
+	 */
+	public function test_a_missing_temporary_is_rejected_before_writing(): void {
 		$root = TempDir::project(
 			array(
 				'a.txt' => 'old a',
 				'b.txt' => 'old b',
 			)
 		);
-		$staged = array(
-			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'new a' ),
-			$root . '/b.txt' => Disk::stage( $root . '/b.txt', 'new b' ),
+		$temp = Disk::stage( $root . '/a.txt', 'new a' );
+		$gone = Disk::stage( $root . '/b.txt', 'new b' );
+		unlink( $gone );
+		$this->assertSame(
+			array( array( $root . '/b.txt', 'no hay nada que poner' ) ),
+			Disk::commit(
+				array(
+					$root . '/a.txt' => $temp,
+					$root . '/b.txt' => $gone,
+				)
+			)
 		);
-		unlink( $staged[ $root . '/b.txt' ] );
-		$this->assertSame( array( $root . '/b.txt' ), Disk::commit( $staged ) );
 		$this->assertSame( 'old a', (string) file_get_contents( $root . '/a.txt' ) );
 		$this->assertSame( 'old b', (string) file_get_contents( $root . '/b.txt' ) );
-		$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
+		Disk::discard( array( $temp ) );
+	}
+
+	/**
+	 * If one destination cannot be put, the ones already put are undone: the
+	 * old contents come back.
+	 */
+	public function test_commit_undoes_the_rest(): void {
+		$root   = TempDir::project(
+			array(
+				'a/a.txt' => 'old a',
+				'b/b.txt' => 'old b',
+			)
+		);
+		$staged = array(
+			$root . '/a/a.txt' => Disk::stage( $root . '/a/a.txt', 'new a' ),
+			$root . '/b/b.txt' => Disk::stage( $root . '/b/b.txt', 'new b' ),
+		);
+		chmod( $root . '/b', 0555 );
+		try {
+			$problems = Disk::commit( $staged );
+			$this->assertSame( array( $root . '/b/b.txt', 'no se pudo guardar una copia de lo anterior' ), $problems[0] );
+			$this->assertSame( 'old a', (string) file_get_contents( $root . '/a/a.txt' ) );
+			$this->assertSame( 'old b', (string) file_get_contents( $root . '/b/b.txt' ) );
+			$this->assertSame( array( 'a.txt' ), self::names( $root . '/a' ), 'no backup is left' );
+		} finally {
+			chmod( $root . '/b', 0755 );
+			array_map( 'unlink', self::entries( $root . '/b', '.', '.tmp' ) );
+		}
 	}
 
 	/**
@@ -116,38 +215,91 @@ final class DiskTest extends TestCase {
 	public function test_commit_removes_a_new_file(): void {
 		$root   = TempDir::create();
 		$staged = array(
-			$root . '/nuevo.txt' => Disk::stage( $root . '/nuevo.txt', 'nuevo' ),
-			$root . '/otro.txt'  => Disk::stage( $root . '/otro.txt', 'otro' ),
+			$root . '/nuevo.txt'  => Disk::stage( $root . '/nuevo.txt', 'nuevo' ),
+			$root . '/b/otro.txt' => Disk::stage( $root . '/b/otro.txt', 'otro' ),
 		);
-		unlink( $staged[ $root . '/otro.txt' ] );
-		$this->assertSame( array( $root . '/otro.txt' ), Disk::commit( $staged ) );
-		$this->assertSame( array(), self::names( $root ) );
-	}
-
-	/**
-	 * If the old file cannot be moved aside, the destination is reported and
-	 * left as it was.
-	 */
-	public function test_commit_without_a_backup(): void {
-		$root = TempDir::project( array( 'a.txt' => 'old' ) );
-		$temp = Disk::stage( $root . '/a.txt', 'new' );
-		chmod( $root, 0555 );
+		chmod( $root . '/b', 0555 );
 		try {
-			if ( is_writable( $root ) ) {
-				// Root writes anyway: there is no failure to check.
-				$this->assertSame( array(), Disk::commit( array( $root . '/a.txt' => $temp ) ) );
-				$this->assertSame( 'new', (string) file_get_contents( $root . '/a.txt' ) );
-				return;
-			}
-			$this->assertSame( array( $root . '/a.txt' ), Disk::commit( array( $root . '/a.txt' => $temp ) ) );
-			$this->assertSame( 'old', (string) file_get_contents( $root . '/a.txt' ) );
+			$problems = Disk::commit( $staged );
+			$this->assertSame( $root . '/b/otro.txt', $problems[0][0] );
+			$this->assertFileDoesNotExist( $root . '/nuevo.txt' );
 		} finally {
-			chmod( $root, 0755 );
+			chmod( $root . '/b', 0755 );
+			array_map( 'unlink', self::entries( $root . '/b', '.', '.tmp' ) );
 		}
 	}
 
 	/**
-	 * Discarding removes only the temporary paths it is given.
+	 * A backup that cannot be put back is kept, and named: it is what is left
+	 * to recover the old contents by hand.
+	 */
+	public function test_a_failed_restore_keeps_the_backup(): void {
+		$root = TempDir::project(
+			array(
+				'x/SKILL.md' => 'old x',
+				'y/y.txt'    => 'old y',
+			)
+		);
+		$temp = $root . '/staged';
+		mkdir( $temp . '/locked', 0777, true );
+		file_put_contents( $temp . '/new.txt', 'new' );
+		file_put_contents( $temp . '/locked/inside.txt', 'inside' );
+		$staged = array(
+			$root . '/x'       => $temp,
+			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' ),
+		);
+		chmod( $root . '/y', 0555 );
+		chmod( $temp . '/locked', 0555 );
+		try {
+			$problems = Disk::commit( $staged );
+			$restore  = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'no se pudo restaurar' ) ) );
+			$this->assertCount( 1, $restore );
+			$this->assertSame( $root . '/x', $restore[0][0] );
+			$this->assertSame( 1, preg_match( '/lo anterior, que sigue en (.+)$/', $restore[0][1], $matches ) );
+			$backup = $matches[1] ?? '';
+			$this->assertNotSame( '', $backup );
+			$this->assertDirectoryExists( $backup );
+			$this->assertSame( 'old x', (string) file_get_contents( $backup . '/SKILL.md' ) );
+		} finally {
+			chmod( $root . '/y', 0755 );
+			chmod( $root . '/x/locked', 0755 );
+			array_map( 'unlink', self::entries( $root . '/y', '.', '.tmp' ) );
+		}
+	}
+
+	/**
+	 * A backup that cannot be removed after a good commit is named, not
+	 * silently forgotten.
+	 */
+	public function test_a_failed_cleanup_is_reported(): void {
+		$root = TempDir::project( array( 'x/SKILL.md' => 'old x' ) );
+		chmod( $root . '/x', 0555 );
+		$temp = $root . '/staged';
+		mkdir( $temp );
+		file_put_contents( $temp . '/new.txt', 'new' );
+		try {
+			$problems = Disk::commit( array( $root . '/x' => $temp ) );
+			$this->assertCount( 1, $problems );
+			$this->assertSame( $root . '/x', $problems[0][0] );
+			$this->assertStringContainsString( 'no se pudo borrar el respaldo', $problems[0][1] );
+			$this->assertSame( 'new', (string) file_get_contents( $root . '/x/new.txt' ) );
+			$backups = self::entries( $root, '.x.', '.old' );
+			$this->assertCount( 1, $backups );
+			$this->assertSame( 'old x', (string) file_get_contents( $backups[0] . '/SKILL.md' ) );
+		} finally {
+			array_map(
+				static function ( string $path ): bool {
+					chmod( $path, 0755 );
+					return Disk::remove( $path );
+				},
+				self::entries( $root, '.x.', '.old' )
+			);
+		}
+	}
+
+	/**
+	 * Discarding removes only the temporary paths it is given, and names the
+	 * ones it cannot remove.
 	 */
 	public function test_discard(): void {
 		$root   = TempDir::create();
@@ -156,6 +308,13 @@ final class DiskTest extends TestCase {
 			$root . '/b.txt' => '',
 		);
 		file_put_contents( $root . '/otro.tmp', 'another process' );
+		chmod( $root, 0555 );
+		try {
+			$left = is_writable( $root ) ? array() : $staged;
+			$this->assertSame( array_values( array_filter( $left ) ), Disk::discard( $staged ) );
+		} finally {
+			chmod( $root, 0755 );
+		}
 		Disk::discard( $staged );
 		$this->assertSame( array( 'otro.tmp' ), self::names( $root ) );
 	}
@@ -194,12 +353,36 @@ final class DiskTest extends TestCase {
 	}
 
 	/**
+	 * The paths under a directory whose name starts and ends as given.
+	 *
+	 * @param string $dir   The directory.
+	 * @param string $start The start of the name.
+	 * @param string $end   The end of it.
+	 * @return list<string> Their paths.
+	 */
+	private static function entries( string $dir, string $start, string $end ): array {
+		$names = array_filter( is_dir( $dir ) ? (array) scandir( $dir ) : array(), 'is_string' );
+		return array_values(
+			array_map(
+				static fn ( string $name ): string => $dir . '/' . $name,
+				array_filter(
+					$names,
+					static fn ( string $name ): bool => str_starts_with( $name, $start ) && str_ends_with( $name, $end )
+				)
+			)
+		);
+	}
+
+	/**
 	 * The names under a directory, sorted.
 	 *
 	 * @param string $root The directory.
 	 * @return list<string> Their paths relative to it.
 	 */
 	private static function names( string $root ): array {
+		if ( ! is_dir( $root ) ) {
+			return array();
+		}
 		$names = array_keys( TempDir::files( $root ) );
 		sort( $names, SORT_STRING );
 		return $names;

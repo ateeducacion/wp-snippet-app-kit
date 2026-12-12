@@ -82,12 +82,12 @@ final class SyncDecisionTest extends TestCase {
 	 */
 	public static function table(): array {
 		return array(
-			'new, active once saved'            => array( new FakePlugin(), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)' ) ),
-			'new, inactive once saved'          => array( new FakePlugin( row_active: false ), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)', 'activate(7)' ) ),
-			'changed'                           => array( new FakePlugin( array( self::stored( array( 'desc' => 'Otra' ) ) ), 3 ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)' ) ),
-			'changed, inactive once saved'      => array( new FakePlugin( array( self::stored( array( 'priority' => 5 ) ) ), 3, false ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)', 'activate(3)' ) ),
-			'same, active'                      => array( new FakePlugin( array( self::stored() ) ), self::outcome( 3, 'unchanged' ), array() ),
-			'same, written another way'         => array(
+			'new, active once saved'              => array( new FakePlugin(), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)' ) ),
+			'new, inactive once saved'            => array( new FakePlugin( row_active: false ), self::outcome( 7, 'created' ), array( 'save(new)', 'active(7)', 'activate(7)', 'active(7)' ) ),
+			'changed'                             => array( new FakePlugin( array( self::stored( array( 'desc' => 'Otra' ) ) ), 3 ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)' ) ),
+			'changed, inactive once saved'        => array( new FakePlugin( array( self::stored( array( 'priority' => 5 ) ) ), 3, false ), self::outcome( 3, 'updated' ), array( 'save(3)', 'active(3)', 'activate(3)', 'active(3)' ) ),
+			'same, active'                        => array( new FakePlugin( array( self::stored() ) ), self::outcome( 3, 'unchanged' ), array() ),
+			'same, written another way'           => array(
 				new FakePlugin(
 					array(
 						self::stored(
@@ -101,34 +101,35 @@ final class SyncDecisionTest extends TestCase {
 				self::outcome( 3, 'unchanged' ),
 				array(),
 			),
-			'same, inactive'                    => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ) ), self::outcome( 3, 'unchanged', true, '', true ), array( 'activate(3)' ) ),
-			'same, inactive, forced'            => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+			'same, inactive'                      => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ) ), self::outcome( 3, 'unchanged', true, '', true ), array( 'activate(3)', 'active(3)' ) ),
+			'same, inactive, not verified'        => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), active_after: false ), self::outcome( 3, 'unchanged', false, 'No se pudo activar el snippet.' ), array( 'activate(3)', 'active(3)' ) ),
+			'same, inactive, forced'              => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', invalid: array( 3 => 'Cannot redeclare' ) ),
 				self::outcome( 3, 'unchanged', true, 'activado saltando el validador de Code Snippets: Cannot redeclare', true ),
-				array( 'activate(3)', 'verdicts(EVT A)', 'force(3)' ),
+				array( 'activate(3)', 'invalid(3)', 'force(3)', 'active(3)' ),
 			),
-			'same, inactive, not activated'     => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false, verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+			'same, inactive, not activated'       => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false, invalid: array( 3 => 'Cannot redeclare' ) ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'verdicts(EVT A)', 'force(3)' ),
+				array( 'activate(3)', 'invalid(3)', 'force(3)' ),
 			),
-			'same, inactive, not the validator' => array(
+			'same, inactive, forced but inactive' => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', invalid: array( 3 => 'Cannot redeclare' ), active_after: false ),
+				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
+				array( 'activate(3)', 'invalid(3)', 'force(3)', 'active(3)' ),
+			),
+			'same, inactive, not the validator'   => array(
 				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare' ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'verdicts(EVT A)' ),
+				array( 'activate(3)', 'invalid(3)' ),
 			),
-			'same, inactive, another verdict'   => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A extra', 'Cannot redeclare' ) ) ),
-				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'verdicts(EVT A)' ),
-			),
-			'same, inactive, empty verdict'     => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', '' ) ) ),
-				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'verdicts(EVT A)' ),
+			'same, inactive, activate throws'     => array(
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), throws: true ),
+				self::outcome( 3, 'unchanged', false, 'no se pudo activar' ),
+				array( 'activate(3)', 'invalid(3)' ),
 			),
 
-			'locked, its code changed'          => array(
+			'locked, its code changed'            => array(
 				new FakePlugin(
 					array(
 						self::stored(
@@ -143,7 +144,7 @@ final class SyncDecisionTest extends TestCase {
 				self::outcome( 3, 'error', false, Sync::LOCKED ),
 				array(),
 			),
-			'locked, only its metadata changed' => array(
+			'locked, only its metadata changed'   => array(
 				new FakePlugin(
 					array(
 						self::stored(
@@ -158,16 +159,16 @@ final class SyncDecisionTest extends TestCase {
 				self::outcome( 3, 'updated' ),
 				array( 'save(3)', 'active(3)' ),
 			),
-			'not saved'                         => array( new FakePlugin( save_id: 0 ), self::outcome( 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' ), array( 'save(new)' ) ),
-			'new, rejected and forced'          => array(
-				new FakePlugin( row_active: false, activation: 'Cannot redeclare', verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+			'not saved'                           => array( new FakePlugin( save_id: 0 ), self::outcome( 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' ), array( 'save(new)' ) ),
+			'new, rejected and forced'            => array(
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', invalid: array( 7 => 'Cannot redeclare' ) ),
 				self::outcome( 7, 'created', true, 'activado saltando el validador de Code Snippets: Cannot redeclare' ),
-				array( 'save(new)', 'active(7)', 'activate(7)', 'verdicts(EVT A)', 'force(7)' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'invalid(7)', 'force(7)', 'active(7)' ),
 			),
-			'new, rejected and not forced'      => array(
-				new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false, verdicts: array( array( 'EVT A', 'Cannot redeclare' ) ) ),
+			'new, rejected and not forced'        => array(
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false, invalid: array( 7 => 'Cannot redeclare' ) ),
 				self::outcome( 7, 'created', false, 'Cannot redeclare' ),
-				array( 'save(new)', 'active(7)', 'activate(7)', 'verdicts(EVT A)', 'force(7)' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'invalid(7)', 'force(7)' ),
 			),
 		);
 	}
@@ -186,11 +187,27 @@ final class SyncDecisionTest extends TestCase {
 	}
 
 	/**
-	 * R-6.6: a snippet that the validator rejects but PHP does not accept is
-	 * not forced: activating it would stop the site.
+	 * Code that PHP does not compile, though the validator rejects it.
+	 *
+	 * @return array<string, array{string}> Cause => body of the snippet.
 	 */
-	public function test_invalid_php_is_not_forced(): void {
-		$code   = "/**\n * Snippet Name: EVT A\n */\necho ;\n";
+	public static function uncompilable(): array {
+		return array(
+			'parse error'   => array( 'echo ;' ),
+			'compile error' => array( "if ( false ) {\n\tbreak;\n}" ),
+		);
+	}
+
+	/**
+	 * R-6.6: a snippet that the validator rejects but PHP does not compile is
+	 * not forced: activating it would stop the site. Tokenizing alone would
+	 * pass the compile error.
+	 *
+	 * @param string $body Code that PHP does not compile.
+	 */
+	#[DataProvider( 'uncompilable' )]
+	public function test_invalid_php_is_not_forced( string $body ): void {
+		$code   = "/**\n * Snippet Name: EVT A\n */\n" . $body . "\n";
 		$plugin = new FakePlugin(
 			array(
 				self::stored(
@@ -201,10 +218,30 @@ final class SyncDecisionTest extends TestCase {
 				),
 			),
 			activation: 'Cannot redeclare',
-			verdicts: array( array( 'EVT A', 'Cannot redeclare' ) )
+			invalid: array( 3 => 'Cannot redeclare' )
 		);
 		$this->assertSame( array( self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ) ), Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n" . $code ) ), 'evt' ) );
-		$this->assertSame( array( 'snippets()', 'activate(3)', 'verdicts(EVT A)' ), $plugin->calls );
+		$this->assertSame( array( 'snippets()', 'activate(3)', 'invalid(3)' ), $plugin->calls );
+	}
+
+	/**
+	 * R-6.8: an activation that throws is one snippet's error, and the next
+	 * file goes on.
+	 */
+	public function test_an_error_does_not_stop_the_others(): void {
+		$results = Sync::run(
+			new FakePlugin( row_active: false, throws: true ),
+			TempDir::project(
+				array(
+					'a.php' => self::FILE,
+					'b.php' => "<?php\n/**\n * Snippet Name: EVT B\n */\necho 2;\n",
+				)
+			),
+			'evt'
+		);
+		$this->assertSame( array( 'a.php', 'b.php' ), array_column( $results, 'file' ) );
+		$this->assertSame( array( false, false ), array_column( $results, 'active' ) );
+		$this->assertSame( array( 'no se pudo activar', 'no se pudo activar' ), array_column( $results, 'error' ) );
 	}
 
 	/**
@@ -227,6 +264,20 @@ final class SyncDecisionTest extends TestCase {
 			),
 			$plugin->saved
 		);
+	}
+
+	/**
+	 * R-6.2, R-6.8: a snippet file that is a link out of the directory is not
+	 * read, and the others go on.
+	 */
+	public function test_a_snippet_outside_the_directory_is_not_read(): void {
+		$root = TempDir::project( array( 'snippets/a.php' => "<?php\n// Snippet Name: A\necho 1;\n" ) );
+		$out  = TempDir::project( array( 'b.php' => "<?php\n// Snippet Name: B\necho 2;\n" ) );
+		symlink( $out . '/b.php', $root . '/snippets/b.php' );
+		$results = Sync::run( new FakePlugin(), $root . '/snippets', 'evt' );
+		$this->assertSame( array( 'a.php', 'b.php' ), array_column( $results, 'file' ) );
+		$this->assertSame( array( 'created', 'error' ), array_column( $results, 'status' ) );
+		$this->assertSame( 'No se pudo leer el fichero.', $results[1]['error'] );
 	}
 
 	/**

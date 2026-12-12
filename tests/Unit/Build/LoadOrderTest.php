@@ -213,6 +213,20 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
+	 * R-4.1.1: `load-order.php` itself has to be a file of the project: a link
+	 * out of it is not loaded.
+	 */
+	public function test_load_order_outside_the_project(): void {
+		$root    = TempDir::project( array( 'src/Evt/A.php' => '<?php' ) );
+		$outside = TempDir::project( array( 'load-order.php' => "<?php\nreturn array( 'A.php' );\n" ) );
+		symlink( $outside . '/load-order.php', $root . '/src/Evt/load-order.php' );
+		$this->assertSame(
+			array( array(), array( 'src/Evt/load-order.php:1: sale del proyecto con un enlace; tiene que ser un fichero de src/Evt' ) ),
+			self::format( LoadOrder::read( $root, 'src/Evt', self::IGNORE ) )
+		);
+	}
+
+	/**
 	 * A result as the two lists the tests compare.
 	 *
 	 * @param array{list<string>, list<Diagnostic>} $read Units and diagnostics.

@@ -17,15 +17,33 @@ use SnippetAppKit\Tests\Support\TempDir;
 final class FilesTest extends TestCase {
 
 	/**
-	 * A file, an empty file and a missing one.
+	 * A file, an empty file, a file that is `0`, a missing one, a directory
+	 * and one that cannot be read: contents() tells them apart, and read()
+	 * gives '' for all but the files.
 	 */
 	public function test_read(): void {
 		$root = TempDir::project(
 			array(
 				'a.txt' => 'a',
 				'e.txt' => '',
+				'z.txt' => '0',
+				'u.txt' => 'u',
 			)
 		);
+		$this->assertSame( 'a', Files::contents( $root . '/a.txt' ) );
+		$this->assertSame( '', Files::contents( $root . '/e.txt' ) );
+		$this->assertSame( '0', Files::read( $root . '/z.txt' ) );
+		$this->assertFalse( Files::contents( $root . '/missing.txt' ) );
+		$this->assertFalse( Files::contents( $root ) );
+		chmod( $root . '/u.txt', 0000 );
+		try {
+			if ( ! is_readable( $root . '/u.txt' ) ) {
+				$this->assertFalse( Files::contents( $root . '/u.txt' ) );
+				$this->assertSame( '', Files::read( $root . '/u.txt' ) );
+			}
+		} finally {
+			chmod( $root . '/u.txt', 0644 );
+		}
 		$this->assertSame( 'a', Files::read( $root . '/a.txt' ) );
 		$this->assertSame( '', Files::read( $root . '/e.txt' ) );
 		$this->assertSame( '', Files::read( $root . '/missing.txt' ) );

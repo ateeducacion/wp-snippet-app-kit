@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
+use SnippetAppKit\Cli\Disk;
 use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 use SnippetAppKit\Tests\Support\FakePlugin;
@@ -297,8 +298,48 @@ final class CliTest extends TestCase {
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "."', $manifest ) );
 		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: no es un fichero, sino el directorio del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
 
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "assets/css/app.css"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "CHANGELOG.md"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: sobrescribe un fichero del proyecto que no es un bundle\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		symlink( $root . '/snippets', $root . '/alias' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-ayuda.php"', '"output": "alias/eje-app.php"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-ayuda.php"', '"output": "snippets/eje-app.php/otro.php"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: está dentro de la salida de /bundles/0/output, y no son dos ficheros\n" ), self::cli( array( 'bundle' ), $root ) );
+
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"dir": "snippets"', '"dir": "../fuera"', $manifest ) );
 		$this->assertSame( array( 1, '', "snippet-app.json:/snippets/dir: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'sync-snippets' ), $root, true ) );
+	}
+
+	/**
+	 * R-2.5.4: the manifest itself has to be a file of the project.
+	 */
+	public function test_manifest_confined(): void {
+		$root    = TempDir::create();
+		$outside = TempDir::project( array( 'snippet-app.json' => '{}' ) );
+		symlink( $outside . '/snippet-app.json', $root . '/snippet-app.json' );
+		$this->assertSame(
+			array( 1, '', "snippet-app.json:1: sale del proyecto con un enlace; tiene que ser un fichero del proyecto\n" ),
+			self::cli( array( 'bundle' ), $root )
+		);
+	}
+
+	/**
+	 * R-2.5.4, R-4.2.6: an asset folder that is a link out of the project is a
+	 * diagnostic, and its files are not embedded.
+	 */
+	public function test_assets_confined(): void {
+		$root    = self::eje();
+		$outside = TempDir::project( array( 'x.css' => 'body{}' ) );
+		Disk::remove( $root . '/assets/css' );
+		symlink( $outside, $root . '/assets/css' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "assets/css:1: sale del proyecto con un enlace\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
 	}
 
 	/**
@@ -318,6 +359,20 @@ final class CliTest extends TestCase {
 			$this->assertStringNotContainsString( 'secreto', $content );
 		}
 		unlink( $outside );
+	}
+
+	/**
+	 * R-2.5.4: an output that is an existing directory is a diagnostic, and
+	 * nothing is written, deleted or left as a temporary.
+	 */
+	public function test_output_that_is_a_directory(): void {
+		$root = self::eje();
+		Disk::remove( $root . '/snippets/eje-app.php' );
+		mkdir( $root . '/snippets/eje-app.php' );
+		file_put_contents( $root . '/snippets/eje-app.php/keep.txt', 'keep' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippets/eje-app.php:1: es un directorio, y no se sustituye por un fichero\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
 	}
 
 	/**

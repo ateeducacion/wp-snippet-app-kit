@@ -135,6 +135,22 @@ final class InitTest extends TestCase {
 	}
 
 	/**
+	 * R-7.5: a parent folder that is a link out of the app is not written
+	 * through, and nothing is written at all.
+	 */
+	public function test_does_not_write_outside(): void {
+		$root    = TempDir::create();
+		$outside = TempDir::create();
+		symlink( $outside, $root . '/.github' );
+		$before = TempDir::files( $root );
+		[ $code, , $err ] = self::init( $root );
+		$this->assertSame( 1, $code );
+		$this->assertStringContainsString( '.github/dependabot.yml:1: sale del proyecto, o no es una ruta relativa', $err );
+		$this->assertSame( array(), TempDir::files( $outside ) );
+		$this->assertSame( $before, TempDir::files( $root ) );
+	}
+
+	/**
 	 * R-2.5.4: when a file cannot be written, it removes what it wrote and
 	 * names each one.
 	 */

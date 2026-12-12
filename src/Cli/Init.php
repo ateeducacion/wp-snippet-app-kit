@@ -85,12 +85,40 @@ final class Init {
 			'{{kit_version}}' => 'v' . self::VERSION,
 		);
 		$escaped  = array_map( static fn ( string $value ): string => substr( (string) json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), 1, -1 ), $values );
-		$texts    = array_map( static fn ( string $file ): string => strtr( Files::read( self::TEMPLATES . "/{$file}" ), $escaped ), self::FILES );
+		$paths    = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), self::FILES );
+		$where    = array_combine( self::FILES, $paths );
+		$texts    = array_map( static fn ( string $file ): string => strtr( self::template( $file ), $escaped ), self::FILES );
 		$problems = array_merge(
 			array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'ya existe; init no sobrescribe nada' ), array_filter( self::FILES, static fn ( string $file ): bool => self::taken( "{$root}/{$file}" ) ) ),
+			array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'sale del proyecto, o no es una ruta relativa' ), array_keys( array_filter( $where, static fn ( string $path, string $file ): bool => self::unsafe( $root, $file, $path ), ARRAY_FILTER_USE_BOTH ) ) ),
 			( new ManifestValidator( Files::read( ManifestValidator::SCHEMA ) ) )->validate( self::FILES[0], $texts[0] )
 		);
-		return array() === $problems ? self::write( $root, $texts ) : $problems;
+		return array() === $problems ? self::write( $paths, $texts ) : $problems;
+	}
+
+	/**
+	 * Whether a file would be written outside the app: its path leaves it and
+	 * nothing is there already, which would be the only thing written.
+	 *
+	 * @param string $root The app.
+	 * @param string $file Its relative path.
+	 * @param string $path Its confined path, or nothing.
+	 * @return bool Whether it would.
+	 */
+	private static function unsafe( string $root, string $file, string $path ): bool {
+		return '' === $path && ! self::taken( "{$root}/{$file}" );
+	}
+
+	/**
+	 * A template, which has to be readable.
+	 *
+	 * @param string $file Its path under TEMPLATES.
+	 * @return string Its contents.
+	 * @throws \RuntimeException If it cannot be read.
+	 */
+	private static function template( string $file ): string {
+		$text = Files::contents( self::TEMPLATES . "/{$file}" );
+		return false === $text ? throw new \RuntimeException( "no se puede leer la plantilla {$file}" ) : $text;
 	}
 
 	/**
@@ -110,27 +138,27 @@ final class Init {
 	 * Only a full disk leaves a directory it made: with the app writable,
 	 * a write fails only where something that was there is in the way.
 	 *
-	 * @param string       $root  The app.
+	 * @param list<string> $paths Where each of FILES goes, confined to the app.
 	 * @param list<string> $texts The text of each of FILES.
 	 * @return list<Diagnostic> Each file it could not write.
 	 */
-	private static function write( string $root, array $texts ): array {
-		$written  = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$root}/{$file}", $text ), self::FILES, $texts );
+	private static function write( array $paths, array $texts ): array {
+		$written  = array_map( static fn ( string $path, string $text ): bool => Disk::put( $path, $text ), $paths, $texts );
 		$problems = array_map( static fn ( int $index ): Diagnostic => new Diagnostic( self::FILES[ $index ], 1, 'no se pudo escribir' ), array_keys( $written, false, true ) );
-		return array() === $problems ? array() : self::undo( $root, $written, $problems );
+		return array() === $problems ? array() : self::undo( $paths, $written, $problems );
 	}
 
 	/**
 	 * Removes what this run wrote, none of which was there before: a file
 	 * that was in the way is not its to remove.
 	 *
-	 * @param string           $root     The app.
+	 * @param list<string>     $paths    Where each of FILES goes.
 	 * @param array<int, bool> $written  Whether each of FILES was written.
 	 * @param list<Diagnostic> $problems Why.
 	 * @return list<Diagnostic> The same problems.
 	 */
-	private static function undo( string $root, array $written, array $problems ): array {
-		array_map( static fn ( string $file ): bool => Disk::remove( "{$root}/{$file}" ), array_intersect_key( self::FILES, array_filter( $written ) ) );
+	private static function undo( array $paths, array $written, array $problems ): array {
+		array_map( static fn ( string $path ): bool => Disk::remove( $path ), array_intersect_key( $paths, array_filter( $written ) ) );
 		return $problems;
 	}
 }

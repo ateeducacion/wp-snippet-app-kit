@@ -32,7 +32,10 @@ final class LoadOrder {
 			return array( array(), array( new Diagnostic( $source, 1, 'sale del proyecto, o no es una ruta relativa' ) ) );
 		}
 		$file = $source . '/load-order.php';
-		$path = $base . '/load-order.php';
+		$path = Files::confined( $root, $file );
+		if ( '' === $path ) {
+			return array( array(), array( new Diagnostic( $file, 1, 'sale del proyecto con un enlace; tiene que ser un fichero de ' . $source ) ) );
+		}
 		try {
 			$order = self::load( $path );
 		} catch ( \Throwable $error ) {

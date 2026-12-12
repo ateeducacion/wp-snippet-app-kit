@@ -95,6 +95,17 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
+	 * What the validator of Code Snippets says of one snippet, by id (R-6.6).
+	 *
+	 * @param int $id The snippet.
+	 * @return string Nothing if it accepts it, or the problem.
+	 */
+	public function invalid( int $id ): string {
+		$snippet = \Code_Snippets\get_snippet( $id );
+		return null === $snippet ? '' : self::verdict( $snippet );
+	}
+
+	/**
 	 * Whether WordPress has a post type or a taxonomy registered.
 	 *
 	 * @param string $kind `post_types` or `taxonomies`.

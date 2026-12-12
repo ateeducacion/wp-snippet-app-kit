@@ -51,6 +51,26 @@ final class HtmlBundleTest extends TestCase {
 	}
 
 	/**
+	 * R-4.6.2: an image that leaves the project is named and not read into
+	 * the bundle.
+	 */
+	public function test_an_image_outside_the_project(): void {
+		$root    = TempDir::project( array( 'help/index.html' => "<img src=\"../../fuera.png\">\n" ) );
+		$outside = dirname( $root ) . '/fuera.png';
+		file_put_contents( $outside, 'secreto' );
+		try {
+			[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help/index.html', 'help/img', 'eje_help', 'Eje' );
+			$this->assertStringNotContainsString( 'secreto', $bundle );
+			$this->assertContains(
+				'help/index.html:1: usa `../../fuera.png`, que sale del proyecto',
+				array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics )
+			);
+		} finally {
+			unlink( $outside );
+		}
+	}
+
+	/**
 	 * R-4.6.2: the images may sit next to the page, also at the root of the
 	 * project; only images, with their extension in any case, count as
 	 * unused, and a name is only an image's at the start of a path or a word.

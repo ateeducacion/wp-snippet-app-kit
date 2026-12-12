@@ -63,6 +63,14 @@ interface Plugin {
 	public function force( int $id ): bool;
 
 	/**
+	 * What the validator of Code Snippets says of one snippet, by id (R-6.6).
+	 *
+	 * @param int $id The snippet.
+	 * @return string Nothing if it accepts it, or the problem.
+	 */
+	public function invalid( int $id ): string;
+
+	/**
 	 * Whether WordPress has a post type or a taxonomy registered.
 	 *
 	 * @param string $kind `post_types` or `taxonomies`, as in `check`.

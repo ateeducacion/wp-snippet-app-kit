@@ -50,14 +50,25 @@ final class Skills {
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
-		$fresh    = self::fresh( $root );
-		$places   = self::places( $kit );
-		$staged   = array_combine( $places, array_map( static fn ( string $place ): string => self::stage( $root, $place, $kit ), $places ) );
-		$problems = array_map(
-			static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ),
-			array_keys( array_filter( $staged, static fn ( string $temp ): bool => '' === $temp ) )
-		);
-		return array() === $problems ? self::place( $root, $staged ) : self::discard( $root, $staged, $fresh, $problems );
+		$fresh   = self::fresh( $root );
+		$targets = array();
+		$unsafe  = array();
+		$places  = self::places( $kit );
+		$count   = count( $places );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$base = Files::confined( $root, $places[ $i ] );
+			if ( '' === $base ) {
+				$unsafe[] = $places[ $i ];
+				continue;
+			}
+			$targets[ $base ] = $targets[ $base ] ?? $places[ $i ];
+		}
+		if ( array() !== $unsafe ) {
+			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
+		}
+		$staged   = array_combine( array_keys( $targets ), array_map( static fn ( string $base, string $place ): string => self::stage( $base, basename( $place ), $kit ), array_keys( $targets ), $targets ) );
+		$problems = array_map( static fn ( string $base ): Diagnostic => new Diagnostic( $targets[ $base ], 1, 'no se pudo escribir' ), array_keys( array_filter( $staged, static fn ( string $temp ): bool => '' === $temp ) ) );
+		return array() === $problems ? self::place( $root, $staged, $fresh ) : self::discard( $root, $staged, $fresh, $problems );
 	}
 
 	/**
@@ -73,15 +84,17 @@ final class Skills {
 	/**
 	 * Writes a skill beside its place, in a temporary directory of its own.
 	 *
-	 * @param string $root  The app.
-	 * @param string $place Its place, relative to the app.
+	 * @param string $base  Its place, confined to the app.
+	 * @param string $skill The skill's name.
 	 * @param string $kit   The kit's skills.
 	 * @return string The temporary directory, or nothing if it could not be written.
 	 */
-	private static function stage( string $root, string $place, string $kit ): string {
-		$temp = Disk::temporary( "{$root}/{$place}", '.tmp' );
-		$tree = self::tree( "{$kit}/" . basename( $place ) );
-		Disk::make( $temp );
+	private static function stage( string $base, string $skill, string $kit ): string {
+		$temp = Disk::temporary( $base, '.tmp' );
+		if ( ! Disk::make( $temp ) ) {
+			return '';
+		}
+		$tree    = self::tree( "{$kit}/{$skill}" );
 		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree );
 		$failed  = array_filter( $written, static fn ( bool $done ): bool => ! $done );
 		if ( array() === $failed ) {
@@ -95,12 +108,16 @@ final class Skills {
 	 * Puts each written skill in its place.
 	 *
 	 * @param string                $root   The app.
-	 * @param array<string, string> $staged Their places, and where each is written.
+	 * @param array<string, string> $staged Their places, confined, and where each is written.
+	 * @param list<string>          $fresh  The folders that were not there, the deepest first.
 	 * @return list<Diagnostic> The ones that could not be put.
 	 */
-	private static function place( string $root, array $staged ): array {
-		$failed = Disk::commit( array_combine( array_map( static fn ( string $place ): string => "{$root}/{$place}", array_keys( $staged ) ), $staged ) );
-		return array_map( static fn ( string $path ): Diagnostic => new Diagnostic( substr( $path, strlen( $root ) + 1 ), 1, 'no se pudo escribir' ), $failed );
+	private static function place( string $root, array $staged, array $fresh ): array {
+		$problems = array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( substr( $problem[0], strlen( $root ) + 1 ), 1, $problem[1] ), Disk::commit( $staged ) );
+		if ( array() !== $problems ) {
+			self::prune( $root, $fresh );
+		}
+		return $problems;
 	}
 
 	/**
@@ -110,12 +127,12 @@ final class Skills {
 	 * @param array<string, string> $staged   Their places, and where each was written.
 	 * @param list<string>          $fresh    The folders that were not there, the deepest first.
 	 * @param list<Diagnostic>      $problems Why.
-	 * @return list<Diagnostic> The same problems.
+	 * @return list<Diagnostic> The same problems, and what could not be removed.
 	 */
 	private static function discard( string $root, array $staged, array $fresh, array $problems ): array {
-		Disk::discard( $staged );
+		$left = Disk::discard( $staged );
 		self::prune( $root, $fresh );
-		return $problems;
+		return array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' ), $left ) );
 	}
 
 	/**
@@ -187,10 +204,11 @@ final class Skills {
 	}
 
 	/**
-	 * The files of a skill.
+	 * The files of a skill, which must be readable and inside.
 	 *
 	 * @param string $dir The skill.
 	 * @return array<string, string> Path relative to it => contents, none if it does not exist.
+	 * @throws \RuntimeException If a file cannot be read or leaves the skill.
 	 */
 	private static function tree( string $dir ): array {
 		/**
@@ -198,8 +216,18 @@ final class Skills {
 		 *
 		 * @var array<string> $paths
 		 */
-		$paths = is_dir( $dir ) ? iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) : array();
-		return array_combine( array_map( static fn ( string $path ): string => substr( $path, strlen( $dir ) + 1 ), $paths ), array_map( static fn ( string $path ): string => Files::read( $path ), $paths ) );
+		$paths = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
+		$count = count( $paths );
+		$files = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$relative = substr( $paths[ $i ], strlen( $dir ) + 1 );
+			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $paths[ $i ] );
+			if ( false === $contents ) {
+				throw new \RuntimeException( "no se puede leer {$paths[ $i ]}" );
+			}
+			$files[ $relative ] = $contents;
+		}
+		return $files;
 	}
 
 	/**
