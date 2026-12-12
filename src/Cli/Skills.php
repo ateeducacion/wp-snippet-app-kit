@@ -50,7 +50,10 @@ final class Skills {
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
-		$fresh   = self::fresh( $root );
+		// The diagnostics cut the root off the confined, real paths.
+		$real    = realpath( $root );
+		$root    = false === $real ? $root : $real;
+		$fresh   = Disk::missing( $root, array_map( static fn ( string $folder ): string => "{$root}/{$folder}", self::FOLDERS ) );
 		$targets = array();
 		$unsafe  = array();
 		$places  = self::places( $kit );
@@ -117,7 +120,7 @@ final class Skills {
 	private static function place( string $root, array $staged, array $fresh ): array {
 		$problems = array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( substr( $problem[0], strlen( $root ) + 1 ), 1, $problem[1] ), Disk::commit( $staged ) );
 		if ( array() !== $problems ) {
-			self::prune( $root, $fresh );
+			Disk::prune( $fresh );
 		}
 		return $problems;
 	}
@@ -133,7 +136,7 @@ final class Skills {
 	 */
 	private static function discard( string $root, array $staged, array $fresh, array $problems ): array {
 		$left = Disk::discard( $staged );
-		self::prune( $root, $fresh );
+		Disk::prune( $fresh );
 		return array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' ), $left ) );
 	}
 
@@ -159,30 +162,6 @@ final class Skills {
 	}
 
 	/**
-	 * The folders of the two skill trees that are not there, with their
-	 * parents, the deepest first.
-	 *
-	 * @param string $root The app.
-	 * @return list<string> Paths relative to the app.
-	 */
-	private static function fresh( string $root ): array {
-		$folders = array_unique( array_merge( self::FOLDERS, array_map( dirname( ... ), self::FOLDERS ) ) );
-		$missing = array_filter( $folders, static fn ( string $folder ): bool => ! file_exists( $root . '/' . $folder ) );
-		usort( $missing, static fn ( string $a, string $b ): int => substr_count( $b, '/' ) <=> substr_count( $a, '/' ) );
-		return $missing;
-	}
-
-	/**
-	 * Removes the folders that this run made, if they are empty.
-	 *
-	 * @param string       $root  The app.
-	 * @param list<string> $fresh The folders, the deepest first.
-	 */
-	private static function prune( string $root, array $fresh ): void {
-		array_map( static fn ( string $folder ): bool => @rmdir( $root . '/' . $folder ), $fresh ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A folder that is not empty is not this run's to remove.
-	}
-
-	/**
 	 * `skills:check`: a skill of the kit that is not the same in either
 	 * folder, and one of the app's own whose two copies differ.
 	 *
@@ -196,12 +175,30 @@ final class Skills {
 		return array_merge(
 			...array_map(
 				static fn ( string $skill ): array => array_merge(
-					...array_map( static fn ( string $folder ): array => self::compare( self::tree( "{$kit}/{$skill}" ), self::tree( "{$root}/{$folder}/{$skill}" ), "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ), self::FOLDERS )
+					...array_map( static fn ( string $folder ): array => self::differs( "{$kit}/{$skill}", "{$root}/{$folder}/{$skill}", "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ), self::FOLDERS )
 				),
 				$skills
 			),
-			...array_map( static fn ( string $skill ): array => self::compare( self::tree( "{$root}/" . self::AGENTS . "/{$skill}" ), self::tree( "{$root}/" . self::FOLDERS[1] . "/{$skill}" ), self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute make skills-sync" ), $own )
+			...array_map( static fn ( string $skill ): array => self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute make skills-sync" ), $own )
 		);
+	}
+
+	/**
+	 * Where a copy of a skill is not the one it should be, or that it cannot
+	 * be read: check goes on with the rest instead of stopping.
+	 *
+	 * @param string $expected The skill it should be.
+	 * @param string $actual   The copy.
+	 * @param string $place    Where the copy is, relative to the app.
+	 * @param string $message  What to say if they differ.
+	 * @return list<Diagnostic> The problem, if there is one.
+	 */
+	private static function differs( string $expected, string $actual, string $place, string $message ): array {
+		try {
+			return self::compare( self::tree( $expected ), self::tree( $actual ), $place, $message );
+		} catch ( \RuntimeException $e ) {
+			return array( new Diagnostic( $place, 1, $e->getMessage() . ', o un enlace sale de la skill' ) );
+		}
 	}
 
 	/**

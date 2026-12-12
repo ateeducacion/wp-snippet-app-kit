@@ -73,6 +73,19 @@ conviene saber antes de actualizar.
   por buena, y conserva el respaldo.
 - **`skills:sync` lee todas las skills del kit antes de escribir**: una que no
   se puede leer ya no deja directorios temporales en el aplicativo.
+- **`bundle` no deja directorios vacíos** cuando termina con diagnósticos: borra
+  los que creó para escribir.
+- **Sustituir un bundle funciona sin enlaces duros**, en discos que no los
+  admiten o cuando el sistema rechaza uno a un fichero de otro usuario: el
+  respaldo pasa a ser una copia.
+- **Un bundle `html` con `images` en la raíz del proyecto** ya no bloquea
+  todas las salidas.
+- **`skills:check` informa de una skill que no puede leer**, o de un enlace que
+  sale de ella, y sigue con las demás en vez de terminar con un error interno.
+- **Los diagnósticos de `skills:sync` nombran la ruta relativa** al aplicativo,
+  también cuando se ejecuta desde su raíz.
+- **Un directorio que no se puede leer** al deshacer o al limpiar se nombra
+  como resto, en vez de terminar con un error interno.
 
 ### Eliminado
 

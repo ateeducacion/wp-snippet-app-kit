@@ -162,9 +162,9 @@ final class Place {
 	 * @return array{bool, string, string} Whether it was put, where the old one is, and why not.
 	 */
 	private static function over( string $path, string $temp ): array {
-		$backup = 'file' === self::kind( $path ) ? self::copy( $path ) : '';
-		if ( null === $backup ) {
-			return array( false, '', 'no se pudo guardar una copia de lo anterior' );
+		[ $backup, $problem ] = 'file' === self::kind( $path ) ? self::copy( $path ) : array( '', '' );
+		if ( '' !== $problem ) {
+			return array( false, '', $problem );
 		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A name that cannot be put is a diagnostic.
 		if ( @rename( $temp, $path ) ) {
@@ -178,15 +178,21 @@ final class Place {
 
 	/**
 	 * Keeps the contents of a file, beside it, in another name of the same
-	 * inode: its permissions and its dates come with it.
+	 * inode: its permissions and its dates come with it. Where there are no
+	 * hard links, or the system refuses one to a file of another user, it is
+	 * a copy, which keeps the contents only.
 	 *
 	 * @param string $path The file.
-	 * @return string|null The backup, or null if it could not be made.
+	 * @return array{string, string} The backup, and why it could not be made; a copy that stopped halfway is removed, or named.
 	 */
-	private static function copy( string $path ): ?string {
+	private static function copy( string $path ): array {
 		$backup = Disk::temporary( $path, '.old' );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A backup that cannot be made is a diagnostic.
-		return @link( $path, $backup ) ? $backup : null;
+		if ( @link( $path, $backup ) || @copy( $path, $backup ) ) {
+			return array( $backup, '' );
+		}
+		$gone = ! file_exists( $backup ) || Disk::remove( $backup );
+		return array( '', $gone ? 'no se pudo guardar una copia de lo anterior' : "no se pudo guardar una copia de lo anterior, y quedó {$backup} sin borrar" );
 	}
 
 	/**

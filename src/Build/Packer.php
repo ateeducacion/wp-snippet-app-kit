@@ -108,6 +108,20 @@ final class Packer {
 	}
 
 	/**
+	 * A directory that outputs must stay out of, confined, or nothing if it is
+	 * the project itself.
+	 *
+	 * @param string $root Absolute path of the project.
+	 * @param string $dir  The directory, relative.
+	 * @param string $base The project, confined.
+	 * @return string The directory, or nothing.
+	 */
+	private static function protected_dir( string $root, string $dir, string $base ): string {
+		$path = Files::confined( $root, $dir );
+		return $base === $path ? '' : $path;
+	}
+
+	/**
 	 * Whether a path is a directory or is inside it.
 	 *
 	 * @param string $path A confined path.
@@ -128,8 +142,11 @@ final class Packer {
 	 * @return list<Diagnostic> Its problems.
 	 */
 	private static function output( string $root, string $output, string $pointer, array $inputs ): array {
-		$path  = Files::confined( $root, $output );
-		$dirs  = array_map( static fn ( string $dir ): string => Files::confined( $root, $dir ), $inputs[0] );
+		$path = Files::confined( $root, $output );
+		// A directory that is the project itself, such as `images` at `.`,
+		// would hold every output: it protects nothing of its own.
+		$base  = Files::confined( $root, '.' );
+		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
 		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
 		return match ( true ) {
 			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),

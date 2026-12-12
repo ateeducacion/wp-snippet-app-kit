@@ -49,9 +49,8 @@ final class FakePlugin implements Plugin {
 	 * @param list<string>                $registered `kind:name` of what is registered.
 	 * @param list<array{string, string}> $verdicts   What verdicts() says.
 	 * @param list<string>                $rejections What rejected() takes as the validator's.
-	 * @param bool                        $throws     Whether activate() throws.
+	 * @param string                      $throws     Which of activate() and force() throws, if any.
 	 * @param bool                        $active_after What active() says after an activation.
-	 * @param bool                        $force_throws Whether force() throws.
 	 */
 	public function __construct(
 		private array $stored = array(),
@@ -62,9 +61,8 @@ final class FakePlugin implements Plugin {
 		private array $registered = array(),
 		private array $verdicts = array(),
 		private array $rejections = array(),
-		private bool $throws = false,
-		private bool $active_after = true,
-		private bool $force_throws = false
+		private string $throws = '',
+		private bool $active_after = true
 	) {}
 
 	/**
@@ -110,7 +108,7 @@ final class FakePlugin implements Plugin {
 	 */
 	public function activate( int $id ): string {
 		$this->calls[] = "activate({$id})";
-		if ( $this->throws ) {
+		if ( 'activate' === $this->throws ) {
 			throw new \RuntimeException( 'no se pudo activar' );
 		}
 		$this->activated = true;
@@ -126,7 +124,7 @@ final class FakePlugin implements Plugin {
 	 */
 	public function force( int $id ): bool {
 		$this->calls[] = "force({$id})";
-		if ( $this->force_throws ) {
+		if ( 'force' === $this->throws ) {
 			throw new \RuntimeException( 'no se pudo forzar' );
 		}
 		$this->activated = true;

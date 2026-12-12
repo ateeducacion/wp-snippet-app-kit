@@ -45,6 +45,30 @@ final class Disk {
 	}
 
 	/**
+	 * The directories that a write to these would make: each one, and each
+	 * parent of it under the root, that is not there, the deepest first.
+	 *
+	 * @param string       $root The project, which is there.
+	 * @param list<string> $dirs Directories under it.
+	 * @return list<string> The ones that are not there.
+	 */
+	public static function missing( string $root, array $dirs ): array {
+		$missing = array_values( array_unique( array_merge( ...array_map( static fn ( string $dir ): array => self::absent( $root, $dir ), $dirs ) ) ) );
+		usort( $missing, static fn ( string $a, string $b ): int => substr_count( $b, '/' ) <=> substr_count( $a, '/' ) );
+		return $missing;
+	}
+
+	/**
+	 * Removes the directories that a run made, if they are still empty: one
+	 * with anything in it is not the run's to remove.
+	 *
+	 * @param list<string> $dirs What missing() gave, the deepest first.
+	 */
+	public static function prune( array $dirs ): void {
+		array_map( static fn ( string $dir ): bool => @rmdir( $dir ), $dirs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that is not empty stays.
+	}
+
+	/**
 	 * Writes a file, and its directory if it is not there, all or none: a
 	 * unique temporary file beside it, then over it (R-2.5.4).
 	 *
@@ -159,6 +183,22 @@ final class Disk {
 	}
 
 	/**
+	 * A directory and its parents under the root that are not there.
+	 *
+	 * @param string $root The project.
+	 * @param string $dir  A directory under it.
+	 * @return list<string> The ones that are not there, the deepest first.
+	 */
+	private static function absent( string $root, string $dir ): array {
+		$absent = array();
+		while ( str_starts_with( $dir, $root . '/' ) && ! file_exists( $dir ) && ! is_link( $dir ) ) {
+			$absent[] = $dir;
+			$dir      = dirname( $dir );
+		}
+		return $absent;
+	}
+
+	/**
 	 * Whether a temporary path could not be removed and is still there.
 	 *
 	 * @param string $temp The path.
@@ -185,7 +225,14 @@ final class Disk {
 	 * @return bool Whether it is gone.
 	 */
 	private static function rmdir( string $dir ): bool {
-		$removed = array_map( static fn ( string $path ): bool => self::remove( $path ), self::entries( $dir ) );
+		try {
+			$entries = self::entries( $dir );
+		} catch ( \UnexpectedValueException ) {
+			// A directory that cannot be read cannot be emptied: it stays, and
+			// the caller names it.
+			return false;
+		}
+		$removed = array_map( static fn ( string $path ): bool => self::remove( $path ), $entries );
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that cannot be removed is a diagnostic.
 		return array() === array_filter( $removed, static fn ( bool $ok ): bool => ! $ok ) && @rmdir( $dir );
 	}

@@ -11,7 +11,8 @@ namespace SnippetAppKit\Tests\Support;
  * `faulty:///abs/path` is `/abs/path` on the disk, except for the failures a
  * test turns on: a write that stops halfway, as on a full disk, and an
  * unlink or a rename that fails. It reaches the failures that a test cannot
- * make with permissions, without a seam in src/.
+ * make with permissions, without a seam in src/. link() never goes through a
+ * wrapper, so it always fails here, as on a disk without hard links.
  *
  * Register it with on(), and remove it with off() in a `finally`.
  */
@@ -104,21 +105,31 @@ final class FaultyStream {
 	}
 
 	/**
+	 * Reads from the real file.
+	 *
+	 * @param int $count How many bytes at most.
+	 * @return string|false What it read.
+	 */
+	public function stream_read( int $count ): string|false {
+		return null === $this->handle ? false : fread( $this->handle, max( 1, $count ) );
+	}
+
+	/**
+	 * Whether the real file is at its end.
+	 *
+	 * @return bool Whether it is.
+	 */
+	public function stream_eof(): bool {
+		return null === $this->handle || feof( $this->handle );
+	}
+
+	/**
 	 * Closes the real file.
 	 */
 	public function stream_close(): void {
 		if ( null !== $this->handle ) {
 			fclose( $this->handle );
 		}
-	}
-
-	/**
-	 * The stat of the open file.
-	 *
-	 * @return array<int|string, int>|false Its stat.
-	 */
-	public function stream_stat(): array|false {
-		return null === $this->handle ? false : fstat( $this->handle );
 	}
 
 	/**
@@ -134,18 +145,6 @@ final class FaultyStream {
 			return false;
 		}
 		return 0 !== ( $flags & STREAM_URL_STAT_LINK ) ? lstat( $real ) : stat( $real );
-	}
-
-	/**
-	 * Makes a directory.
-	 *
-	 * @param string $path    The path.
-	 * @param int    $mode    Its mode.
-	 * @param int    $options STREAM_MKDIR_RECURSIVE, maybe.
-	 * @return bool Whether it was made.
-	 */
-	public function mkdir( string $path, int $mode, int $options ): bool {
-		return @mkdir( self::real( $path ), $mode, (bool) ( $options & STREAM_MKDIR_RECURSIVE ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- As mkdir() itself.
 	}
 
 	/**

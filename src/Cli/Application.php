@@ -213,12 +213,19 @@ final class Application {
 		if ( array() !== $unsafe ) {
 			return self::outcome( self::unwritten( $outputs, $unsafe, 'sale del proyecto, o no es una ruta relativa' ), '' );
 		}
+		$fresh    = Disk::missing( (string) realpath( $root ), array_map( dirname( ... ), $paths ) );
 		$stages   = array_map( static fn ( string $path, string $bundle ): array => Disk::stage( $path, $bundle ), $paths, $bundles );
 		$staged   = array_column( $stages, 0 );
 		$failures = array_filter( array_column( $stages, 1 ) );
-		return array() === $failures
+		$outcome  = array() === $failures
 			? self::linted( $outputs, $paths, $staged )
 			: self::discarded( $outputs, $staged, array_map( static fn ( int $i, string $failure ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $failure ), array_keys( $failures ), $failures ) );
+		// A run that ends with diagnostics leaves the project as it was,
+		// without the directories that staging made (R-2.5.4).
+		if ( 0 !== $outcome[0] ) {
+			Disk::prune( $fresh );
+		}
+		return $outcome;
 	}
 
 	/**

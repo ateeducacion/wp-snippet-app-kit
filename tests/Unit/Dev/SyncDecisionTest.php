@@ -114,7 +114,7 @@ final class SyncDecisionTest extends TestCase {
 				array( 'activate(3)', 'rejected()', 'force(3)' ),
 			),
 			'same, inactive, force throws'        => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ), force_throws: true ),
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ), throws: 'force' ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
 				array( 'activate(3)', 'rejected()', 'force(3)' ),
 			),
@@ -129,7 +129,7 @@ final class SyncDecisionTest extends TestCase {
 				array( 'activate(3)', 'rejected()' ),
 			),
 			'same, inactive, activate throws'     => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), throws: true ),
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), throws: 'activate' ),
 				self::outcome( 3, 'unchanged', false, 'no se pudo activar' ),
 				array( 'activate(3)', 'rejected()' ),
 			),
@@ -261,7 +261,7 @@ final class SyncDecisionTest extends TestCase {
 	 */
 	public function test_an_error_does_not_stop_the_others(): void {
 		$results = Sync::run(
-			new FakePlugin( row_active: false, throws: true ),
+			new FakePlugin( row_active: false, throws: 'activate' ),
 			TempDir::project(
 				array(
 					'a.php' => self::FILE,

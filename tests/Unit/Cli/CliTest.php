@@ -418,6 +418,27 @@ final class CliTest extends TestCase {
 	}
 
 	/**
+	 * R-4.6.2: images next to the page, at the project root, protect no
+	 * output: the root holds every output.
+	 */
+	public function test_images_at_the_root_protect_nothing(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"images": "assets/help/img"', '"images": "."', $manifest ) );
+		$this->assertStringNotContainsString( 'que no es el de los bundles', self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: a bundle that fails leaves no directory that staging made.
+	 */
+	public function test_a_failed_bundle_leaves_no_new_directory(): void {
+		$root = self::eje();
+		$pack = static fn (): array => array( array( 'nuevo/dir/x.php' => "<?php\nfunction (\n" ), array() );
+		$this->assertSame( 1, self::cli( array( 'bundle' ), $root, pack: $pack )[0] );
+		$this->assertFileDoesNotExist( $root . '/nuevo' );
+	}
+
+	/**
 	 * R-4.5.1: a bundle that does not pass `php -l` is a diagnostic at its
 	 * line, and no bundle is written.
 	 */

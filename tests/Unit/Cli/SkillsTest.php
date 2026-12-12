@@ -184,20 +184,28 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
-	 * R-11.3: a skill file that cannot be read is an error, not an empty file.
+	 * R-11.3: a skill file that cannot be read, or a link that leaves its
+	 * skill, is a diagnostic of that copy, not an empty file, and check goes
+	 * on with the rest.
 	 */
 	public function test_check_rejects_an_unreadable_skill(): void {
-		$root = TempDir::project( array( '.agents/skills/uno/SKILL.md' => "uno\n" ) );
+		$root = TempDir::project(
+			array(
+				'.agents/skills/uno/SKILL.md' => "uno\n",
+				'.agents/skills/mia/SKILL.md' => "mia\n",
+				'.claude/skills/mia/SKILL.md' => "mia\n",
+				'docs/x.md'                   => "x\n",
+			)
+		);
+		symlink( '../../../docs/x.md', $root . '/.claude/skills/mia/x.md' );
+		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
 		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
 		try {
 			if ( is_readable( $root . '/.agents/skills/uno/SKILL.md' ) ) {
 				// Root reads anyway: there is no failure to check.
-				$this->assertSame( array(), Skills::check( $root, self::kit() ) );
 				return;
 			}
-			$this->expectException( \RuntimeException::class );
-			$this->expectExceptionMessage( 'no se puede leer' );
-			Skills::check( $root, self::kit() );
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
 		} finally {
 			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
 		}
@@ -213,6 +221,24 @@ final class SkillsTest extends TestCase {
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
 		);
 		$this->assertFileDoesNotExist( $root );
+	}
+
+	/**
+	 * R-2.5: with the app given as `.`, as the CLI does, a diagnostic names
+	 * the place relative to the app.
+	 */
+	public function test_sync_names_places_relative_to_a_relative_root(): void {
+		$root = TempDir::project( array( '.claude/skills/uno' => "un fichero\n" ) );
+		$cwd  = (string) getcwd();
+		chdir( $root );
+		try {
+			$this->assertSame(
+				array( '.claude/skills/uno:1: no se puede poner un directorio sobre un fichero' ),
+				array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( '.', self::kit() ) )
+			);
+		} finally {
+			chdir( $cwd );
+		}
 	}
 
 	/**

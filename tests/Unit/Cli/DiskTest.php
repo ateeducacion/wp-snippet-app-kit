@@ -514,6 +514,62 @@ final class DiskTest extends TestCase {
 	}
 
 	/**
+	 * A directory that cannot be read is not removed, and says so instead of
+	 * throwing: the caller names what is left.
+	 */
+	public function test_remove_fails_on_an_unreadable_directory(): void {
+		$root = TempDir::project( array( 'd/priv/a.txt' => 'a' ) );
+		chmod( $root . '/d/priv', 0000 );
+		try {
+			if ( is_readable( $root . '/d/priv' ) ) {
+				// Root reads anyway: there is no failure to check.
+				$this->assertTrue( Disk::remove( $root . '/d' ) );
+				return;
+			}
+			$this->assertFalse( Disk::remove( $root . '/d' ) );
+			$this->assertDirectoryExists( $root . '/d/priv' );
+		} finally {
+			if ( is_dir( $root . '/d/priv' ) ) {
+				chmod( $root . '/d/priv', 0755 );
+			}
+		}
+	}
+
+	/**
+	 * Where a hard link is refused, the backup is a copy: the commit still
+	 * puts the new file, and a rollback still puts the old one back.
+	 */
+	public function test_a_backup_is_a_copy_without_hard_links(): void {
+		$root = TempDir::project(
+			array(
+				'a.txt' => 'old a',
+				'b.txt' => 'old b',
+			)
+		);
+		FaultyStream::on();
+		try {
+			// link() does not go through a stream wrapper, so it always fails.
+			$temp = Disk::stage( "faulty://{$root}/a.txt", 'new a' )[0];
+			$this->assertSame( array(), Disk::commit( array( "faulty://{$root}/a.txt" => $temp ) ) );
+			$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
+			$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
+
+			$temp     = Disk::stage( "faulty://{$root}/a.txt", 'newer a' )[0];
+			$problems = Disk::commit(
+				array(
+					"faulty://{$root}/a.txt" => $temp,
+					"faulty://{$root}/b.txt" => $temp,
+				)
+			);
+			$this->assertSame( array( array( "faulty://{$root}/b.txt", 'no se pudo poner' ) ), $problems );
+			$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
+			$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
+		} finally {
+			FaultyStream::off();
+		}
+	}
+
+	/**
 	 * A directory that cannot be emptied is not removed, and says so.
 	 */
 	public function test_remove_fails_when_a_child_stays(): void {
