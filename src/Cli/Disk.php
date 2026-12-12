@@ -326,8 +326,9 @@ final class Disk {
 		if ( @rename( $temp, $path ) ) {
 			return array( true, $backup, '' );
 		}
-		self::remove( $backup );
-		return array( false, '', 'no se pudo poner' );
+		// The destination is intact: the backup goes back with a rename of the
+		// rollback, which reports it if that fails.
+		return array( false, $backup, 'no se pudo poner' );
 	}
 
 	/**

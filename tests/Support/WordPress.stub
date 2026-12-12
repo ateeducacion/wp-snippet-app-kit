@@ -362,6 +362,15 @@ namespace {
 	function taxonomy_exists( string $taxonomy ): bool {}
 
 	/**
+	 * Translates a text.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Domain.
+	 * @return string Translation.
+	 */
+	function __( string $text, string $domain = 'default' ): string {}
+
+	/**
 	 * JSON, converting what is not UTF-8.
 	 *
 	 * @param mixed $value Value.

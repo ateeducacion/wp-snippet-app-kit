@@ -158,7 +158,13 @@ final class Init {
 	 * @return list<Diagnostic> The same problems.
 	 */
 	private static function undo( array $paths, array $written, array $problems ): array {
-		array_map( static fn ( string $path ): bool => Disk::remove( $path ), array_intersect_key( $paths, array_filter( $written ) ) );
-		return $problems;
+		$left  = array();
+		$count = count( $paths );
+		for ( $i = 0; $i < $count; $i++ ) {
+			if ( $written[ $i ] && ! Disk::remove( $paths[ $i ] ) ) {
+				$left[] = self::FILES[ $i ];
+			}
+		}
+		return array_merge( $problems, array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'no se pudo borrar lo escrito' ), $left ) );
 	}
 }

@@ -238,9 +238,13 @@ final class Sync {
 	 */
 	private static function activate( Plugin $plugin, int $id, string $code ): array {
 		$error = self::activation( $plugin, $id );
+		if ( '' === $error ) {
+			return self::verified( $plugin, $id );
+		}
+		$lint = $plugin->rejected( $error ) ? self::lints( $code ) : false;
 		return match ( true ) {
-			'' === $error => self::verified( $plugin, $id ),
-			self::false_positive( $plugin, $id, $code ) && self::forced( $plugin, $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
+			true === $lint && self::forced( $plugin, $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
+			null === $lint => array( false, $error . ' (no se pudo comprobar el código con php -l en este entorno, así que no se fuerza la activación)' ),
 			default => array( false, $error ),
 		};
 	}
@@ -273,23 +277,6 @@ final class Sync {
 	}
 
 	/**
-	 * Whether the validator rejects this snippet and PHP compiles it: the
-	 * rejection is the validator's, not a real error of the code.
-	 *
-	 * @param Plugin $plugin Code Snippets.
-	 * @param int    $id     The snippet.
-	 * @param string $code   Its code.
-	 * @return bool Whether it is.
-	 */
-	private static function false_positive( Plugin $plugin, int $id, string $code ): bool {
-		try {
-			return '' !== $plugin->invalid( $id ) && self::lints( $code );
-		} catch ( \Throwable ) {
-			return false;
-		}
-	}
-
-	/**
 	 * Whether forcing the activation worked and the snippet is active now.
 	 *
 	 * @param Plugin $plugin Code Snippets.
@@ -309,17 +296,21 @@ final class Sync {
 	 * errors that tokenizing alone does not.
 	 *
 	 * @param string $code Its code, with or without the opening tag.
-	 * @return bool Whether it does.
+	 * @return bool|null Whether it does, or null if `php -l` cannot run here, as in WordPress Playground without processes.
 	 */
-	private static function lints( string $code ): bool {
+	private static function lints( string $code ): ?bool {
 		$file = tempnam( sys_get_temp_dir(), 'snippet-app-' );
 		if ( false === $file ) {
-			return false;
+			return null;
 		}
-		$written = false !== file_put_contents( $file, "<?php\n" . self::body( $code ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file of the host, not of WordPress.
-		$ok      = $written && self::lints_file( $file );
-		unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The temporary file it just made.
-		return $ok;
+		try {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file of the host, not of WordPress.
+			return false !== file_put_contents( $file, "<?php\n" . self::body( $code ) ) ? self::lints_file( $file ) : null;
+		} catch ( \Throwable ) {
+			return null;
+		} finally {
+			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The temporary file it just made.
+		}
 	}
 
 	/**

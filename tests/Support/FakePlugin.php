@@ -48,7 +48,7 @@ final class FakePlugin implements Plugin {
 	 * @param bool                        $forced     What force() says.
 	 * @param list<string>                $registered `kind:name` of what is registered.
 	 * @param list<array{string, string}> $verdicts   What verdicts() says.
-	 * @param array<int, string>          $invalid    What invalid() says, by id.
+	 * @param list<string>                $rejections What rejected() takes as the validator's.
 	 * @param bool                        $throws     Whether activate() throws.
 	 * @param bool                        $active_after What active() says after an activation.
 	 */
@@ -60,7 +60,7 @@ final class FakePlugin implements Plugin {
 		private bool $forced = true,
 		private array $registered = array(),
 		private array $verdicts = array(),
-		private array $invalid = array(),
+		private array $rejections = array(),
 		private bool $throws = false,
 		private bool $active_after = true
 	) {}
@@ -128,14 +128,14 @@ final class FakePlugin implements Plugin {
 	}
 
 	/**
-	 * Writes down a read of the validator's verdict.
+	 * Writes down a classification of an activation error.
 	 *
-	 * @param int $id The snippet.
-	 * @return string What it was told.
+	 * @param string $error The error.
+	 * @return bool Whether it was told it is the validator's.
 	 */
-	public function invalid( int $id ): string {
-		$this->calls[] = "invalid({$id})";
-		return $this->invalid[ $id ] ?? '';
+	public function rejected( string $error ): bool {
+		$this->calls[] = 'rejected()';
+		return in_array( $error, $this->rejections, true );
 	}
 
 	/**

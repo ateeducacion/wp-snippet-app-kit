@@ -311,6 +311,10 @@ final class CliTest extends TestCase {
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-ayuda.php"', '"output": "snippets/eje-app.php/otro.php"', $manifest ) );
 		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: está dentro de la salida de /bundles/0/output, y no son dos ficheros\n" ), self::cli( array( 'bundle' ), $root ) );
 
+		// The other order: the child is declared first.
+		file_put_contents( $root . '/snippet-app.json', str_replace( array( '"output": "snippets/eje-app.php"', '"output": "snippets/eje-ayuda.php"' ), array( '"output": "snippets/eje-app.php/otro.php"', '"output": "snippets/eje-app.php"' ), $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: contiene la salida de /bundles/0/output, y no son dos ficheros\n" ), self::cli( array( 'bundle' ), $root ) );
+
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"dir": "snippets"', '"dir": "../fuera"', $manifest ) );
 		$this->assertSame( array( 1, '', "snippet-app.json:/snippets/dir: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'sync-snippets' ), $root, true ) );
 	}
@@ -340,6 +344,15 @@ final class CliTest extends TestCase {
 		$before = self::files( $root );
 		$this->assertSame( array( 1, '', "assets/css:1: sale del proyecto con un enlace\n" ), self::cli( array( 'bundle' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
+
+		$root = self::eje();
+		unlink( $root . '/assets/css/app.css' );
+		file_put_contents( $outside . '/x.css', 'body{secreto}' );
+		symlink( $outside . '/x.css', $root . '/assets/css/app.css' );
+		$manifest          = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		[ $bundles, $said ] = Packer::pack( $root, $manifest );
+		$this->assertStringContainsString( 'assets/css/app.css:1: sale del proyecto con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
+		$this->assertStringNotContainsString( 'secreto', $bundles['snippets/eje-app.php'] );
 	}
 
 	/**

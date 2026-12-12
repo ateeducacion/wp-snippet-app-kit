@@ -95,14 +95,15 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
-	 * What the validator of Code Snippets says of one snippet, by id (R-6.6).
+	 * Whether an activation error is the validator's rejection, and not a
+	 * failure of the database: Code Snippets returns its own message for each,
+	 * the same in 3.9.6 and 4.2.0 (R-6.6).
 	 *
-	 * @param int $id The snippet.
-	 * @return string Nothing if it accepts it, or the problem.
+	 * @param string $error What activate() returned.
+	 * @return bool Whether it is.
 	 */
-	public function invalid( int $id ): string {
-		$snippet = \Code_Snippets\get_snippet( $id );
-		return null === $snippet ? '' : self::verdict( $snippet );
+	public function rejected( string $error ): bool {
+		return '' !== $error && $error === \__( 'Could not activate snippet: code did not pass validation.', 'code-snippets' );
 	}
 
 	/**

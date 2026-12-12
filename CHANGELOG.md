@@ -36,11 +36,10 @@ conviene saber antes de actualizar.
   usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
   con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
   usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
-- **La sincronización solo salta el validador de Code Snippets cuando el
-  validador rechaza ese snippet, por su id, y `php -l` acepta su código**
-  (R-6.6). Un fallo de la base de datos, de ejecución o de compilación se informa
-  como error y no se activa nada; después se comprueba que el snippet quedó de
-  verdad activo.
+- **La sincronización solo salta el validador de Code Snippets cuando el error
+  es del propio validador y `php -l` acepta el código** (R-6.6). Un fallo de la
+  base de datos, de ejecución o de compilación se informa como error y no se
+  activa nada; después se comprueba que el snippet quedó de verdad activo.
 - **`snippet-app` rechaza las rutas del manifiesto que salen del proyecto**, por
   `..` o por un enlace simbólico, antes de leer o escribir nada: el manifiesto,
   `.wp-env.json`, `source`, `changelog`, `html`, `images`, `snippets.dir`,
@@ -62,9 +61,9 @@ conviene saber antes de actualizar.
   sustituye con un único `rename()` atómico, conservando lo anterior en un
   enlace duro hasta que el conjunto termina; si algo falla se deshace lo hecho y
   se nombra cualquier respaldo que no se haya podido restaurar.
-- **`skills:sync` no pierde una skill si falla el renombrado**, no sigue enlaces
-  fuera del aplicativo y no borra las carpetas temporales ni de respaldo de otra
-  ejecución.
+- **`skills:sync` no pierde una skill si falla el renombrado**, no escribe a
+  través de enlaces (los rechaza) ni fuera del aplicativo, y no borra las
+  carpetas temporales ni de respaldo de otra ejecución.
 - **`init` solo borra los ficheros que escribió**, no los que se encontró en el camino.
 
 ### Eliminado

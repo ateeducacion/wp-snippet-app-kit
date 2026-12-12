@@ -104,29 +104,29 @@ final class SyncDecisionTest extends TestCase {
 			'same, inactive'                      => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ) ), self::outcome( 3, 'unchanged', true, '', true ), array( 'activate(3)', 'active(3)' ) ),
 			'same, inactive, not verified'        => array( new FakePlugin( array( self::stored( array( 'active' => false ) ) ), active_after: false ), self::outcome( 3, 'unchanged', false, 'No se pudo activar el snippet.' ), array( 'activate(3)', 'active(3)' ) ),
 			'same, inactive, forced'              => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', invalid: array( 3 => 'Cannot redeclare' ) ),
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ) ),
 				self::outcome( 3, 'unchanged', true, 'activado saltando el validador de Code Snippets: Cannot redeclare', true ),
-				array( 'activate(3)', 'invalid(3)', 'force(3)', 'active(3)' ),
+				array( 'activate(3)', 'rejected()', 'force(3)', 'active(3)' ),
 			),
 			'same, inactive, not activated'       => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false, invalid: array( 3 => 'Cannot redeclare' ) ),
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', forced: false, rejections: array( 'Cannot redeclare' ) ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'invalid(3)', 'force(3)' ),
+				array( 'activate(3)', 'rejected()', 'force(3)' ),
 			),
 			'same, inactive, forced but inactive' => array(
-				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', invalid: array( 3 => 'Cannot redeclare' ), active_after: false ),
+				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ), active_after: false ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'invalid(3)', 'force(3)', 'active(3)' ),
+				array( 'activate(3)', 'rejected()', 'force(3)', 'active(3)' ),
 			),
 			'same, inactive, not the validator'   => array(
 				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), activation: 'Cannot redeclare' ),
 				self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ),
-				array( 'activate(3)', 'invalid(3)' ),
+				array( 'activate(3)', 'rejected()' ),
 			),
 			'same, inactive, activate throws'     => array(
 				new FakePlugin( array( self::stored( array( 'active' => false ) ) ), throws: true ),
 				self::outcome( 3, 'unchanged', false, 'no se pudo activar' ),
-				array( 'activate(3)', 'invalid(3)' ),
+				array( 'activate(3)', 'rejected()' ),
 			),
 
 			'locked, its code changed'            => array(
@@ -161,14 +161,14 @@ final class SyncDecisionTest extends TestCase {
 			),
 			'not saved'                           => array( new FakePlugin( save_id: 0 ), self::outcome( 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' ), array( 'save(new)' ) ),
 			'new, rejected and forced'            => array(
-				new FakePlugin( row_active: false, activation: 'Cannot redeclare', invalid: array( 7 => 'Cannot redeclare' ) ),
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', rejections: array( 'Cannot redeclare' ) ),
 				self::outcome( 7, 'created', true, 'activado saltando el validador de Code Snippets: Cannot redeclare' ),
-				array( 'save(new)', 'active(7)', 'activate(7)', 'invalid(7)', 'force(7)', 'active(7)' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'rejected()', 'force(7)', 'active(7)' ),
 			),
 			'new, rejected and not forced'        => array(
-				new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false, invalid: array( 7 => 'Cannot redeclare' ) ),
+				new FakePlugin( row_active: false, activation: 'Cannot redeclare', forced: false, rejections: array( 'Cannot redeclare' ) ),
 				self::outcome( 7, 'created', false, 'Cannot redeclare' ),
-				array( 'save(new)', 'active(7)', 'activate(7)', 'invalid(7)', 'force(7)' ),
+				array( 'save(new)', 'active(7)', 'activate(7)', 'rejected()', 'force(7)' ),
 			),
 		);
 	}
@@ -218,10 +218,26 @@ final class SyncDecisionTest extends TestCase {
 				),
 			),
 			activation: 'Cannot redeclare',
-			invalid: array( 3 => 'Cannot redeclare' )
+			rejections: array( 'Cannot redeclare' )
 		);
 		$this->assertSame( array( self::outcome( 3, 'unchanged', false, 'Cannot redeclare' ) ), Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n" . $code ) ), 'evt' ) );
-		$this->assertSame( array( 'snippets()', 'activate(3)', 'invalid(3)' ), $plugin->calls );
+		$this->assertSame( array( 'snippets()', 'activate(3)', 'rejected()' ), $plugin->calls );
+	}
+
+	/**
+	 * R-6.6: a database failure is not bypassed, even when the validator
+	 * would also reject the code and PHP compiles it. The code redefines
+	 * strlen, which the validator rejects.
+	 */
+	public function test_a_database_failure_is_not_forced(): void {
+		$body   = "if ( false ) {\n\tfunction strlen() {\n\t\treturn 0;\n\t}\n}";
+		$code   = "/**\n * Snippet Name: EVT A\n */\n" . $body . "\n";
+		$plugin = new FakePlugin( array( self::stored( array( 'active' => false, 'code' => $code ) ) ), activation: 'No se pudo guardar el snippet en la base de datos.' );
+		$this->assertSame(
+			array( self::outcome( 3, 'unchanged', false, 'No se pudo guardar el snippet en la base de datos.' ) ),
+			Sync::run( $plugin, TempDir::project( array( 'a.php' => "<?php\n" . $code ) ), 'evt' )
+		);
+		$this->assertSame( array( 'snippets()', 'activate(3)', 'rejected()' ), $plugin->calls );
 	}
 
 	/**

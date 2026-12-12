@@ -88,11 +88,11 @@ final class SkillsTest extends TestCase {
 				'.agents/skills/.uno.tmp/a.md'   => "de una vez anterior\n",
 				'.agents/skills/.uno.old/a.md'   => "de una vez anterior\n",
 				'.claude/skills/dos/SKILL.md'    => "vieja dos\n",
+				'.claude/skills/uno/SKILL.md'    => "vieja uno\n",
 				'fuera/a.md'                     => "a\n",
 			)
 		);
 		mkdir( $root . '/.agents/skills/.dos.tmp' );
-		symlink( '../../.agents/skills/uno', $root . '/.claude/skills/uno' );
 		symlink( '../../../fuera', $root . '/.agents/skills/uno/enlace' );
 		$this->assertSame( array(), Skills::sync( $root, self::kit() ) );
 		$skill     = array(
@@ -114,18 +114,11 @@ final class SkillsTest extends TestCase {
 			'README.md'     => "Las del aplicativo.\n",
 		);
 		$this->assertSame( $leftovers + $skill, TempDir::files( $root . '/.agents/skills' ), 'lo que dejó otra ejecución no es de esta' );
-		$placed = array(
-			'dos'             => '(dir)',
-			'dos/SKILL.md'    => "dos\n",
-			'propia'          => '(dir)',
-			'propia/SKILL.md' => "propia\n",
-			'uno'             => '-> ../../.agents/skills/uno',
-		);
-		$this->assertSame( $placed, TempDir::files( $root . '/.claude/skills' ), 'un enlace interno se conserva' );
+		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
 		$this->assertSame( array( 'a.md' => "a\n" ), TempDir::files( $root . '/fuera' ) );
 		$this->assertSame( array(), Skills::check( $root, self::kit() ) );
 		$this->assertSame( array(), Skills::sync( $root, TempDir::create() ) );
-		$this->assertSame( $placed, TempDir::files( $root . '/.claude/skills' ) );
+		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
 	}
 
 	/**
@@ -153,12 +146,29 @@ final class SkillsTest extends TestCase {
 		$before = TempDir::files( $outside );
 		$this->assertSame(
 			array(
-				'.claude/skills/dos:1: sale del proyecto, o no es una ruta relativa',
-				'.claude/skills/uno:1: sale del proyecto, o no es una ruta relativa',
+				'.claude/skills/dos:1: pasa por un enlace, y no se escribe a través de uno; quítelo',
+				'.claude/skills/uno:1: pasa por un enlace, y no se escribe a través de uno; quítelo',
 			),
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
 		);
 		$this->assertSame( $before, TempDir::files( $outside ) );
+	}
+
+	/**
+	 * R-11.3: a link at the skill itself, even to a folder of the app, is not
+	 * written through: the folder it points to is not an unrelated skill
+	 * overwritten by another.
+	 */
+	public function test_sync_does_not_write_through_a_link(): void {
+		$root = TempDir::project( array( '.agents/skills/otra/SKILL.md' => "otra\n" ) );
+		mkdir( $root . '/.claude/skills', 0777, true );
+		symlink( $root . '/.agents/skills/otra', $root . '/.claude/skills/uno' );
+		$before = TempDir::files( $root );
+		$this->assertSame(
+			array( '.claude/skills/uno:1: pasa por un enlace, y no se escribe a través de uno; quítelo' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $root ) );
 	}
 
 	/**
@@ -190,27 +200,6 @@ final class SkillsTest extends TestCase {
 			Skills::check( $root, self::kit() );
 		} finally {
 			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
-		}
-	}
-
-	/**
-	 * R-11.3: when .claude/skills is .agents/skills through a link, each
-	 * skill is written once, and the link stays.
-	 */
-	public function test_sync_linked(): void {
-		foreach ( array(
-			'.claude/skills' => '../.agents/skills',
-			'.claude'        => '.agents',
-		) as $link => $target ) {
-			$root = TempDir::project( array( '.agents/skills/uno/SKILL.md' => "vieja\n" ) );
-			if ( ! is_dir( dirname( $root . '/' . $link ) ) ) {
-				mkdir( dirname( $root . '/' . $link ) );
-			}
-			symlink( $target, $root . '/' . $link );
-			$this->assertSame( array(), Skills::sync( $root, self::kit() ), $link );
-			$this->assertSame( TempDir::files( self::kit() ), array( 'README.md' => "No es una skill.\n" ) + TempDir::files( $root . '/.agents/skills' ), $link );
-			$this->assertTrue( is_link( $root . '/' . $link ), $link );
-			$this->assertSame( array(), Skills::check( $root, self::kit() ), $link );
 		}
 	}
 

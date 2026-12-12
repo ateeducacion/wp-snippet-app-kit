@@ -54,7 +54,11 @@ final class Skills {
 		$targets = array();
 		$unsafe  = array();
 		$places  = self::places( $kit );
-		$count   = count( $places );
+		$linked  = array_filter( $places, static fn ( string $place ): bool => self::linked( $root, $place ) );
+		if ( array() !== $linked ) {
+			return array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'pasa por un enlace, y no se escribe a través de uno; quítelo' ), $linked ) );
+		}
+		$count = count( $places );
 		for ( $i = 0; $i < $count; $i++ ) {
 			$base = Files::confined( $root, $places[ $i ] );
 			if ( '' === $base ) {
@@ -66,8 +70,10 @@ final class Skills {
 		if ( array() !== $unsafe ) {
 			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
 		}
-		$staged   = array_combine( array_keys( $targets ), array_map( static fn ( string $base, string $place ): string => self::stage( $base, basename( $place ), $kit ), array_keys( $targets ), $targets ) );
-		$problems = array_map( static fn ( string $base ): Diagnostic => new Diagnostic( $targets[ $base ], 1, 'no se pudo escribir' ), array_keys( array_filter( $staged, static fn ( string $temp ): bool => '' === $temp ) ) );
+		$stages   = array_map( static fn ( string $base, string $place ): array => self::stage( $base, basename( $place ), $kit ), array_keys( $targets ), $targets );
+		$staged   = array_combine( array_keys( $targets ), array_column( $stages, 0 ) );
+		$written  = array_combine( array_keys( $targets ), array_column( $stages, 1 ) );
+		$problems = array_map( static fn ( string $base ): Diagnostic => new Diagnostic( $targets[ $base ], 1, 'no se pudo escribir' ), array_keys( array_filter( $written, static fn ( bool $done ): bool => ! $done ) ) );
 		return array() === $problems ? self::place( $root, $staged, $fresh ) : self::discard( $root, $staged, $fresh, $problems );
 	}
 
@@ -87,21 +93,16 @@ final class Skills {
 	 * @param string $base  Its place, confined to the app.
 	 * @param string $skill The skill's name.
 	 * @param string $kit   The kit's skills.
-	 * @return string The temporary directory, or nothing if it could not be written.
+	 * @return array{string, bool} The temporary directory, and whether all of it was written.
 	 */
-	private static function stage( string $base, string $skill, string $kit ): string {
+	private static function stage( string $base, string $skill, string $kit ): array {
 		$temp = Disk::temporary( $base, '.tmp' );
 		if ( ! Disk::make( $temp ) ) {
-			return '';
+			return array( '', false );
 		}
 		$tree    = self::tree( "{$kit}/{$skill}" );
 		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree );
-		$failed  = array_filter( $written, static fn ( bool $done ): bool => ! $done );
-		if ( array() === $failed ) {
-			return $temp;
-		}
-		Disk::remove( $temp );
-		return '';
+		return array( $temp, array() === array_filter( $written, static fn ( bool $done ): bool => ! $done ) );
 	}
 
 	/**
@@ -133,6 +134,27 @@ final class Skills {
 		$left = Disk::discard( $staged );
 		self::prune( $root, $fresh );
 		return array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' ), $left ) );
+	}
+
+	/**
+	 * Whether a path of the app, or a parent of it under the app, is a link.
+	 * It is read lexically: a link is refused, not followed.
+	 *
+	 * @param string $root  The app.
+	 * @param string $place The path, relative to the app.
+	 * @return bool Whether it is.
+	 */
+	private static function linked( string $root, string $place ): bool {
+		$parts  = explode( '/', $place );
+		$count  = count( $parts );
+		$prefix = $root;
+		for ( $i = 0; $i < $count; $i++ ) {
+			$prefix .= '/' . $parts[ $i ];
+			if ( is_link( $prefix ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

@@ -75,6 +75,10 @@ final class Packer {
 				if ( array() !== $parents ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $parents[0] ], 'output' ) . ', y no son dos ficheros' );
 				}
+				$children = array_keys( array_filter( $firsts, static fn ( int $j, string $other ): bool => str_starts_with( $other, $path . '/' ), ARRAY_FILTER_USE_BOTH ) );
+				if ( array() !== $children ) {
+					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'contiene la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $children[0] ], 'output' ) . ', y no son dos ficheros' );
+				}
 				$firsts[ $path ] = $firsts[ $path ] ?? $i;
 			}
 		}
@@ -378,9 +382,12 @@ final class Packer {
 		$problems = array();
 		$count    = count( $names );
 		for ( $i = 0; $i < $count; $i++ ) {
-			$text = Files::contents( $base . '/' . $names[ $i ] );
+			$path = $base . '/' . $names[ $i ];
+			// Only a link can leave: a regular file of a confined directory is in it.
+			$safe = is_link( $path ) ? Files::confined( $base, $names[ $i ] ) : $path;
+			$text = Files::contents( $safe );
 			if ( false === $text ) {
-				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, 'no se puede leer' );
+				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, '' === $safe ? 'sale del proyecto con un enlace' : 'no se puede leer' );
 				continue;
 			}
 			$files[ $dir . '/' . $names[ $i ] ] = $text;

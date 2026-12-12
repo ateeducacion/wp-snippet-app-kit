@@ -63,12 +63,13 @@ interface Plugin {
 	public function force( int $id ): bool;
 
 	/**
-	 * What the validator of Code Snippets says of one snippet, by id (R-6.6).
+	 * Whether an activation error is the validator's rejection, and not a
+	 * failure of the database or of the code at run time (R-6.6).
 	 *
-	 * @param int $id The snippet.
-	 * @return string Nothing if it accepts it, or the problem.
+	 * @param string $error What activate() returned.
+	 * @return bool Whether it is.
 	 */
-	public function invalid( int $id ): string;
+	public function rejected( string $error ): bool;
 
 	/**
 	 * Whether WordPress has a post type or a taxonomy registered.
