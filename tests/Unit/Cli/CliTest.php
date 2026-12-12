@@ -123,6 +123,22 @@ final class CliTest extends TestCase {
 	}
 
 	/**
+	 * Writes the manifest with one bundle like the first for each output, and
+	 * says what the packer says.
+	 *
+	 * @param string       $root    The app.
+	 * @param list<string> $outputs The outputs.
+	 * @return string The diagnostics, one per line.
+	 */
+	private static function with_outputs( string $root, array $outputs ): string {
+		$manifest            = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		$first               = (array) ( (array) $manifest['bundles'] )[0];
+		$manifest['bundles'] = array_map( static fn ( string $output ): array => array( 'output' => $output ) + $first, $outputs );
+		file_put_contents( $root . '/snippet-app.json', (string) json_encode( $manifest ) );
+		return self::packer_says( $root );
+	}
+
+	/**
 	 * R-7.3: `help` prints the usage and exits with 0.
 	 */
 	public function test_help(): void {
@@ -415,6 +431,63 @@ final class CliTest extends TestCase {
 		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle' ), $root ) );
 		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle', '--check' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: outputs are checked against each other and against what the
+	 * manifest reads, whatever their order: a repeated output names the first
+	 * one, an output inside another names it, and every problem is said.
+	 */
+	public function test_outputs_against_each_other(): void {
+		$root = self::eje();
+		$says = self::with_outputs( $root, array( 'snippets/a.php', 'snippets/a.php', 'snippets/a.php' ) );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: está dentro de la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d', 'snippets/d/x.php' ) ) );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: contiene la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d/x.php', 'snippets/d' ) ) );
+		$this->assertStringNotContainsString( 'que no es el de los bundles', self::with_outputs( $root, array( 'assets2/a.php' ) ), 'a name that only starts like a directory is not in it' );
+	}
+
+	/**
+	 * R-2.5.4, R-4.6.2: the images of an html bundle that is not the first
+	 * one protect their directory from every output.
+	 */
+	public function test_images_protect_their_directory(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		$manifest = str_replace( '"images": "assets/help/img"', '"images": "docs/img"', $manifest );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "docs/img/x.php"', $manifest ) );
+		$this->assertStringContainsString( "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n", self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: a changelog outside the project is a diagnostic at its first
+	 * line, and the bundle has no version.
+	 */
+	public function test_changelog_outside(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"changelog": "CHANGELOG.md"', '"changelog": "../CHANGELOG.md"', $manifest ) );
+		$this->assertStringContainsString( "../CHANGELOG.md:1: sale del proyecto, o no es una ruta relativa\n", self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-4.2.6: every asset of a folder is read, past a file of another type
+	 * and past one that cannot be: each one that leaves is named.
+	 */
+	public function test_assets_past_other_files(): void {
+		$root = self::eje();
+		file_put_contents( $root . '/assets/css/0-notas.txt', 'no es css' );
+		$outside = TempDir::project(
+			array(
+				'a.css' => 'a',
+				'b.css' => 'b',
+			)
+		);
+		symlink( $outside . '/a.css', $root . '/assets/css/1-a.css' );
+		symlink( $outside . '/b.css', $root . '/assets/css/1-b.css' );
+		$says = self::packer_says( $root );
+		$this->assertStringContainsString( "assets/css/1-a.css:1: sale del proyecto con un enlace\nassets/css/1-b.css:1: sale del proyecto con un enlace\n", $says );
 	}
 
 	/**

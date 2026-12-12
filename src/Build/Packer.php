@@ -152,7 +152,7 @@ final class Packer {
 			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
 			'' === Files::normal( $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
 			self::under( $path, $dirs[0] ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de source, y sobrescribiría una fuente' ) ),
-			array() !== array_filter( array_slice( $dirs, 1 ), static fn ( string $dir ): bool => self::under( $path, $dir ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de un directorio del proyecto que no es el de los bundles' ) ),
+			array() !== array_filter( $dirs, static fn ( string $dir ): bool => self::under( $path, $dir ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de un directorio del proyecto que no es el de los bundles' ) ),
 			in_array( $path, $files, true ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sobrescribe un fichero del proyecto que no es un bundle' ) ),
 			default => array(),
 		};

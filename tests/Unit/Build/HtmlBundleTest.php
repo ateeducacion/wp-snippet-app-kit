@@ -71,6 +71,17 @@ final class HtmlBundleTest extends TestCase {
 	}
 
 	/**
+	 * R-2.5.4: a page or an images directory that leaves the project is a
+	 * diagnostic at the first line of the path, one for each.
+	 */
+	public function test_paths_outside(): void {
+		$root = TempDir::project( array( 'page.html' => "<p>x</p>\n" ) );
+		$says = array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", '../fuera.html', '../img', 'eje_help', 'Eje' )[1] );
+		$this->assertContains( '../fuera.html:1: sale del proyecto, o no es una ruta relativa', $says );
+		$this->assertContains( '../img:1: sale del proyecto, o no es una ruta relativa', $says );
+	}
+
+	/**
 	 * R-4.6.2: the images may sit next to the page, also at the root of the
 	 * project; only images, with their extension in any case, count as
 	 * unused, and a name is only an image's at the start of a path or a word.
