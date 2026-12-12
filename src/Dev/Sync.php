@@ -39,19 +39,44 @@ final class Sync {
 		$snippets = $plugin->snippets();
 		$files    = self::files( $dir );
 		$codes    = array_map( static fn ( string $file ): string|false => self::read( $dir . '/' . $file ), $files );
-		$headers  = array_map( static fn ( string|false $code ): array => SnippetHeader::parse( false === $code ? '' : $code ), $codes );
+		$headers  = array_map( static fn ( string|false $code ): array => self::header_of( $code ), $codes );
 		$clashes  = self::clashes( array_column( $snippets, 'name' ), array_column( $headers, 'name' ) );
 		$stored   = array_column( $snippets, null, 'name' );
 		return array_map(
-			static fn ( string $file, string|false $code, array $header ): array => array( 'file' => $file ) + match ( true ) {
-				false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ),
-				1 !== preg_match( '//u', $code ) => self::result( '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
-				default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
-			},
+			static fn ( string $file, string|false $code, array $header ): array => array( 'file' => $file ) + self::snippet( $plugin, $stored, $clashes, $header, $code, $tag ),
 			$files,
 			$codes,
 			$headers
 		);
+	}
+
+	/**
+	 * The header of a snippet file, or an empty one if it cannot be read.
+	 *
+	 * @param string|false $code Its contents, or false.
+	 * @return array{name: string, desc: string, scope: string, priority: int} The header.
+	 */
+	private static function header_of( string|false $code ): array {
+		return SnippetHeader::parse( false === $code ? '' : $code );
+	}
+
+	/**
+	 * What happens to one file that could be read or not.
+	 *
+	 * @param Plugin                                                          $plugin  Code Snippets.
+	 * @param array<string, Stored>                                           $stored  The stored snippets, by name.
+	 * @param array<int|string, string>                                       $clashes The names that two files or two stored snippets share.
+	 * @param array{name: string, desc: string, scope: string, priority: int} $header  Its header.
+	 * @param string|false                                                    $code    Its code, as stored, or false.
+	 * @param string                                                          $tag     `snippets.tag`.
+	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 */
+	private static function snippet( Plugin $plugin, array $stored, array $clashes, array $header, string|false $code, string $tag ): array {
+		return match ( true ) {
+			false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ),
+			1 !== preg_match( '//u', $code ) => self::result( '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
+			default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
+		};
 	}
 
 	/**

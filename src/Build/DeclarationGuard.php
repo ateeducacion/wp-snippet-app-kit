@@ -51,10 +51,24 @@ final class DeclarationGuard {
 		return implode(
 			'',
 			array_map(
-				static fn ( int $i ): string => ( $before[ $i ] ?? '' ) . $tokens[ $i ]->text . ( $after[ $i ] ?? '' ),
+				static fn ( int $i ): string => self::guarded_token( $tokens, $before, $after, $i ),
 				array_slice( array_keys( $tokens ), 1 )
 			)
 		);
+	}
+
+	/**
+	 * The text of a token with the guard that opens before it and the one
+	 * that closes after it.
+	 *
+	 * @param list<\PhpToken>    $tokens Tokens of the unit.
+	 * @param array<int, string> $before What opens before each token, by index.
+	 * @param array<int, string> $after  What closes after each token, by index.
+	 * @param int                $i      Index of the token.
+	 * @return string Its text, guarded.
+	 */
+	private static function guarded_token( array $tokens, array $before, array $after, int $i ): string {
+		return ( $before[ $i ] ?? '' ) . $tokens[ $i ]->text . ( $after[ $i ] ?? '' );
 	}
 
 	/**

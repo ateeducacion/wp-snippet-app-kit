@@ -97,7 +97,7 @@ final class Tokens {
 	 *             `namespace X ?>` ends without `;` or `{`.
 	 */
 	public static function find( array $tokens, int $i, string|array $text ): int {
-		$ids = array_map( static fn ( string|int $kind ): int => is_int( $kind ) ? $kind : ord( $kind ), (array) $text );
+		$ids = array_map( static fn ( string|int $kind ): int => self::id( $kind ), (array) $text );
 		$j   = $i;
 		while ( false === ( $tokens[ $j ] ?? null )?->is( $ids ) ) {
 			++$j;
@@ -160,6 +160,28 @@ final class Tokens {
 		$j = self::next( $tokens, $i );
 		$j = $tokens[ $j ]->is( T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG ) ? self::next( $tokens, $j ) : $j;
 		return $tokens[ $j ]->is( T_STRING ) ? $tokens[ $j ]->text : null;
+	}
+
+	/**
+	 * Whether a `function` token declares a named function or method.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $i      Index of the `function` token.
+	 * @return bool True if it has a name.
+	 */
+	public static function declares_method( array $tokens, int $i ): bool {
+		return $tokens[ $i ]->is( T_FUNCTION ) && null !== self::function_name( $tokens, $i );
+	}
+
+	/**
+	 * The id of a token kind: the id itself, or the byte of a one-character
+	 * token such as `{`.
+	 *
+	 * @param string|int $kind Kind of a token, or a character.
+	 * @return int Its id.
+	 */
+	private static function id( string|int $kind ): int {
+		return is_int( $kind ) ? $kind : ord( $kind );
 	}
 
 	/**

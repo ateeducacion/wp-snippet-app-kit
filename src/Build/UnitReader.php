@@ -132,9 +132,9 @@ final class UnitReader {
 	 * @return array<int, array{int, string}> Line and message of each.
 	 */
 	private static function top_level( array $tokens ): array {
-		$html = array_filter( Tokens::indices( $tokens, T_INLINE_HTML ), static fn ( int $i ): bool => 0 < $i && true === ( $tokens[ $i + 1 ] ?? null )?->is( array( T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO ) ) );
+		$html = array_filter( Tokens::indices( $tokens, T_INLINE_HTML ), static fn ( int $i ): bool => self::html_ends( $tokens, $i ) );
 		return array_map(
-			static fn ( int $i ): array => array( $tokens[ $i ]->line, $tokens[ $i ]->is( T_RETURN ) ? 'tiene un `return` fuera de una función: sola, la unidad acaba ahí, pero en el bundle acabaría el snippet entero y lo que va detrás no cargaría; meta lo que sigue en un `if`' : 'tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet' ),
+			static fn ( int $i ): array => self::top_level_message( $tokens[ $i ] ),
 			array_diff( array_merge( Tokens::indices( $tokens, T_RETURN ), $html ), Scopes::functions( $tokens ) )
 		);
 	}
@@ -253,14 +253,14 @@ final class UnitReader {
 		$names    = NamespaceRewriter::names( $tokens );
 		$imports  = Scopes::imports( $tokens );
 		$declared = self::declared( $tokens );
-		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) ) );
+		$bare     = array_filter( array_intersect( $names, $imports ), static fn ( int $i ): bool => self::is_bare_import( $tokens, $i ) );
 		// A name of the development code is kit()'s, which rejects it with or without `\`.
-		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => $tokens[ $i ]->is( T_NAME_QUALIFIED ) && 1 !== preg_match( $pattern, $tokens[ $i ]->text ) );
+		$relative = array_filter( array_diff( $names, $imports, $declared ), static fn ( int $i ): bool => self::is_relative( $tokens[ $i ], $pattern ) );
 		// With an alias called like the kit for something else, a leading `\` would point at the kit.
 		$aliased = 'snippetappkit' !== ( Scopes::aliases( $tokens )['snippetappkit'] ?? 'snippetappkit' );
 		return array_merge(
 			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, 'importa `' . ltrim( $tokens[ $i ]->text, '\\' ) . '` sin `as`, y en el bundle importaría `Kit` en su lugar; póngale un alias o importe el namespace que use' ), $bare ),
-			array_map( static fn ( int $i ): array => array( $tokens[ $i ]->line, $aliased ? 'escribe `' . $tokens[ $i ]->text . '` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias' : 'escribe `' . $tokens[ $i ]->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $tokens[ $i ]->text . '`' ), $relative )
+			array_map( static fn ( int $i ): array => self::relative_message( $tokens[ $i ], $aliased ), $relative )
 		);
 	}
 
@@ -338,7 +338,7 @@ final class UnitReader {
 		$code = array_filter( array_slice( $tokens, $start, null, true ), static fn ( \PhpToken $token ): bool => ! $token->is( self::NOT_CODE ) );
 		// Nothing is wrong when the first code is the namespace, or there is no code.
 		return array_map(
-			static fn ( \PhpToken $token ): array => array( $token->line, null === $declared ? 'no declara `namespace` y heredaría el de la unidad anterior' : 'tiene código antes de su `namespace`, y PHP solo lo acepta como primera sentencia' ),
+			static fn ( \PhpToken $token ): array => self::first_message( $token, $declared ),
 			array_key_first( $code ) === $declared ? array() : array_slice( $code, 0, 1 )
 		);
 	}
@@ -406,7 +406,7 @@ final class UnitReader {
 		$open    = Tokens::body( $tokens, $i );
 		$methods = array_filter(
 			range( $open, Tokens::close( $tokens, $open ) ),
-			static fn ( int $j ): bool => $tokens[ $j ]->is( T_FUNCTION ) && null !== Tokens::function_name( $tokens, $j )
+			static fn ( int $j ): bool => Tokens::declares_method( $tokens, $j )
 		);
 		return array() === $methods ? array() : array(
 			array(
@@ -447,7 +447,7 @@ final class UnitReader {
 		return array_merge(
 			array_map(
 				static fn ( int $j ): array => array( $tokens[ $j ]->line, 'la clase anónima lleva `' . $tokens[ $j ]->text . '` sin cualificar entre `class` y `{`, y el validador de Code Snippets lo tomaría por una clase nueva; escriba el nombre completo o pase los argumentos en variables' ),
-				array_filter( $between, static fn ( int $j ): bool => $tokens[ $j ]->is( T_STRING ) && 'class' !== strtolower( $tokens[ $j ]->text ) )
+				array_filter( $between, static fn ( int $j ): bool => self::is_unqualified( $tokens[ $j ] ) )
 			),
 			// The validator skips to the first `{` after `class`: one in the
 			// arguments, as a closure's, leaves the body as loose code.
@@ -456,5 +456,83 @@ final class UnitReader {
 				array_filter( $between, static fn ( int $j ): bool => $tokens[ $j ]->is( ord( '{' ) ) )
 			)
 		);
+	}
+
+	/**
+	 * What is wrong with a top-level `return` or HTML, by its token.
+	 *
+	 * @param \PhpToken $token The token.
+	 * @return array{int, string} Its line and the problem.
+	 */
+	private static function top_level_message( \PhpToken $token ): array {
+		return array( $token->line, $token->is( T_RETURN ) ? 'tiene un `return` fuera de una función: sola, la unidad acaba ahí, pero en el bundle acabaría el snippet entero y lo que va detrás no cargaría; meta lo que sigue en un `if`' : 'tiene HTML entre `?>` y `<?php` fuera de una función, que saldría en cada petición al cargar el snippet' );
+	}
+
+	/**
+	 * Whether a token imports the bare namespace of the kit without `as`.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens of the unit.
+	 * @param int             $i      Index of the token.
+	 * @return bool True if it does.
+	 */
+	private static function is_bare_import( array $tokens, int $i ): bool {
+		return 'snippetappkit' === strtolower( ltrim( $tokens[ $i ]->text, '\\' ) ) && ! $tokens[ Tokens::next( $tokens, $i ) ]->is( array( T_AS, T_NS_SEPARATOR ) );
+	}
+
+	/**
+	 * Whether a name is qualified without a leading `\` and is not the
+	 * development code, so PHP resolves it against the unit's namespace.
+	 *
+	 * @param \PhpToken $token   The token.
+	 * @param string    $pattern Postconditions::development().
+	 * @return bool True if it is.
+	 */
+	private static function is_relative( \PhpToken $token, string $pattern ): bool {
+		return $token->is( T_NAME_QUALIFIED ) && 1 !== preg_match( $pattern, $token->text );
+	}
+
+	/**
+	 * What is wrong with a relative name.
+	 *
+	 * @param \PhpToken $token   The token.
+	 * @param bool      $aliased Whether an alias called like the kit names something else.
+	 * @return array{int, string} Its line and the problem.
+	 */
+	private static function relative_message( \PhpToken $token, bool $aliased ): array {
+		return array( $token->line, $aliased ? 'escribe `' . $token->text . '` con un alias que se llama como el kit, y en el bundle apuntaría a otro nombre; cambie el alias' : 'escribe `' . $token->text . '` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\' . $token->text . '`' );
+	}
+
+	/**
+	 * What is wrong with the first code of a unit before its namespace.
+	 *
+	 * @param \PhpToken $token    The token.
+	 * @param int|null  $declared Index of its first `namespace`, if any.
+	 * @return array{int, string} Its line and the problem.
+	 */
+	private static function first_message( \PhpToken $token, ?int $declared ): array {
+		return array( $token->line, null === $declared ? 'no declara `namespace` y heredaría el de la unidad anterior' : 'tiene código antes de su `namespace`, y PHP solo lo acepta como primera sentencia' );
+	}
+
+	/**
+	 * Whether an inline HTML token is followed by an opening tag: HTML between
+	 * `?>` and `<?php`, which would be printed.
+	 *
+	 * @param list<\PhpToken> $tokens Tokens.
+	 * @param int             $i      Index of the HTML token.
+	 * @return bool True if it is.
+	 */
+	private static function html_ends( array $tokens, int $i ): bool {
+		return 0 < $i && true === ( $tokens[ $i + 1 ] ?? null )?->is( array( T_OPEN_TAG, T_OPEN_TAG_WITH_ECHO ) );
+	}
+
+	/**
+	 * Whether a token is an unqualified name that is not `class`, which the
+	 * validator of Code Snippets would take for a new class.
+	 *
+	 * @param \PhpToken $token The token.
+	 * @return bool True if it is.
+	 */
+	private static function is_unqualified( \PhpToken $token ): bool {
+		return $token->is( T_STRING ) && 'class' !== strtolower( $token->text );
 	}
 }
