@@ -14,7 +14,8 @@ namespace SnippetAppKit\Tests\Support;
  * make with permissions, without a seam in src/. link() never goes through a
  * wrapper, so it always fails here, as on a disk without hard links.
  *
- * Register it with on(), and remove it with off() in a `finally`.
+ * Register it with on(), and remove it with
+ * `stream_wrapper_unregister( 'faulty' )` in a `finally`.
  */
 final class FaultyStream {
 
@@ -61,13 +62,6 @@ final class FaultyStream {
 		self::$fail_unlink = false;
 		self::$fail_rename = false;
 		stream_wrapper_register( 'faulty', self::class );
-	}
-
-	/**
-	 * Removes the wrapper.
-	 */
-	public static function off(): void {
-		stream_wrapper_unregister( 'faulty' );
 	}
 
 	/**
@@ -130,6 +124,15 @@ final class FaultyStream {
 		if ( null !== $this->handle ) {
 			fclose( $this->handle );
 		}
+	}
+
+	/**
+	 * The stat of the open file, which copy() asks for.
+	 *
+	 * @return array<int|string, int>|false Its stat.
+	 */
+	public function stream_stat(): array|false {
+		return null === $this->handle ? false : fstat( $this->handle );
 	}
 
 	/**

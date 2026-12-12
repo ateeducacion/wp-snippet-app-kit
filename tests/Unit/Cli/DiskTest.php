@@ -380,7 +380,7 @@ final class DiskTest extends TestCase {
 			$this->assertSame( 'no se pudo escribir', Disk::put( "faulty://{$root}/a.txt", 'abcdef' ) );
 			$this->assertSame( array(), self::names( $root ) );
 		} finally {
-			FaultyStream::off();
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -537,7 +537,8 @@ final class DiskTest extends TestCase {
 
 	/**
 	 * Where a hard link is refused, the backup is a copy: the commit still
-	 * puts the new file, and a rollback still puts the old one back.
+	 * puts the new file, and a rollback still puts the old one back. Where
+	 * the copy is refused too, nothing changes, and it says so.
 	 */
 	public function test_a_backup_is_a_copy_without_hard_links(): void {
 		$root = TempDir::project(
@@ -548,8 +549,19 @@ final class DiskTest extends TestCase {
 		);
 		FaultyStream::on();
 		try {
-			// link() does not go through a stream wrapper, so it always fails.
+			// link() never goes through a stream wrapper. copy() does up to PHP
+			// 8.5; PHP 8.6 opens both paths as local files, and fails.
+			$copies = @copy( "faulty://{$root}/b.txt", "faulty://{$root}/c.txt" ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A probe of what this PHP does.
+			if ( is_file( $root . '/c.txt' ) ) {
+				unlink( $root . '/c.txt' );
+			}
 			$temp = Disk::stage( "faulty://{$root}/a.txt", 'new a' )[0];
+			if ( ! $copies ) {
+				$this->assertSame( array( array( "faulty://{$root}/a.txt", 'no se pudo guardar una copia de lo anterior' ) ), Disk::commit( array( "faulty://{$root}/a.txt" => $temp ) ) );
+				$this->assertSame( 'old a', (string) file_get_contents( $root . '/a.txt' ) );
+				$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
+				return;
+			}
 			$this->assertSame( array(), Disk::commit( array( "faulty://{$root}/a.txt" => $temp ) ) );
 			$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
 			$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
@@ -565,7 +577,7 @@ final class DiskTest extends TestCase {
 			$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
 			$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
 		} finally {
-			FaultyStream::off();
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 

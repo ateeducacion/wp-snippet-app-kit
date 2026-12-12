@@ -172,6 +172,29 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-4.2.6: an asset that cannot be read is a diagnostic, not an empty
+	 * file in the bundle.
+	 */
+	public function test_an_unreadable_asset(): void {
+		$root = TempDir::project(
+			array(
+				'CHANGELOG.md'           => "## [1.0.0]\n",
+				'src/Evt/load-order.php' => "<?php\nreturn array( 'A.php' );\n",
+				'src/Evt/A.php'          => "<?php\nnamespace Evt;\n",
+				'assets/css/a.css'       => 'a',
+			)
+		);
+		chmod( $root . '/assets/css/a.css', 0000 );
+		try {
+			$problems = array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) )[1] );
+			// Root reads anyway: there is no failure to check.
+			$this->assertSame( is_readable( $root . '/assets/css/a.css' ) ? array() : array( 'assets/css/a.css:1: no se puede leer' ), $problems );
+		} finally {
+			chmod( $root . '/assets/css/a.css', 0644 );
+		}
+	}
+
+	/**
 	 * R-4.1.1: `ignore` replaces the default list.
 	 */
 	public function test_ignore(): void {
