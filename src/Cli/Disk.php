@@ -130,11 +130,8 @@ final class Disk {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A write that fails is a diagnostic.
 		$written = @fwrite( $handle, $text );
 		fclose( $handle );
-		if ( strlen( $text ) === $written ) {
-			return true;
-		}
-		self::remove( $path );
-		return false;
+		// A partial write leaves the temporary: nothing uses it, and its name says so.
+		return strlen( $text ) === $written;
 	}
 
 	/**
