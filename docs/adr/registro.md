@@ -41,3 +41,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0015](ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md) | La publicación pasa la puerta de ci.yml sobre la etiqueta antes de crear la Release | Propuesta |
 | [ADR-0016](ADR-0016-una-closure-de-src-no-lleva-ramas.md) | Una closure de src/ no lleva ramas: se extraen a un método con nombre | Propuesta |
 | [ADR-0017](ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md) | Umbrales de cobertura y mutación medidos, en vez del cien por cien en todo | Propuesta |
+| [ADR-0018](ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md) | El empaquetador lee load-order.php como lista literal, sin ejecutarlo | Propuesta |
