@@ -129,7 +129,10 @@ jobs:
   verify:
     needs: [wordpress]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Xdebug path coverage makes each call slower as the process accumulates
+    # work, so the unit run takes 4 to 20 minutes depending on the random test
+    # order. This is a time limit, not a quality gate (ADR-0017).
+    timeout-minutes: 40
     permissions:
       contents: read
     env:
