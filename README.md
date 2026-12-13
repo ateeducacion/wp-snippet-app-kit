@@ -120,16 +120,48 @@ Hace falta PHP 8.3 o posterior y Composer.
 
 ```sh
 composer install
-composer test           # las suites unit e infra
+composer test           # todas las suites de phpunit.xml.dist
 composer lint           # PHPCS, PHPMD y PHPStan al nivel max
 composer check-public   # que nada privado acabe en el repositorio
 ```
+
+`composer lint` y `composer check-public` son los mismos scripts que corre el
+job `verify` de `ci.yml`; `ComposerPolicyTest` falla si el workflow vuelve a
+escribir el comando por su cuenta. PHPMD corre en un solo proceso y sin
+mostrar los avisos de PHP: PDepend 3.1, en el que se apoya, usa en PHP 8.6
+funciones obsoletas, y sus procesos paralelos leen sus mensajes por la salida
+estándar, donde PHP escribe esos avisos, así que PHPMD se rompía con «Corrupt
+worker stream». Los procesos paralelos no heredan las opciones `-d`, por eso
+hace falta `--threads 1` ([pdepend#996](https://github.com/pdepend/pdepend/issues/996)).
 
 CI pasa además la cobertura (98 % de líneas y de métodos, 95 % de ramas y el
 100 % del código que produce los bundles; los caminos solo se informan),
 Infection (MSI del 95 % y del 98 % sobre el código cubierto) y los mutantes con
 nombre, todos muertos
 ([ADR-0017](docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md)).
+
+### Cada job de CI en local
+
+Los comandos son los de cada paso de
+[`ci.yml`](.github/workflows/ci.yml); aquí solo se dice qué hace falta para
+correrlos y qué no se puede reproducir.
+
+| Job | Qué hace falta en local |
+|---|---|
+| `matrix`, `golden` | Cada PHP de la matriz, de 8.3 a 8.6. Con el que se tenga instalado basta para `vendor/bin/phpunit --testsuite=unit,cli` y `--testsuite=golden`; los demás, con la imagen `php:8.x-cli` de Docker. |
+| `verify`: lint y publicación | Nada más: `composer lint` y `composer check-public`. Con `SNIPPET_APP_PUBLIC_RULES` se aplican también las reglas privadas, que solo tiene quien mantiene el kit. |
+| `verify`: cobertura | PHP 8.3 con PCOV y con Xdebug, porque PCOV mide líneas y métodos y Xdebug ramas y caminos. `composer install` no los trae. Las dos puertas de `src/` entero necesitan además los informes de la suite `wordpress`; sin ellos, solo se pueden comprobar las dos de la suite unit. |
+| `verify`: Infection y mutantes con nombre | PCOV o Xdebug. La suite `wordpress` tiene sus propios mutantes con nombre, que corren en wp-env (`scripts/mutation.php --wordpress`). |
+| `wordpress` | Docker, Node 22 (con Node 26, wp-env deja el plugin a medio descomprimir y sale con 0, [ADR-0008](docs/adr/ADR-0008-la-suite-wordpress-corre-en-wp-env.md)) y `npx`, que baja la versión de wp-env que fija `make/common.mk`. Cada versión de Code Snippets de la matriz se elige con un `.wp-env.override.json`, que no se versiona, y wp-env se arranca con `--xdebug=coverage`. |
+| `consumers` | Acceso a los repositorios de los aplicativos; el privado, además, su token. No tiene sentido en local: compila el `main` de cada aplicativo con el kit del checkout. |
+| `app-ci`, `workflows` | `app-ci` es `make` dentro de `tests/fixtures/apps/ci`, con wp-env. actionlint 1.7.12 y zizmor 1.33.1 tienen imagen de Docker y binario. |
+
+Sin PCOV ni Xdebug en la máquina, una imagen con PHP 8.3, PCOV y Xdebug
+reproduce `verify`. Hay que correrla con el usuario del anfitrión
+(`-u "$(id -u):$(id -g)" -e HOME=/tmp`): como root, los tests que quitan
+permisos a un fichero no fallan donde deben. Dentro de un `git worktree`, los
+tests de infra que llaman a `git` fallan, porque `.git` apunta a una ruta del
+anfitrión que el contenedor no ve.
 
 ### Publicar una versión
 

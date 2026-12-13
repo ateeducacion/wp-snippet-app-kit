@@ -151,16 +151,19 @@ jobs:
           tools: composer:v2
       - run: composer validate --strict
       - run: composer install --no-interaction --no-progress
+      # The lint and the publication check are Composer scripts, so that
+      # `composer lint` and `composer check-public` run the same commands
+      # (WorkflowPolicyTest).
       - name: PHPCS
-        run: vendor/bin/phpcs
+        run: composer lint:phpcs
       - name: PHPMD
-        run: vendor/bin/phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress
+        run: composer lint:phpmd
       - name: PHPStan
-        run: vendor/bin/phpstan analyse --no-progress
+        run: composer lint:phpstan
       - name: Publicación
         env:
           SNIPPET_APP_PUBLIC_RULES: ${{ secrets.SNIPPET_APP_PUBLIC_RULES }}
-        run: php scripts/check-public.php
+        run: composer check-public
       - name: Suites con cobertura de líneas y métodos (PCOV)
         run: |
           vendor/bin/phpunit --coverage-php build/coverage/lines/all.cov
