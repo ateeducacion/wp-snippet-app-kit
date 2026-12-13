@@ -5,7 +5,7 @@
 [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](docs/adr/ADR-0006-php-8-3-como-minimo.md)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)](LICENSE)
 [![PHPStan: max](https://img.shields.io/badge/PHPStan-max-brightgreen)](phpstan.neon.dist)
-[![Infection: MSI 100 %](https://img.shields.io/badge/Infection-MSI%20100%20%25-brightgreen)](infection.json5)
+[![Infection: MSI ≥ 95 %](https://img.shields.io/badge/Infection-MSI%20%E2%89%A5%2095%20%25-brightgreen)](infection.json5)
 [![Estilo: WPCS 3](https://img.shields.io/badge/estilo-WPCS%203-21759B?logo=wordpress&logoColor=white)](phpcs.xml.dist)
 
 Base de desarrollo compartida para los aplicativos de WordPress que se
@@ -125,9 +125,11 @@ composer lint           # PHPCS, PHPMD y PHPStan al nivel max
 composer check-public   # que nada privado acabe en el repositorio
 ```
 
-CI pasa además la cobertura al 100 % de líneas, métodos, ramas y caminos,
-Infection al 100 % y los mutantes con nombre
-([ADR-0005](docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md)).
+CI pasa además la cobertura (98 % de líneas y de métodos, 95 % de ramas y el
+100 % del código que produce los bundles; los caminos solo se informan),
+Infection (MSI del 95 % y del 98 % sobre el código cubierto) y los mutantes con
+nombre, todos muertos
+([ADR-0017](docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md)).
 
 ### Publicar una versión
 

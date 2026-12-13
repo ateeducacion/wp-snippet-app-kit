@@ -28,7 +28,7 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0002](ADR-0002-se-distribuye-por-repositorio-vcs-y-etiquetas.md) | El kit se distribuye desde GitHub con etiquetas semver | Propuesta |
 | [ADR-0003](ADR-0003-el-empaquetador-reescribe-el-namespace-del-kit.md) | El empaquetador reescribe el namespace del kit al de cada aplicativo | Propuesta |
 | [ADR-0004](ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md) | Un solo empaquetador con la unión de los arreglos de los cinco | Propuesta |
-| [ADR-0005](ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md) | Cobertura y mutación al cien por cien, con puertas que se prueban | Propuesta |
+| [ADR-0005](ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md) | Cobertura y mutación al cien por cien, con puertas que se prueban | Sustituida por [ADR-0017](ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md) |
 | [ADR-0006](ADR-0006-php-8-3-como-minimo.md) | PHP 8.3 como mínimo del kit y de los bundles | Propuesta |
 | [ADR-0007](ADR-0007-la-sincronizacion-no-adivina.md) | La sincronización no adivina qué snippet es cuál ni cómo está codificado | Propuesta |
 | [ADR-0008](ADR-0008-la-suite-wordpress-corre-en-wp-env.md) | La suite wordpress corre en wp-env y su cobertura se une a la del anfitrión | Propuesta |
@@ -40,3 +40,4 @@ partir del [inventario de los empaquetadores](../inventario-empaquetadores.md).
 | [ADR-0014](ADR-0014-el-aplicativo-llama-al-kit-por-etiqueta.md) | El aplicativo llama al workflow del kit por etiqueta y Dependabot solo mezcla sus parches | Propuesta |
 | [ADR-0015](ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md) | La publicación pasa la puerta de ci.yml sobre la etiqueta antes de crear la Release | Propuesta |
 | [ADR-0016](ADR-0016-una-closure-de-src-no-lleva-ramas.md) | Una closure de src/ no lleva ramas: se extraen a un método con nombre | Propuesta |
+| [ADR-0017](ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md) | Umbrales de cobertura y mutación medidos, en vez del cien por cien en todo | Propuesta |

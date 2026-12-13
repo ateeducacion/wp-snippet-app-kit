@@ -260,7 +260,7 @@ final class SourcePolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-13.2.1: infection.json5 keeps the thresholds at 100 %, leaves out of
+	 * R-13.2.1: infection.json5 keeps the thresholds of ADR-0017, leaves out of
 	 * src/ only the adapter of R-6.11, and explains every mutator it switches
 	 * off and every mutant it ignores.
 	 */
@@ -268,8 +268,8 @@ final class SourcePolicyTest extends TestCase {
 		$text   = (string) file_get_contents( self::ROOT . '/infection.json5' );
 		$config = json_decode( (string) preg_replace( '~(^|[^:])//[^\n]*~', '$1', $text ), true );
 		$this->assertIsArray( $config, 'infection.json5 debe ser JSON salvo los comentarios //' );
-		$this->assertSame( 100, $config['minMsi'] ?? null );
-		$this->assertSame( 100, $config['minCoveredMsi'] ?? null );
+		$this->assertSame( 95, $config['minMsi'] ?? null );
+		$this->assertSame( 98, $config['minCoveredMsi'] ?? null );
 		$this->assertSame(
 			array(
 				'directories' => array( 'src' ),

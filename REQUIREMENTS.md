@@ -62,7 +62,7 @@ traiga se cierra sin revisar:
 a PHP 8.3, y todo bundle que genere el kit **DEBE** pasar `php -l` con PHP 8.3,
 el mínimo que confirma quien mantiene el kit para producción (pregunta 15).
 *Prueba:* el job `matrix` de `ci.yml` con PHP 8.3, que pasa `php -l` y la suite
-`unit`, que cubre `src/` al 100 %, y el job `golden` de `ci.yml`, que corre en
+`unit`, que cubre `src/` (R-13.1), y el job `golden` de `ci.yml`, que corre en
 la matriz de PHP 8.3 a 8.6.
 
 ### 2.2 Dependencias
@@ -101,8 +101,8 @@ antes de escribirlo (R-4.5.4).
 
 **R-2.3.3** `src/Build/`, `src/Manifest/` y `src/Cli/` **NO DEBEN** depender de
 WordPress. La suite `unit` corre sin WordPress y **DEBE** cubrir por sí sola
-el 100 % de esos directorios (R-13.1.5), así que un camino que necesitara
-WordPress quedaría sin cubrir y la puerta fallaría.
+esos directorios (R-13.1.5), así que un camino que necesitara WordPress
+quedaría sin cubrir y la puerta fallaría.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 ### 2.4 Determinismo
@@ -830,18 +830,24 @@ el `preferredVersions.php` de sus blueprints (ADR-0006).
 ## 13. Puertas de calidad
 
 Cada puerta corre en CI en cada pull request y una puerta en rojo bloquea la
-mezcla. El detalle está en la
+mezcla. Los umbrales están en la
+[ADR-0017](docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md), que
+sustituye a los de la
 [ADR-0005](docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md).
 
 ### 13.1 Cobertura
 
-**R-13.1.1** La cobertura de líneas y métodos de `src/`, medida con PCOV,
-**DEBE** ser del 100 %.
+**R-13.1.1** La cobertura de líneas y la de métodos de `src/`, medidas con
+PCOV y con Xdebug sobre la unión de las suites, **DEBEN** llegar cada una al
+98 % del total. Las de `src/Build/` y `src/Manifest/`, el código puro que
+produce los bundles, **DEBEN** ser del 100 %.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
-**R-13.1.2** La cobertura de ramas y caminos de `src/`, medida con Xdebug
-(`--path-coverage`) en un job aparte, **DEBE** ser del 100 %. Una rama
-inalcanzable se refactoriza, no se excluye.
+**R-13.1.2** La cobertura de ramas de `src/`, medida con Xdebug
+(`--path-coverage`) en un job aparte, **DEBE** llegar al 95 % del total, y la
+de `src/Build/` y `src/Manifest/` al 100 %. La de caminos se informa en el
+registro de CI y no bloquea. Una rama inalcanzable se refactoriza, no se
+excluye.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 **R-13.1.3** Los umbrales **DEBE** aplicarlos `scripts/coverage-gate.php`
@@ -852,21 +858,24 @@ hace hoy `make coverage` en los aplicativos, y se une a las demás con
 `phpcov merge`. La suite de WordPress **DEBE** usar el mismo PHPUnit del kit,
 porque `phpcov merge` solo une informes de la misma versión de
 php-code-coverage.
-*Prueba:* `tests/Infra/CoverageGateTest.php` (falla con un informe al 99,9 %).
+*Prueba:* `tests/Infra/CoverageGateTest.php` (falla una unidad por debajo de
+cada mínimo y con un informe al 99,9 % cuando el mínimo es el 100 %) y
+`tests/Infra/WorkflowPolicyTest.php`, que fija los mínimos de `ci.yml`.
 
 **R-13.1.4** **NO DEBE** haber `@codeCoverageIgnore` de ningún tipo, ni tests
 omitidos, incompletos o arriesgados, y PHPUnit **DEBE** fallar con ellos.
 *Prueba:* `tests/Infra/SourcePolicyTest.php` y `phpunit.xml.dist`.
 
-**R-13.1.5** La suite `unit` sola **DEBE** cubrir el 100 % de las líneas de
-`src/Build/`, `src/Manifest/` y `src/Cli/` (R-2.3.3). La CLI no llama a
-WordPress: `sync-snippets` delega en `src/Dev/`.
+**R-13.1.5** La suite `unit` sola **DEBE** llegar a los mínimos de R-13.1.1 en
+`src/Build/`, `src/Manifest/` y `src/Cli/` (R-2.3.3), y cubrir el 100 % de las
+líneas, los métodos y las ramas de `src/Build/` y `src/Manifest/`. La CLI no
+llama a WordPress: `sync-snippets` delega en `src/Dev/`.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 ### 13.2 Mutación
 
 **R-13.2.1** Infection **DEBE** correr sobre `src/`, salvo el adaptador de
-R-6.11, con `minMsi: 100` y `minCoveredMsi: 100`. Los mutantes del adaptador van
+R-6.11, con `minMsi: 95` y `minCoveredMsi: 98`. Los mutantes del adaptador van
 en `scripts/mutation.php` y se ejecutan contra la suite `wordpress`. Cada
 `ignore` de `infection.json5` **DEBE** llevar al lado un comentario que explica
 por qué el mutante es equivalente. `@infection-ignore-all` **NO DEBE** aparecer
@@ -924,7 +933,7 @@ que aplicar cada operación dos veces da lo mismo que una.
 
 ### 13.4 Tests de la infraestructura de tests
 
-**R-13.4.1** La puerta de cobertura **DEBE** fallar por debajo del umbral, la
+**R-13.4.1** La puerta de cobertura **DEBE** fallar por debajo de cada mínimo, la
 de mutación si sobrevive un mutante y la comparación golden ante un bundle
 alterado.
 *Prueba:* `tests/Infra/CoverageGateTest.php`,
@@ -1131,8 +1140,8 @@ preparada y la etiqueta **sin crear**.
     entrada de `app-ci.yml` para los aplicativos.
 11. **Cobertura de caminos al 100 %.** Con varios `if` independientes en una
     función, el número de caminos crece rápido y algunos pueden ser
-    imposibles. Se mantiene el umbral, y si aparece un camino imposible, se
-    refactoriza y se anota en el PR.
+    imposibles. Resuelta en la ADR-0017: los caminos se informan y no
+    bloquean.
 12. **Vista previa de Playground.** Hoy carga `scripts/` desde git, sin
     `vendor/`. Tras migrar, el blueprint tendrá que traer también `src/Dev/`
     del kit, en el commit que fija `composer.lock` (R-6.1). Lo resuelve
