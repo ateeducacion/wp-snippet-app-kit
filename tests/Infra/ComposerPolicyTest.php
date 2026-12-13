@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the Composer manifests (R-2.1.1, R-2.2.1, R-2.2.2).
+ * Tests for the Composer manifests (R-2.1.1, R-2.2.1, R-2.2.2) and its scripts.
  *
  * @package SnippetAppKit
  */
@@ -84,5 +84,29 @@ final class ComposerPolicyTest extends TestCase {
 		$actual = $documented[1];
 		sort( $actual );
 		$this->assertSame( $expected, $actual );
+	}
+
+	/**
+	 * The lint and the publication check are written once, as Composer
+	 * scripts: verify runs those scripts, so `composer lint` and
+	 * `composer check-public` are what CI runs. PHPMD runs in one process,
+	 * because its parallel workers read their frames from STDOUT, where PHP
+	 * 8.6 prints the deprecations and notices of PDepend 3.1, and the workers
+	 * do not inherit `-d` (issue #38).
+	 */
+	public function test_verify_runs_the_composer_scripts(): void {
+		$composer = self::json( 'composer.json' );
+		$verify   = WorkflowPolicyTest::jobs( (string) file_get_contents( dirname( __DIR__, 2 ) . '/.github/workflows/ci.yml' ) )['verify'] ?? '';
+		$this->assertSame( array( '@lint:phpcs', '@lint:phpmd', '@lint:phpstan' ), self::at( $composer, 'scripts', 'lint' ) );
+		foreach ( array( 'lint:phpcs', 'lint:phpmd', 'lint:phpstan', 'check-public' ) as $script ) {
+			$this->assertContains( $script, self::keys( $composer, 'scripts' ) );
+			$this->assertStringContainsString( "        run: composer {$script}\n", $verify, "verify: composer {$script}" );
+		}
+		foreach ( array( 'vendor/bin/phpcs', 'vendor/bin/phpmd', 'vendor/bin/phpstan', 'scripts/check-public.php' ) as $command ) {
+			$this->assertStringNotContainsString( $command, $verify, "verify repite lo que ya dice composer.json: {$command}" );
+		}
+		$phpmd = self::at( $composer, 'scripts', 'lint:phpmd' );
+		$this->assertIsString( $phpmd );
+		$this->assertStringContainsString( '--threads 1', $phpmd );
 	}
 }

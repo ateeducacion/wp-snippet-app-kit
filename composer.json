@@ -44,10 +44,13 @@
     },
     "scripts": {
         "lint": [
-            "phpcs",
-            "phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress",
-            "phpstan analyse --no-progress"
+            "@lint:phpcs",
+            "@lint:phpmd",
+            "@lint:phpstan"
         ],
+        "lint:phpcs": "phpcs",
+        "lint:phpmd": "@php -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_NOTICE' vendor/bin/phpmd analyze src scripts tests --format text --ruleset phpmd.xml.dist --no-progress --threads 1",
+        "lint:phpstan": "phpstan analyse --no-progress",
         "test": "phpunit",
         "check-public": "@php scripts/check-public.php"
     }
