@@ -999,8 +999,13 @@ publicarse en Packagist ni en GitHub Packages
 DEBE** crearse ni empujarse sin autorización explícita de quien mantiene el
 kit. `release.yml`, al recibir una etiqueta `v*`, **DEBE** comprobar que
 coincide con la primera versión del CHANGELOG, ejecutar la puerta completa y
-crear la GitHub Release con la sección del CHANGELOG como notas.
-*Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
+crear la GitHub Release con la sección del CHANGELOG como notas, todo sobre el
+commit al que apuntaba la etiqueta al empujarse: si la etiqueta se mueve, no
+se publica. La versión del CHANGELOG, `Init::VERSION` y `KIT_WORKFLOW_VERSION`
+de `app-ci.yml` **DEBEN** coincidir.
+*Prueba:* `tests/Infra/WorkflowPolicyTest.php` y `tests/Infra/ReleaseTest.php`
+(la copia es el commit de la etiqueta; las tres fuentes de la versión
+coinciden).
 
 **R-15.3** Las versiones **DEBEN** seguir semver estricto. Es versión mayor
 cualquier cambio que obligue a tocar un aplicativo: en el esquema del
@@ -1008,8 +1013,13 @@ manifiesto, en los subcomandos, opciones, códigos de salida o formato de
 diagnósticos de la CLI, en los objetivos o variables de `make`, o en las
 entradas, salidas o nombres de jobs de `app-ci.yml`. Una versión de parche **NO
 DEBE** cambiar los bytes de ningún bundle golden.
-*Prueba:* `release.yml` compara `tests/fixtures/consumers/*/expected.diff` con
-la etiqueta anterior cuando la versión nueva es de parche.
+*Prueba:* `tests/Infra/ReleaseTest.php`: para una versión de parche,
+`release.yml` exige que `tests/fixtures/consumers/`, `tests/fixtures/apps/eje/`
+y los bundles versionados de `tests/fixtures/apps/*/snippets/` sean los de la
+etiqueta anterior. La suite golden comprueba, sobre ese mismo commit, que el
+kit genera cada bundle versionado salvo `expected.diff`; con las fixtures
+iguales, el parche genera los mismos bytes que la versión anterior. Un bundle
+generado que cambie sin tocar `expected.diff` no se publica.
 
 **R-15.4** `CHANGELOG.md` **DEBE** seguir Keep a Changelog, y cada cambio de
 comportamiento **DEBE** tener su entrada, escrita para quien decide si

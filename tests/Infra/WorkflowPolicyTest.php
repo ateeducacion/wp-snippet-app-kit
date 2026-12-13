@@ -120,8 +120,9 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-15.2, R-15.3: a tag v* is checked against the CHANGELOG and, for a
-	 * patch, against the golden files; then the gate of ci.yml runs on it,
+	 * R-15.2, R-15.3: a tag v* is checked, on the commit it was pushed with,
+	 * against the CHANGELOG and, for a patch, against the golden fixtures;
+	 * then the gate of ci.yml runs on it,
 	 * with each secret ci.yml reads passed by name, and only then does the
 	 * one job that writes create the Release.
 	 */
@@ -132,6 +133,9 @@ final class WorkflowPolicyTest extends TestCase {
 		$this->assertStringContainsString( "\non:\n  push:\n    tags: ['v*']\n\npermissions: {}\n", $yaml );
 		$this->assertSame( array( 'check', 'gate', 'publish' ), array_keys( $jobs ) );
 		$this->assertStringContainsString( "      - run: php scripts/release.php \"\$TAG\" > /dev/null\n        env:\n          TAG: \${{ github.ref_name }}\n", $jobs['check'] );
+		foreach ( array( 'check', 'publish' ) as $job ) {
+			$this->assertStringContainsString( "          ref: \${{ github.sha }}\n", $jobs[ $job ], "{$job}: el commit de la etiqueta, no lo que apunte ahora" );
+		}
 		$this->assertStringContainsString( "    needs: [check]\n", $jobs['gate'] );
 		$this->assertStringContainsString( '    uses: ./.github/workflows/ci.yml', $jobs['gate'] );
 		$this->assertStringContainsString( "    needs: [gate]\n", $jobs['publish'] );

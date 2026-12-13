@@ -1,9 +1,14 @@
 # Publishes a version when whoever maintains the kit pushes its tag, vX.Y.Z
 # (R-15.2). The tag must be the first version of CHANGELOG.md and, for a
-# patch, leave every golden file as it was (R-15.3); then the whole gate of
+# patch, leave every golden fixture as it was (R-15.3); then the whole gate of
 # ci.yml runs on the tag, and only if it passes is the GitHub Release created,
 # with the CHANGELOG section as its notes. Composer reads the tag, not the
 # release: this only tells people.
+#
+# Every job runs on github.sha, the commit the tag pointed to when it was
+# pushed: check and publish check it out by that SHA, and the gate gets it
+# from the event. release.php fails if the tag no longer points there, so a
+# tag moved while the gate ran is not published.
 #
 # No workflow-level concurrency: a release must not be cancelled, and the
 # gate takes its own group from ci.yml. The script runs on the PHP 8.3 of the
@@ -26,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
           # The previous tag, for a patch.
           fetch-depth: 0
       - run: php scripts/release.php "$TAG" > /dev/null
@@ -54,6 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - name: GitHub Release
         env:
