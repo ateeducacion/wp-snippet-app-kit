@@ -335,28 +335,4 @@ final class WorkflowPolicyTest extends TestCase {
 			$this->assertMatchesRegularExpression( "/- package-ecosystem: {$ecosystem}\n(?:    .*\n)*?      interval: weekly\n(?:    .*\n)*?    groups:/", $config, $ecosystem );
 		}
 	}
-
-	/**
-	 * R-8.1, R-14.1: wp-env and the Playground CLI have one version, in
-	 * common.mk, and no workflow or recipe asks npx for @latest; ci.yml runs
-	 * the same wp-env as `make` in an app, on Node 22 (ADR-0008).
-	 */
-	public function test_node_tools_are_pinned_once(): void {
-		$mk = (string) file_get_contents( __DIR__ . '/../../make/common.mk' );
-		$this->assertSame( 1, preg_match( '/^WP_ENV_VERSION := (\d+\.\d+\.\d+)$/m', $mk, $wp_env ), 'common.mk fija wp-env' );
-		$this->assertMatchesRegularExpression( '/^PLAYGROUND_CLI_VERSION := \d+\.\d+\.\d+$/m', $mk, 'common.mk fija la CLI de Playground' );
-		$this->assertStringContainsString( "\nWP_ENV ?= npx @wordpress/env@\$(WP_ENV_VERSION)\n", $mk );
-		$this->assertStringContainsString( "\tnpx @wp-playground/cli@\$(PLAYGROUND_CLI_VERSION) server", $mk );
-		$this->assertStringNotContainsString( '@latest', $mk );
-		$yaml = self::workflows();
-		foreach ( $yaml as $file => $content ) {
-			$this->assertStringNotContainsString( '@latest', $content, $file );
-			$this->assertStringNotContainsString( '@wp-playground/cli', $content, "{$file}: Playground solo desde make" );
-			preg_match_all( '/@wordpress\/env\b(\S*)/', $content, $pins );
-			$expected = 'ci.yml' === $file ? array( '@' . $wp_env[1] ) : array();
-			$this->assertSame( $expected, $pins[1], "{$file}: wp-env solo con la versión de common.mk, una vez" );
-		}
-		$this->assertStringContainsString( "\n      WP_ENV: npx --yes @wordpress/env@{$wp_env[1]}\n", self::jobs( $yaml['ci.yml'] ?? '' )['wordpress'] ?? '' );
-		$this->assertStringContainsString( "node-version: '22'", self::jobs( $yaml['ci.yml'] ?? '' )['wordpress'] ?? '' );
-	}
 }

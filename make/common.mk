@@ -16,7 +16,7 @@ APP_SOURCE := $(filter-out -,$(word 4,$(SNIPPET_APP_MANIFEST)))
 APP_PROVISION := $(wordlist 5,$(words $(SNIPPET_APP_MANIFEST)),$(SNIPPET_APP_MANIFEST))
 
 # The Node tools, pinned here and nowhere else: ci.yml repeats the wp-env one
-# and WorkflowPolicyTest fails if they differ. Dependabot does not see npx, so
+# and NodeToolsTest fails if they differ. Dependabot does not see npx, so
 # docs/dependencias.md says how to update them. Both run on Node 22 (ADR-0008);
 # the Playground CLI from 3.1.55 on asks for Node 24.
 WP_ENV_VERSION := 11.3.0

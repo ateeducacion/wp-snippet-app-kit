@@ -36,7 +36,7 @@ Dependabot no ve las versiones de `npx`, así que se actualizan a mano:
    `npm view @php-wasm/universal@<versión> engines`.
 2. Cambiarla en `make/common.mk` y, si es wp-env, en `ci.yml`.
 3. Correr `vendor/bin/phpunit --testsuite make,infra`:
-   `WorkflowPolicyTest` falla si `ci.yml` no coincide con `common.mk` o si
+   `NodeToolsTest` falla si `ci.yml` no coincide con `common.mk` o si
    vuelve un `@latest`, y `CommonMkTest` dice qué recetas esperaba.
 4. Probarla con Node 22 (`docker run --rm node:22 npx --yes <paquete>@<versión> --help`)
    y, si es wp-env, dejar que el job `wordpress` del CI la arranque.

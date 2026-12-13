@@ -87,7 +87,7 @@ jobs:
         code-snippets: ['3.9.6', '4.2.0']
     env:
       CODE_SNIPPETS: ${{ matrix.code-snippets }}
-      # The version of WP_ENV_VERSION in make/common.mk (WorkflowPolicyTest).
+      # The version of WP_ENV_VERSION in make/common.mk (NodeToolsTest).
       WP_ENV: npx --yes @wordpress/env@11.3.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
