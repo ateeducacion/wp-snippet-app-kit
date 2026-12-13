@@ -87,6 +87,8 @@ jobs:
         code-snippets: ['3.9.6', '4.2.0']
     env:
       CODE_SNIPPETS: ${{ matrix.code-snippets }}
+      # The version of WP_ENV_VERSION in make/common.mk (NodeToolsTest).
+      WP_ENV: npx --yes @wordpress/env@11.3.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,18 +107,18 @@ jobs:
       - name: wp-env con Code Snippets ${{ matrix.code-snippets }}
         run: |
           printf '{ "plugins": [ "https://downloads.wordpress.org/plugin/code-snippets.%s.zip" ] }\n' "$CODE_SNIPPETS" > .wp-env.override.json
-          npx --yes @wordpress/env@11.3.0 start --xdebug=coverage
-          test "$(npx --yes @wordpress/env@11.3.0 run tests-cli wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"
-          test "$(npx --yes @wordpress/env@11.3.0 run tests-cli wp core version)" = "$(jq -r '.core | capture("wordpress-(?<v>[0-9.]+)\\.zip").v' .wp-env.json)"
+          $WP_ENV start --xdebug=coverage
+          test "$($WP_ENV run tests-cli wp plugin get code-snippets --field=version)" = "$CODE_SNIPPETS"
+          test "$($WP_ENV run tests-cli wp core version)" = "$(jq -r '.core | capture("wordpress-(?<v>[0-9.]+)\\.zip").v' .wp-env.json)"
       # The suite runs twice: the lines join the PCOV report, the paths the
       # Xdebug one, and php-code-coverage counts methods from the paths when
       # a report has them (ADR-0008).
       - name: Suite wordpress con cobertura de líneas y de caminos (Xdebug)
         run: |
-          npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php vendor/bin/phpunit -c phpunit.wordpress.xml.dist --coverage-php "build/coverage/wordpress/lines-$CODE_SNIPPETS.cov"
-          npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php -d memory_limit=-1 vendor/bin/phpunit -c phpunit.wordpress.xml.dist --path-coverage --coverage-php "build/coverage/wordpress/paths-$CODE_SNIPPETS.cov"
+          $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php vendor/bin/phpunit -c phpunit.wordpress.xml.dist --coverage-php "build/coverage/wordpress/lines-$CODE_SNIPPETS.cov"
+          $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php -d memory_limit=-1 vendor/bin/phpunit -c phpunit.wordpress.xml.dist --path-coverage --coverage-php "build/coverage/wordpress/paths-$CODE_SNIPPETS.cov"
       - name: Mutantes con nombre del adaptador
-        run: npx --yes @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/snippet-app-kit php scripts/mutation.php --wordpress
+        run: $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php scripts/mutation.php --wordpress
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-wordpress-${{ matrix.code-snippets }}

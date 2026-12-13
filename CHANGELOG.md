@@ -12,6 +12,14 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Cambiado
+
+- `make/common.mk` fija las herramientas de Node: `WP_ENV` es ahora
+  `npx @wordpress/env@11.3.0`, la misma versión que el CI, y `make playground`
+  usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
+  con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
+  usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
+
 ## [1.0.0] - 2026-12-09
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía

@@ -165,11 +165,11 @@ final class CommonMkTest extends TestCase {
 				'node_modules/a/a.php' => "<?php\n",
 			)
 		);
-		$wp      = 'npx @wordpress/env ' . self::WP_CLI;
+		$wp      = 'npx @wordpress/env@11.3.0 ' . self::WP_CLI;
 		$recipes = array(
 			array( array( 'install' ), self::lines( 'composer install', '[ ! -f package.json ] || npm install' ) ),
 			array( array( 'bundle' ), self::lines( 'vendor/bin/snippet-app bundle' ) ),
-			array( array( 'down' ), self::lines( 'npx @wordpress/env stop' ) ),
+			array( array( 'down' ), self::lines( 'npx @wordpress/env@11.3.0 stop' ) ),
 			array( array( 'lint' ), self::lines( './vendor/bin/phpcs' ) ),
 			array( array( 'fix' ), self::lines( './vendor/bin/phpcbf || [ $? -eq 1 ]' ) ),
 			array( array( 'check-bundles' ), self::lines( 'vendor/bin/snippet-app check' ) ),
@@ -184,11 +184,11 @@ final class CommonMkTest extends TestCase {
 			array(
 				array( 'coverage' ),
 				self::lines(
-					'npx @wordpress/env start --xdebug=coverage',
-					'npx @wordpress/env run tests-cli --env-cwd=wp-content/eje-dev ./vendor/bin/phpunit \\',
+					'npx @wordpress/env@11.3.0 start --xdebug=coverage',
+					'npx @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/eje-dev ./vendor/bin/phpunit \\',
 					'--coverage-filter src/Eje --coverage-text --coverage-clover coverage.xml; \\',
 					'ESTADO=$?; \\',
-					'[ -n "$CI" ] || npx @wordpress/env start > /dev/null; \\',
+					'[ -n "$CI" ] || npx @wordpress/env@11.3.0 start > /dev/null; \\',
 					'exit $ESTADO'
 				),
 			),
@@ -199,7 +199,7 @@ final class CommonMkTest extends TestCase {
 			array(
 				array( 'playground' ),
 				self::lines(
-					'npx @wp-playground/cli@latest server \\',
+					'npx @wp-playground/cli@3.1.54 server \\',
 					'--blueprint=blueprint-local.json \\',
 					'--mount=.:/wordpress/wp-content/eje-dev \\',
 					'--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \\',
@@ -297,7 +297,7 @@ final class CommonMkTest extends TestCase {
 	public function test_check(): void {
 		$root   = self::project( "SNIPPET_APP_CHECK = check-public\n" . self::include_line() . "check-public:\n\tnode scripts/check-public.mjs\n" );
 		$out    = self::make( $root, array(), '-n', 'check' )[1];
-		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'Skills: las dos copias coinciden.', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env run tests-cli' ) );
+		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'Skills: las dos copias coinciden.', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@11.3.0 run tests-cli' ) );
 		$sorted = $places;
 		sort( $sorted );
 		$this->assertNotContains( false, $places );
@@ -359,8 +359,8 @@ final class CommonMkTest extends TestCase {
 		$root     = self::project( $template, array( 'bin/composer' => "#!/bin/sh\n" . $composer . "\n" ) );
 		chmod( $root . '/bin/composer', 0755 );
 		list( $code, $out ) = self::make( $root, array(), '-n', 'down' );
-		$this->assertSame( array( 0, self::lines( 'composer install', 'npx @wordpress/env stop' ) ), array( $code, $out ) );
+		$this->assertSame( array( 0, self::lines( 'composer install', 'npx @wordpress/env@11.3.0 stop' ) ), array( $code, $out ) );
 		$this->assertSame( "install\n", file_get_contents( $root . '/composer.log' ) );
-		$this->assertSame( array( 0, self::lines( 'npx @wordpress/env stop' ), '' ), self::make( $root, array(), '-n', 'down' ) );
+		$this->assertSame( array( 0, self::lines( 'npx @wordpress/env@11.3.0 stop' ), '' ), self::make( $root, array(), '-n', 'down' ) );
 	}
 }

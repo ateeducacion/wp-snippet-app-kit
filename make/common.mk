@@ -15,9 +15,16 @@ APP_TESTS_PORT := $(filter-out -,$(word 3,$(SNIPPET_APP_MANIFEST)))
 APP_SOURCE := $(filter-out -,$(word 4,$(SNIPPET_APP_MANIFEST)))
 APP_PROVISION := $(wordlist 5,$(words $(SNIPPET_APP_MANIFEST)),$(SNIPPET_APP_MANIFEST))
 
+# The Node tools, pinned here and nowhere else: ci.yml repeats the wp-env one
+# and NodeToolsTest fails if they differ. Dependabot does not see npx, so
+# docs/dependencias.md says how to update them. Both run on Node 22 (ADR-0008);
+# the Playground CLI from 3.1.55 on asks for Node 24.
+WP_ENV_VERSION := 11.3.0
+PLAYGROUND_CLI_VERSION := 3.1.54
+
 # The package by its real name: the bare `wp-env` makes npx fetch an unrelated
 # package when the dependency is not installed.
-WP_ENV ?= npx @wordpress/env
+WP_ENV ?= npx @wordpress/env@$(WP_ENV_VERSION)
 SNIPPET_APP ?= vendor/bin/snippet-app
 PHPMD_FORMAT ?= text
 PHPMD_EXTRA ?=
@@ -199,7 +206,7 @@ endif
 
 ifeq ($(filter playground,$(SNIPPET_APP_OVERRIDES)),)
 playground: ## Arranca WordPress Playground local (sin Docker) con el repo montado
-	npx @wp-playground/cli@latest server \
+	npx @wp-playground/cli@$(PLAYGROUND_CLI_VERSION) server \
 		--blueprint=blueprint-local.json \
 		--mount=.:/wordpress/$(APP_MOUNT) \
 		--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \

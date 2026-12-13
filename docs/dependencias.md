@@ -15,3 +15,28 @@ desarrollo tiene aquí su motivo: por qué lo que ya hay no basta (R-2.2.2).
 | `infection/infection` | La cobertura dice qué líneas se ejecutan, no si un test fallaría al cambiarlas (R-13.2.1). Los mutantes con nombre de `scripts/mutation.php` solo cubren los contratos que alguien ha escrito a mano. |
 | `nikic/php-parser` | `tests/Support/Closures.php` tiene que saber qué ramas hay dentro de una closure para exigir que ninguna se pierda en la puerta de caminos (R-13.1.2, ADR-0016). Un AST lo dice sin reimplementar la gramática de PHP: `Closure` y `ArrowFunction` son nodos, `NullableType` no es una rama y `?->` no se confunde con un ternario. Ya venía como dependencia transitiva de Infection y php-code-coverage; declararlo evita depender de eso. |
 | `justinrainbow/json-schema` | El validador del manifiesto es propio porque los aplicativos no tienen Composer en producción y el kit no tiene dependencias de ejecución (R-2.2.1). Un segundo validador independiente da el veredicto con el que se compara el propio sobre el corpus de manifiestos (R-3.4). La versión 6 no conoce el borrador 2020-12, así que lee el esquema como 2019-09, que para las palabras clave del kit significa lo mismo. |
+
+## Herramientas de Node
+
+El kit no tiene `package.json`: `make` y el CI piden a `npx` dos herramientas
+con la versión fijada en `make/common.mk`, que es el único sitio donde se
+eligen:
+
+- `WP_ENV_VERSION`, la de `@wordpress/env`. `ci.yml` la repite en la variable
+  `WP_ENV` del job `wordpress`; `app-ci.yml` no la escribe, porque corre `make`.
+- `PLAYGROUND_CLI_VERSION`, la de `@wp-playground/cli`, para `make playground`.
+
+Las dos corren con Node 22, el de los workflows (ADR-0008). La CLI de
+Playground pide Node 24 desde la 3.1.55, así que se queda en la 3.1.54.
+
+Dependabot no ve las versiones de `npx`, así que se actualizan a mano:
+
+1. Mirar la versión publicada y el Node que pide ella y lo que instala:
+   `npm view <paquete>@<versión> engines` y, para Playground,
+   `npm view @php-wasm/universal@<versión> engines`.
+2. Cambiarla en `make/common.mk` y, si es wp-env, en `ci.yml`.
+3. Correr `vendor/bin/phpunit --testsuite make,infra`:
+   `NodeToolsTest` falla si `ci.yml` no coincide con `common.mk` o si
+   vuelve un `@latest`, y `CommonMkTest` dice qué recetas esperaba.
+4. Probarla con Node 22 (`docker run --rm node:22 npx --yes <paquete>@<versión> --help`)
+   y, si es wp-env, dejar que el job `wordpress` del CI la arranque.
