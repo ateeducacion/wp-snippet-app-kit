@@ -230,11 +230,16 @@ y `.wp-env.json` (el montaje `wp_env.mount` apunta a `./`, `port` y
 
 ### 4.1 Entrada
 
-**R-4.1.1** `load-order.php` **DEBE** devolver una lista de rutas relativas a
-`source`, con `/`, sin `..`, sin rutas absolutas y sin repetidas. Cada ruta
-**DEBE** existir y poder leerse, y cada `.php` de `source` **DEBE** estar en la
-lista salvo los de `bundles[].ignore` (por defecto `bootstrap.php` y
-`load-order.php`).
+**R-4.1.1** `load-order.php` **DEBE** ser una lista literal: fuera de
+espacios y comentarios, solo `<?php`, `return`, `array(` o `[`, cadenas
+literales separadas por comas, una coma final opcional, el cierre y `;`. Las
+cadenas van entre comillas simples, o dobles sin `\`. El empaquetador **NO
+DEBE** ejecutarlo: lo tokeniza con `TOKEN_PARSE`, como una unidad (R-4.1.2), y
+cualquier otro token es un diagnóstico con su línea (ADR-0018). La lista
+**DEBE** tener rutas relativas a `source`, con `/`, sin `..`, sin rutas
+absolutas y sin repetidas. Cada ruta **DEBE** existir y poder leerse, y cada
+`.php` de `source` **DEBE** estar en la lista salvo los de `bundles[].ignore`
+(por defecto `bootstrap.php` y `load-order.php`).
 *Prueba:* `tests/Unit/Build/LoadOrderTest.php`.
 
 **R-4.1.2** Cada unidad **DEBE** tokenizarse con `TOKEN_PARSE`, sea con
