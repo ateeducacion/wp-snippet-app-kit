@@ -314,8 +314,8 @@ const MUTANTS = array(
 		'name'   => 'los ficheros temporales de una escritura fallida se quedan',
 		'breaks' => 'R-2.5.4',
 		'file'   => 'src/Cli/Application.php',
-		'from'   => 'Disk::discard( $staged );',
-		'to'     => 'array();',
+		'from'   => 'Disk::discard( $staged )',
+		'to'     => 'array()',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_unwritable', 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_lint' ),
 	),
 	array(
@@ -346,8 +346,8 @@ const MUTANTS = array(
 		'name'   => 'skills:sync sigue un enlace al borrar lo que había',
 		'breaks' => 'R-11.3',
 		'file'   => 'src/Cli/Disk.php',
-		'from'   => 'return is_dir( $path ) && ! is_link( $path );',
-		'to'     => 'return is_dir( $path );',
+		'from'   => 'if ( is_dir( $path ) && ! is_link( $path ) ) {',
+		'to'     => 'if ( is_dir( $path ) ) {',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\SkillsTest::test_sync' ),
 	),
 	array(
@@ -370,8 +370,8 @@ const MUTANTS = array(
 		'name'   => 'skills:check no compara las dos copias de una skill del aplicativo',
 		'breaks' => 'R-11.3',
 		'file'   => 'src/Cli/Skills.php',
-		'from'   => '$own    = array_diff( array_unique(',
-		'to'     => '$own    = array_diff( array(), array_unique(',
+		'from'   => 'foreach ( array_keys( $own ) as $skill ) {',
+		'to'     => 'foreach ( array() as $skill ) {',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\SkillsTest::test_check', 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_skills' ),
 	),
 	array(

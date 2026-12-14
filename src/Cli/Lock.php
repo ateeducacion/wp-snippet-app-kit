@@ -25,6 +25,13 @@ final class Lock {
 	 * added to the project. It is never removed: a lock file that disappears
 	 * while another process waits on it would let two in.
 	 *
+	 * It waits without a limit, because the kernel releases the lock when the
+	 * process that holds it ends: a file left behind does not keep it, and the
+	 * only wait is another command of this kit, which ends. A bounded wait
+	 * would fail a long bundle or sync for no reason. This is not a security
+	 * boundary: in a shared machine, a lock file of another user cannot be
+	 * opened, and the message says which file it is.
+	 *
 	 * @param string $root The project.
 	 * @return resource The lock, to give to release().
 	 * @throws \RuntimeException If it cannot be taken.
@@ -34,7 +41,7 @@ final class Lock {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A lock that cannot be opened is a diagnostic.
 		$handle = @fopen( $path, 'c' );
 		if ( false === $handle ) {
-			throw new \RuntimeException( 'no se puede abrir el bloqueo ' . $path );
+			throw new \RuntimeException( 'no se puede abrir el bloqueo ' . $path . '; si no hay otro comando en marcha, borre ese fichero' );
 		}
 		if ( ! flock( $handle, LOCK_EX ) ) {
 			fclose( $handle );

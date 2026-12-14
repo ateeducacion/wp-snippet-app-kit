@@ -75,7 +75,7 @@ final class Sync {
 	 */
 	private static function snippet( Plugin $plugin, array $stored, array $clashes, array $header, string|false $code, string $tag ): array {
 		return match ( true ) {
-			false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero.' ),
+			false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.' ),
 			1 !== preg_match( '//u', $code ) => self::result( '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
 			default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
 		};

@@ -122,8 +122,11 @@ final class Skills {
 		if ( ! Disk::make( $temp ) ) {
 			return array( '', false );
 		}
-		$failures = array_filter( array_map( static fn ( string $file, string $text ): string => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree ) );
-		return array( $temp, array() === $failures );
+		$written = true;
+		foreach ( $tree as $file => $text ) {
+			$written = '' === Disk::put( "{$temp}/{$file}", $text ) && $written;
+		}
+		return array( $temp, $written );
 	}
 
 	/**
@@ -135,7 +138,10 @@ final class Skills {
 	 * @return list<Diagnostic> The ones that could not be put.
 	 */
 	private static function place( string $root, array $staged, array $fresh ): array {
-		$problems = array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( substr( $problem[0], strlen( $root ) + 1 ), 1, $problem[1] ), Disk::commit( $staged ) );
+		$problems = array();
+		foreach ( Place::all( $staged ) as [ $path, $message ] ) {
+			$problems[] = new Diagnostic( substr( $path, strlen( $root ) + 1 ), 1, $message );
+		}
 		if ( array() !== $problems ) {
 			Disk::prune( $fresh );
 		}
@@ -152,9 +158,12 @@ final class Skills {
 	 * @return list<Diagnostic> The same problems, and what could not be removed.
 	 */
 	private static function discard( string $root, array $staged, array $fresh, array $problems ): array {
-		$left = Disk::discard( $staged );
+		$temp_left = Disk::discard( $staged );
 		Disk::prune( $fresh );
-		return array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' ), $left ) );
+		foreach ( $temp_left as $temp ) {
+			$problems[] = new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' );
+		}
+		return $problems;
 	}
 
 	/**
@@ -187,17 +196,25 @@ final class Skills {
 	 * @return list<Diagnostic> One for each copy that differs, at its first file that does.
 	 */
 	public static function check( string $root, string $kit ): array {
-		$skills = self::skills( $kit );
-		$own    = array_diff( array_unique( array_merge( ...array_map( static fn ( string $folder ): array => self::skills( "{$root}/{$folder}" ), self::FOLDERS ) ) ), $skills );
-		return array_merge(
-			...array_map(
-				static fn ( string $skill ): array => array_merge(
-					...array_map( static fn ( string $folder ): array => self::differs( "{$kit}/{$skill}", "{$root}/{$folder}/{$skill}", "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ), self::FOLDERS )
-				),
-				$skills
-			),
-			...array_map( static fn ( string $skill ): array => self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute snippet-app skills:sync" ), $own )
-		);
+		$skills   = self::skills( $kit );
+		$problems = array();
+		foreach ( $skills as $skill ) {
+			foreach ( self::FOLDERS as $folder ) {
+				$problems = array_merge( $problems, self::differs( "{$kit}/{$skill}", "{$root}/{$folder}/{$skill}", "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ) );
+			}
+		}
+		$own = array();
+		foreach ( self::FOLDERS as $folder ) {
+			foreach ( self::skills( "{$root}/{$folder}" ) as $skill ) {
+				if ( ! in_array( $skill, $skills, true ) ) {
+					$own[ $skill ] = true;
+				}
+			}
+		}
+		foreach ( array_keys( $own ) as $skill ) {
+			$problems = array_merge( $problems, self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute snippet-app skills:sync" ) );
+		}
+		return $problems;
 	}
 
 	/**
@@ -225,7 +242,12 @@ final class Skills {
 	 * @return list<string> Their names, sorted by bytes, or none if it does not exist.
 	 */
 	private static function skills( string $dir ): array {
-		$skills = array_map( basename( ... ), array_filter( Disk::entries( $dir ), static fn ( string $path ): bool => self::is_skill( $path ) ) );
+		$skills = array();
+		foreach ( Disk::entries( $dir ) as $path ) {
+			if ( self::is_skill( $path ) ) {
+				$skills[] = basename( $path );
+			}
+		}
 		sort( $skills, SORT_STRING );
 		return $skills;
 	}

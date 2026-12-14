@@ -71,11 +71,9 @@ final class Place {
 	 * @return list<array{string, string}> The destination and what is wrong, if anything.
 	 */
 	private static function preflight( array $staged ): array {
-		$paths    = array_keys( $staged );
-		$count    = count( $paths );
 		$problems = array();
-		for ( $i = 0; $i < $count; $i++ ) {
-			$problems = array_merge( $problems, self::compatible( $paths[ $i ], $staged[ $paths[ $i ] ] ) );
+		foreach ( $staged as $path => $temp ) {
+			$problems = array_merge( $problems, self::compatible( $path, $temp ) );
 		}
 		return $problems;
 	}
@@ -126,13 +124,10 @@ final class Place {
 	 * @return list<array{string, string}> The failures, empty when all were put.
 	 */
 	private static function apply( array $staged ): array {
-		$paths   = array_keys( $staged );
-		$count   = count( $paths );
 		$backups = array();
 		$placed  = array();
-		for ( $i = 0; $i < $count; $i++ ) {
-			$path                      = $paths[ $i ];
-			[ $ok, $backup, $problem ] = self::place( $path, $staged[ $path ] );
+		foreach ( $staged as $path => $temp ) {
+			[ $ok, $backup, $problem ] = self::place( $path, $temp );
 			$backups[ $path ]          = $backup;
 			$placed[ $path ]           = $ok;
 			if ( ! $ok ) {
@@ -222,10 +217,9 @@ final class Place {
 	 * @return list<array{string, string}> The failures, each with the backup that is left.
 	 */
 	private static function rollback( array $backups, array $placed ): array {
-		$paths    = array_keys( $backups );
 		$problems = array();
-		for ( $i = count( $paths ) - 1; $i >= 0; $i-- ) {
-			$problems = array_merge( $problems, self::restore( $paths[ $i ], $backups[ $paths[ $i ] ], $placed[ $paths[ $i ] ] ?? false ) );
+		foreach ( array_reverse( $backups, true ) as $path => $backup ) {
+			$problems = array_merge( $problems, self::restore( $path, $backup, $placed[ $path ] ?? false ) );
 		}
 		return $problems;
 	}
@@ -258,7 +252,11 @@ final class Place {
 	 * @return list<array{string, string}> The failure of each backup that could not be removed.
 	 */
 	private static function settled( array $backups ): array {
-		return array_merge( ...array_map( static fn ( string $path, string $backup ): array => self::forget( $path, $backup ), array_keys( $backups ), $backups ) );
+		$problems = array();
+		foreach ( $backups as $path => $backup ) {
+			$problems = array_merge( $problems, self::forget( $path, $backup ) );
+		}
+		return $problems;
 	}
 
 	/**
@@ -279,6 +277,11 @@ final class Place {
 	 * @return list<array{string, string}> The destination and the temporary that is left.
 	 */
 	private static function left( array $staged ): array {
-		return array_map( static fn ( string $temp ): array => array( array_flip( $staged )[ $temp ] ?? $temp, "quedó el temporal {$temp} sin borrar" ), Disk::discard( $staged ) );
+		$problems = array();
+		$names    = array_flip( $staged );
+		foreach ( Disk::discard( $staged ) as $temp ) {
+			$problems[] = array( $names[ $temp ] ?? $temp, "quedó el temporal {$temp} sin borrar" );
+		}
+		return $problems;
 	}
 }

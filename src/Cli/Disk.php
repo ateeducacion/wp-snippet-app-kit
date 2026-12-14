@@ -53,9 +53,14 @@ final class Disk {
 	 * @return list<string> The ones that are not there.
 	 */
 	public static function missing( string $root, array $dirs ): array {
-		$missing = array_values( array_unique( array_merge( ...array_map( static fn ( string $dir ): array => self::absent( $root, $dir ), $dirs ) ) ) );
-		usort( $missing, static fn ( string $a, string $b ): int => substr_count( $b, '/' ) <=> substr_count( $a, '/' ) );
-		return $missing;
+		$missing = array();
+		foreach ( $dirs as $dir ) {
+			foreach ( self::absent( $root, $dir ) as $path ) {
+				$missing[ $path ] = substr_count( $path, '/' );
+			}
+		}
+		arsort( $missing );
+		return array_keys( $missing );
 	}
 
 	/**
@@ -65,7 +70,10 @@ final class Disk {
 	 * @param list<string> $dirs What missing() gave, the deepest first.
 	 */
 	public static function prune( array $dirs ): void {
-		array_map( static fn ( string $dir ): bool => @rmdir( $dir ), $dirs ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that is not empty stays.
+		foreach ( $dirs as $dir ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that is not empty stays.
+			@rmdir( $dir );
+		}
 	}
 
 	/**
@@ -107,16 +115,6 @@ final class Disk {
 	}
 
 	/**
-	 * Puts each staged file or directory in its place, all or none.
-	 *
-	 * @param array<string, string> $staged Destination => temporary path.
-	 * @return list<array{string, string}> The destination and what happened, for each failure; empty when all were put.
-	 */
-	public static function commit( array $staged ): array {
-		return Place::all( $staged );
-	}
-
-	/**
 	 * Removes the temporary files or directories of a staging that will not
 	 * be put in place. Only those it is given: another process has its own.
 	 *
@@ -124,7 +122,13 @@ final class Disk {
 	 * @return list<string> The ones that are still there.
 	 */
 	public static function discard( array $staged ): array {
-		return array_values( array_filter( $staged, self::leftover( ... ) ) );
+		$left = array();
+		foreach ( $staged as $temp ) {
+			if ( self::leftover( $temp ) ) {
+				$left[] = $temp;
+			}
+		}
+		return $left;
 	}
 
 	/**
@@ -135,8 +139,11 @@ final class Disk {
 	 * @return bool Whether it was there and is gone.
 	 */
 	public static function remove( string $path ): bool {
+		if ( is_dir( $path ) && ! is_link( $path ) ) {
+			return self::rmdir( $path );
+		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Nothing there is nothing to remove.
-		return self::is_tree( $path ) ? self::rmdir( $path ) : @unlink( $path );
+		return @unlink( $path );
 	}
 
 	/**
@@ -209,16 +216,6 @@ final class Disk {
 	}
 
 	/**
-	 * Whether a path is a directory, not a link to one.
-	 *
-	 * @param string $path The path.
-	 * @return bool Whether it is.
-	 */
-	private static function is_tree( string $path ): bool {
-		return is_dir( $path ) && ! is_link( $path );
-	}
-
-	/**
 	 * Removes a directory and what it holds, and only if all of it goes.
 	 *
 	 * @param string $dir The directory.
@@ -232,8 +229,11 @@ final class Disk {
 			// the caller names it.
 			return false;
 		}
-		$removed = array_map( static fn ( string $path ): bool => self::remove( $path ), $entries );
+		$removed = true;
+		foreach ( $entries as $path ) {
+			$removed = self::remove( $path ) && $removed;
+		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that cannot be removed is a diagnostic.
-		return array() === array_filter( $removed, static fn ( bool $ok ): bool => ! $ok ) && @rmdir( $dir );
+		return $removed && @rmdir( $dir );
 	}
 }
