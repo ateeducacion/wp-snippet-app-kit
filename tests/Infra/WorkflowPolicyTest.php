@@ -199,6 +199,52 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
+	 * One step of a job, from its name to the next one.
+	 *
+	 * @param string $job  Block of the job.
+	 * @param string $name Name of the step.
+	 * @return string Its block of text, or '' if there is no such step.
+	 */
+	private static function step( string $job, string $name ): string {
+		$start = strpos( $job, '- name: ' . $name . "\n" );
+		if ( false === $start ) {
+			return '';
+		}
+		$rest = substr( $job, $start + 1 );
+		$end  = strpos( $rest, "\n      - " );
+		return false === $end ? $rest : substr( $rest, 0, $end );
+	}
+
+	/**
+	 * ADR-0020: Xdebug measures branches and paths, and that run is the whole
+	 * cost of verify, so it runs in the full verification (main, a manual run
+	 * and a release) and not in every pull request. The thresholds do not move.
+	 */
+	public function test_xdebug_runs_in_the_full_verification(): void {
+		$ci        = self::workflows()['ci.yml'] ?? '';
+		$jobs      = self::jobs( $ci );
+		$condition = "if: \${{ github.event_name != 'pull_request' }}\n";
+		$this->assertStringContainsString( "\n  workflow_dispatch:\n", $ci, 'se puede lanzar a mano' );
+		foreach ( array( 'Cobertura de ramas y caminos', 'Unión de ramas y caminos (phpcov merge)', 'Suites con Xdebug (cobertura de ramas y caminos, y qué cuenta Xdebug)' ) as $name ) {
+			$this->assertStringContainsString( $condition, self::step( $jobs['verify'], $name ), "verify: {$name} corre en la verificación completa" );
+		}
+		$this->assertStringNotContainsString( $condition, self::step( $jobs['verify'], 'Cobertura de líneas y métodos' ), 'las puertas del PR no esperan a Xdebug' );
+		foreach ( array(
+			'Cobertura de líneas y métodos' => array( 'unit.cov --only=src/Build,src/Manifest,src/Cli --min=lines:98,methods:98', 'unit.cov --only=src/Build,src/Manifest --min=lines:100,methods:100', 'lines.cov --min=lines:98,methods:98' ),
+			'Cobertura de ramas y caminos'  => array( 'paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches', 'paths.cov --metrics=lines,branches,paths --min=lines:98,branches:95,paths:0' ),
+		) as $name => $gates ) {
+			foreach ( $gates as $gate ) {
+				$this->assertStringContainsString( $gate, self::step( $jobs['verify'], $name ), "{$name}: {$gate}" );
+			}
+		}
+		$this->assertStringContainsString( $condition, self::step( $jobs['wordpress'], 'Suite WordPress con cobertura de caminos (Xdebug)' ) );
+		$this->assertStringNotContainsString( $condition, self::step( $jobs['wordpress'], 'Suite WordPress con cobertura de líneas (Xdebug)' ) );
+		// release.yml calls ci.yml on a tag, which is not a pull request, so a
+		// release still gets the full gate (R-15.2).
+		$this->assertStringContainsString( '    uses: ./.github/workflows/ci.yml', self::jobs( self::workflows()['release.yml'] ?? '' )['gate'] ?? '' );
+	}
+
+	/**
 	 * R-14.3, R-4.7.3: `consumers` generates, with the kit of the checkout,
 	 * the bundles of each app's main; it fails only for an app that has
 	 * migrated; the private app comes from secrets, which forks do not get,

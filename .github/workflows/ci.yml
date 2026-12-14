@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A manual run verifies any ref, a PR branch included, with the whole gate:
+  # the Xdebug coverage of ADR-0020 runs here too.
+  workflow_dispatch:
   # release.yml runs the whole gate on a tag before publishing it (R-15.2).
   workflow_call:
     secrets:
@@ -18,8 +21,10 @@ on:
 
 permissions: {}
 
+# The event is part of the group so that a manual full run on a PR branch does
+# not cancel the ordinary run of that PR.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -113,9 +118,15 @@ jobs:
       # The suite runs twice: the lines join the PCOV report, the paths the
       # Xdebug one, and php-code-coverage counts methods from the paths when
       # a report has them (ADR-0008).
-      - name: Suite wordpress con cobertura de líneas y de caminos (Xdebug)
+      - name: Suite WordPress con cobertura de líneas (Xdebug)
         run: |
           $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php vendor/bin/phpunit -c phpunit.wordpress.xml.dist --coverage-php "build/coverage/wordpress/lines-$CODE_SNIPPETS.cov"
+      # Path coverage is the expensive run and only informs (ADR-0020): it
+      # goes with the rest of the Xdebug gate, in main, a manual run or a
+      # release, not in every pull request.
+      - name: Suite WordPress con cobertura de caminos (Xdebug)
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
           $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php -d memory_limit=-1 vendor/bin/phpunit -c phpunit.wordpress.xml.dist --path-coverage --coverage-php "build/coverage/wordpress/paths-$CODE_SNIPPETS.cov"
       - name: Mutantes con nombre del adaptador
         run: $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php scripts/mutation.php --wordpress
@@ -171,7 +182,11 @@ jobs:
         run: |
           vendor/bin/phpunit --coverage-php build/coverage/lines/all.cov
           vendor/bin/phpunit --testsuite=unit --coverage-php build/coverage/unit.cov
+      # Branches only come with --path-coverage, and that run is the whole cost
+      # of this job (ADR-0020): 695 s locally, 1005 s in CI, against 2.6 s of
+      # PCOV. So it runs in main, a manual run or a release, not in every PR.
       - name: Suites con Xdebug (cobertura de ramas y caminos, y qué cuenta Xdebug)
+        if: ${{ github.event_name != 'pull_request' }}
         run: |
           php -d memory_limit=-1 -d pcov.enabled=0 -d zend_extension=xdebug -d xdebug.mode=coverage vendor/bin/phpunit --testsuite=unit --path-coverage --coverage-php build/coverage/paths/unit.cov
           php -d memory_limit=-1 -d pcov.enabled=0 -d zend_extension=xdebug -d xdebug.mode=coverage vendor/bin/phpunit -c phpunit.xdebug.xml.dist
@@ -190,18 +205,27 @@ jobs:
             cp "$report" "build/coverage/$kind/wordpress-$(basename "$report")"
           done
           php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/lines.cov --clover build/coverage/clover.xml build/coverage/lines
-          php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/paths.cov build/coverage/paths
+      - name: Unión de ramas y caminos (phpcov merge)
+        if: ${{ github.event_name != 'pull_request' }}
+        run: php -d memory_limit=-1 vendor/bin/phpcov merge --php build/coverage/paths.cov build/coverage/paths
       # ADR-0017: the unit suite alone reaches the minimums in the code that
-      # does not call WordPress (R-2.3.3) and covers the pure code, src/Build
-      # and src/Manifest, whole; all of src/, with the suite wordpress, reaches
-      # the minimums, and paths are only reported. Every gate runs, so the log
-      # has every figure even when one fails.
-      - name: Cobertura
+      # does not call WordPress (R-2.3.3), the pure code has to be whole, and
+      # all of src/, with the suite wordpress, reaches the minimums. Every
+      # gate runs, so the log has every figure even when one fails.
+      - name: Cobertura de líneas y métodos
         run: |
           status=0
           php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli --min=lines:98,methods:98 || status=1
-          php scripts/coverage-gate.php build/coverage/paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches || status=1
+          php scripts/coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest --min=lines:100,methods:100 || status=1
           php scripts/coverage-gate.php build/coverage/lines.cov --min=lines:98,methods:98 || status=1
+          exit "$status"
+      # ADR-0020: branches and paths need Xdebug, the expensive run, so their
+      # gate is the full verification: main, a manual run or a release.
+      - name: Cobertura de ramas y caminos
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
+          status=0
+          php scripts/coverage-gate.php build/coverage/paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches || status=1
           php scripts/coverage-gate.php build/coverage/paths.cov --metrics=lines,branches,paths --min=lines:98,branches:95,paths:0 || status=1
           exit "$status"
       - name: Codecov
