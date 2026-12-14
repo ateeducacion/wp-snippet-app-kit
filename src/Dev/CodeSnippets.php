@@ -44,14 +44,15 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
-	 * Whether a snippet is active, read again from the table: save_snippet()
-	 * has emptied the cache.
+	 * Whether a snippet is active, read from the table: the model of 4.2.0
+	 * calls a snippet with a condition inactive, because the condition may be
+	 * false now, and the row is what the sync manages.
 	 *
 	 * @param int $id The snippet.
 	 * @return bool Whether it is.
 	 */
 	public function active( int $id ): bool {
-		return (bool) \Code_Snippets\get_snippet( $id )?->active;
+		return self::stored_active( $id );
 	}
 
 	/**
@@ -87,11 +88,29 @@ final class CodeSnippets implements Plugin {
 		$table = $wpdb->prefix . 'snippets';
 		$wpdb->update( $table, array( 'active' => 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no API that skips its validator; the next line empties its cache.
 		\Code_Snippets\clean_snippets_cache( $table );
-		$active = '1' === $wpdb->get_var( $wpdb->prepare( 'SELECT active FROM %i WHERE id = %d', $table, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The column, not the model, which 4.2.0 changes for a condition.
+		$active = self::stored_active( $id );
 		if ( $active ) {
 			\do_action( 'code_snippets/activate_snippet', \Code_Snippets\get_snippet( $id ), false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- The plugin's own hook, under its name.
 		}
 		return $active;
+	}
+
+	/**
+	 * Whether the row of a snippet says it is active, without the model,
+	 * which 4.2.0 changes for a condition.
+	 *
+	 * @param int $id The snippet.
+	 * @return bool Whether it is.
+	 */
+	private static function stored_active( int $id ): bool {
+		/**
+		 * WordPress's database object.
+		 *
+		 * @var \wpdb $wpdb
+		 */
+		global $wpdb;
+		$table = $wpdb->prefix . 'snippets';
+		return '1' === $wpdb->get_var( $wpdb->prepare( 'SELECT active FROM %i WHERE id = %d', $table, $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table, read without the model's view of a condition.
 	}
 
 	/**

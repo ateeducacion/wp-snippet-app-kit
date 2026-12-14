@@ -170,6 +170,18 @@ final class SnippetSyncTest extends TestCase {
 	}
 
 	/**
+	 * R-6.6: a snippet with a condition is activated as any other. Code
+	 * Snippets 4.2.0's model calls it inactive because the condition may be
+	 * false now; the row says whether it is active. 3.9.6 has no conditions.
+	 */
+	public function test_a_condition_is_activated(): void {
+		$code = "<?php\n/**\n * Snippet Name: KIT C\n * Description: Condición.\n * Scope: condition\n */\n\n\$kit_c = 1;\n";
+		$dir  = TempDir::project( array( 'c.php' => $code ) );
+		$this->assertSame( array( array( 'c.php', 'created', true, '', false ) ), self::outcomes( self::sync( $dir ) ) );
+		$this->assertSame( '1', self::columns( 'KIT C', 'active' )[0] );
+	}
+
+	/**
 	 * R-6.8, R-6.9: code that throws when it runs. Code Snippets 3.9.6 lets
 	 * the error out of save_snippet() and test_snippet_code(), with an output
 	 * buffer open: the sync reports that snippet and goes on with the next
@@ -212,9 +224,9 @@ final class SnippetSyncTest extends TestCase {
 	}
 
 	/**
-	 * A `code_snippets/get_snippet` filter that returns nothing: 4.2.0 hands
-	 * it on, and the snippet is neither saved nor active; 3.9.6 does not
-	 * allow it.
+	 * A `code_snippets/get_snippet` filter that returns nothing: the plugin
+	 * hands out nothing, so nothing is saved, but the row keeps its state,
+	 * because the filter hides the model and not the table.
 	 */
 	public function test_filtered_out(): void {
 		self::sync( TempDir::project( array( 'a.php' => self::snippet( 'KIT A', 'Uno.', '$kit_a = 1;' ) ) ) );
@@ -223,9 +235,10 @@ final class SnippetSyncTest extends TestCase {
 		add_filter( 'code_snippets/get_snippet', '__return_null' );
 		try {
 			if ( ! class_exists( \Code_Snippets\Model\Snippet::class ) ) {
+				// 3.9.6 declares get_snippet(): Snippet, so a null is a TypeError.
 				$this->expectException( \TypeError::class );
 			}
-			$this->assertFalse( $plugin->active( $id ) );
+			$this->assertTrue( $plugin->active( $id ) );
 			$this->assertSame(
 				0,
 				$plugin->save(
