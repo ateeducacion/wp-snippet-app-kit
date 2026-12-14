@@ -591,25 +591,49 @@ function run_with_timeout( array $command, string $cwd, int $timeout ): ?int {
  * @param string       $root    Project root.
  * @param list<string> $tests   Tests to run, as `Class::method`; empty for all.
  * @param int          $timeout Seconds.
- * @return string `passed`, `failed`, `timeout`, `crashed` (PHPUnit died without a
- *                report, as with a fatal error) or `empty` (it ran no test).
+ * @return array{string, list<string>} `passed`, `failed`, `timeout`, `crashed`
+ *                                     (PHPUnit died without a report, as with
+ *                                     a fatal error) or `empty` (it ran no
+ *                                     test), and the tests that failed.
  */
-function run_tests( array $phpunit, string $root, array $tests, int $timeout ): string {
+function run_tests( array $phpunit, string $root, array $tests, int $timeout ): array {
 	$junit   = (string) tempnam( sys_get_temp_dir(), 'snippet-app-mutation-' );
 	$command = array_merge( $phpunit, array( '--log-junit', $junit, '--do-not-cache-result' ) );
 	if ( array() !== $tests ) {
 		$command = array_merge( $command, array( '--filter', filter_for( $tests ) ) );
 	}
-	$code   = run_with_timeout( $command, $root, $timeout );
-	$totals = junit_totals( $junit );
+	$code     = run_with_timeout( $command, $root, $timeout );
+	$totals   = junit_totals( $junit );
+	$failures = junit_failures( $junit );
 	unlink( $junit );
 	if ( null === $code ) {
-		return 'timeout';
+		return array( 'timeout', $failures );
 	}
 	if ( 0 === $totals['tests'] ) {
-		return 0 === $code ? 'empty' : 'crashed';
+		return array( 0 === $code ? 'empty' : 'crashed', $failures );
 	}
-	return $totals['failed'] > 0 ? 'failed' : 'passed';
+	return array( $totals['failed'] > 0 ? 'failed' : 'passed', $failures );
+}
+
+/**
+ * The tests of a JUnit report that failed or errored.
+ *
+ * @param string $junit Its path.
+ * @return list<string> `Class::method` of each, or none if it cannot be read.
+ */
+function junit_failures( string $junit ): array {
+	$previous = libxml_use_internal_errors( true );
+	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	if ( false === $xml ) {
+		return array();
+	}
+	$names = array();
+	foreach ( (array) $xml->xpath( '//testcase[failure or error]' ) as $case ) {
+		$names[] = (string) ( $case['class'] ?? '' ) . '::' . (string) ( $case['name'] ?? '' );
+	}
+	return $names;
 }
 
 /**
@@ -665,7 +689,7 @@ function try_mutant( array $mutant, string $root, array $phpunit, int $timeout )
 		if ( ! lints( $path ) ) {
 			return 'unloadable';
 		}
-		$result = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
+		[ $result ] = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
 	} finally {
 		file_put_contents( $path, $original );
 		on_interrupt( null );
@@ -732,11 +756,12 @@ function preflight_problems( array $mutants, array $chosen, array $exempt, strin
 			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
 		}
 	}
-	$result = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : 'passed';
-	$why    = array(
+	[ $result, $failures ] = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : array( 'passed', array() );
+	$failing               = array() === $failures ? '' : ' Fallan: ' . implode( ', ', $failures ) . '.';
+	$why                   = array(
 		'timeout' => 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.',
-		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
-		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
+		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
 		'empty'   => 'Las suites no tienen ningún test.',
 	);
 	return isset( $why[ $result ] ) ? array( ...$problems, $why[ $result ] ) : $problems;
