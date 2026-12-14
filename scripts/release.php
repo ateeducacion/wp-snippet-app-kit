@@ -3,11 +3,14 @@
  * Release check (R-15.2, R-15.3).
  *
  * Before release.yml publishes a tag, it asks this script whether the tag is
- * the first version of CHANGELOG.md and, for a patch version, whether every
- * tests/fixtures/consumers/<app>/expected.diff is byte for byte the one of
- * the previous patch: a patch version must not change a golden bundle. If
- * all is right, it prints the CHANGELOG section of the version, which
- * becomes the notes of the GitHub Release.
+ * the first version of CHANGELOG.md, whether the checkout is the commit of
+ * the tag and, for a patch version, whether every golden fixture is byte for
+ * byte the one of the previous patch. The golden suite proves, on that same
+ * commit, that the kit generates each versioned bundle of those fixtures but
+ * for expected.diff; with the fixtures unchanged, the kit of the patch
+ * generates the same bytes as the previous one. If all is right, it prints
+ * the CHANGELOG section of the version, which becomes the notes of the
+ * GitHub Release.
  *
  * Usage: php scripts/release.php vX.Y.Z   (at the root of a clone with its tags)
  *
@@ -20,9 +23,11 @@
 namespace SnippetAppKit\Scripts\Release;
 
 /**
- * The golden files a patch version must leave as they were.
+ * The golden fixtures a patch version must leave as they were: the copies of
+ * the public apps with their expected.diff, the example app and every
+ * versioned bundle of a fixture app.
  */
-const GOLDEN = 'tests/fixtures/consumers/*/expected.diff';
+const GOLDEN = array( 'tests/fixtures/consumers', 'tests/fixtures/apps/eje', 'tests/fixtures/apps/*/snippets' );
 
 /**
  * The versions of a changelog, newest first, each with the line of its
@@ -75,10 +80,26 @@ function golden_changes( string $root, string $tag, string $minor, int $patch ):
 	if ( 0 !== git( $root, array( 'rev-parse', '--verify', '--quiet', "refs/tags/{$previous}" ) )[0] ) {
 		return array( "{$tag}:1: es una versión de parche, pero no existe {$previous}, con la que comparar los bundles golden" );
 	}
-	$diff = git( $root, array( 'diff', '--name-only', $previous, $tag, '--', GOLDEN ) );
-	return 0 === $diff[0]
-		? array_map( static fn ( string $file ): string => "{$file}:1: cambia desde {$previous}, y una versión de parche no puede cambiar un bundle golden (R-15.3): esta es menor o mayor", $diff[1] )
-		: array( "{$tag}:1: no se pueden comparar los bundles golden con {$previous}: falta la etiqueta {$tag}" );
+	return array_map(
+		static fn ( string $file ): string => "{$file}:1: cambia desde {$previous}, y una versión de parche no puede cambiar un bundle golden ni lo que lo genera (R-15.3): esta es menor o mayor",
+		git( $root, array_merge( array( 'diff', '--name-only', $previous, $tag, '--' ), GOLDEN ) )[1]
+	);
+}
+
+/**
+ * Whether the checkout is the commit of the tag, the one the gate ran on.
+ *
+ * @param string $root The repository.
+ * @param string $tag  The tag.
+ * @return list<string> A diagnostic if the tag is missing or elsewhere.
+ */
+function tag_commit( string $root, string $tag ): array {
+	$commit = git( $root, array( 'rev-parse', '--verify', '--quiet', "refs/tags/{$tag}^{commit}" ) );
+	$head   = git( $root, array( 'rev-parse', 'HEAD' ) )[1];
+	if ( 0 !== $commit[0] ) {
+		return array( "{$tag}:1: no existe la etiqueta {$tag} (R-15.2)" );
+	}
+	return $commit[1] === $head ? array() : array( "{$tag}:1: la copia está en {$head[0]}, y la etiqueta {$tag}, en {$commit[1][0]}: se comprueba y se publica el commit de la etiqueta (R-15.2)" );
 }
 
 /**
@@ -102,7 +123,8 @@ function main( string $root, string $tag, $out, $err ): int {
 		'notes'   => '',
 	);
 	$problems = $first['version'] === $match[1] ? array() : array( "CHANGELOG.md:{$first['line']}: la primera versión es «{$first['version']}», y la etiqueta, {$tag}: tienen que coincidir (R-15.2)" );
-	$problems = array_merge( $problems, '0' === $match[3] ? array() : golden_changes( $root, $tag, $match[2], (int) $match[3] ) );
+	$commit   = tag_commit( $root, $tag );
+	$problems = array_merge( $problems, $commit, array() !== $commit || '0' === $match[3] ? array() : golden_changes( $root, $tag, $match[2], (int) $match[3] ) );
 	fwrite( $err, implode( '', array_map( static fn ( string $problem ): string => $problem . "\n", $problems ) ) );
 	fwrite( $out, array() === $problems ? $first['notes'] : '' );
 	return array() === $problems ? 0 : 1;

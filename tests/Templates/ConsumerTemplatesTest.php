@@ -117,13 +117,12 @@ final class ConsumerTemplatesTest extends TestCase {
 
 	/**
 	 * R-10.4, R-10.5: ci.yml calls app-ci.yml by the tag of this version of
-	 * the kit, the one app-ci.yml says it is, without secrets, with
+	 * the kit (ReleaseTest keeps it equal to KIT_WORKFLOW_VERSION of
+	 * app-ci.yml), without secrets, with
 	 * read-only permissions and with its job named `ci`; zizmor lets a tag
 	 * through for the kit's workflow and nothing else.
 	 */
 	public function test_ci(): void {
-		$this->assertStringContainsString( "\n  KIT_WORKFLOW_VERSION: '" . Init::VERSION . "'\n", (string) file_get_contents( self::KIT . '/.github/workflows/app-ci.yml' ) );
-
 		$yaml = (string) file_get_contents( self::app() . '/.github/workflows/ci.yml' );
 		$this->assertSame( 1, substr_count( $yaml, 'uses:' ) );
 		$this->assertStringContainsString( "\n  ci:\n    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v" . Init::VERSION . "\n    permissions:\n      contents: read\n", $yaml );

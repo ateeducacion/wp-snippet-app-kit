@@ -8,7 +8,6 @@
 namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\TestCase;
-use SnippetAppKit\Cli\Init;
 
 /**
  * CHANGELOG.md follows Keep a Changelog, with its types in Spanish.
@@ -23,8 +22,8 @@ final class ChangelogTest extends TestCase {
 
 	/**
 	 * R-15.4: the title, Unreleased first, then each version with its date,
-	 * newest first, the first one being this version of the kit, and in each,
-	 * sections of the known types, once and with entries.
+	 * newest first, and in each, sections of the known types, once and with
+	 * entries. ReleaseTest keeps the first version equal to Init::VERSION.
 	 */
 	public function test_keep_a_changelog(): void {
 		$text = (string) file_get_contents( dirname( __DIR__, 2 ) . '/CHANGELOG.md' );
@@ -35,16 +34,13 @@ final class ChangelogTest extends TestCase {
 		$sections = array_slice( (array) preg_split( '/^## /m', $text ), 1 );
 		$this->assertStringStartsWith( "[Unreleased]\n", (string) $sections[0] );
 		$previous = array( '99999.0.0', '9999-12-31' );
-		$versions = array();
 		foreach ( array_slice( $sections, 1 ) as $section ) {
 			if ( 1 !== preg_match( '/^\[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})\n/', (string) $section, $heading ) ) {
 				$this->fail( 'Encabezado de versión sin [X.Y.Z] - AAAA-MM-DD: ' . strtok( (string) $section, "\n" ) );
 			}
 			$this->assertTrue( version_compare( $heading[1], $previous[0], '<' ) && $heading[2] <= $previous[1], $heading[0] );
-			$previous   = array( $heading[1], $heading[2] );
-			$versions[] = $heading[1];
+			$previous = array( $heading[1], $heading[2] );
 		}
-		$this->assertSame( Init::VERSION, $versions[0] ?? Init::VERSION );
 
 		foreach ( $sections as $section ) {
 			$title = (string) strtok( (string) $section, "\n" );
