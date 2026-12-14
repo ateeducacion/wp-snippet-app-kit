@@ -20,6 +20,10 @@ conviene saber antes de actualizar.
 
 ### Cambiado
 
+- **Un snippet con condición ya no se da por inactivo** (R-6.6). El modelo
+  de Code Snippets 4.2.0 llama inactivo a un snippet condicional porque su
+  condición puede no cumplirse ahora; el kit lee la columna `active`, que
+  es el estado que gestiona, y deja de informar un error al activarlo.
 - Las ADR aceptadas figuran como `Aceptada` en su frontmatter y en
   `docs/adr/registro.md`, comprobadas una a una contra la decisión en vigor:
   estar implementada no basta, y la guía dice que publicar es el commit en
