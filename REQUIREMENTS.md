@@ -16,8 +16,8 @@ citadas son las que creará el hito de la §17 que corresponda, y
 (R-16.4). Ese fichero solo puede encoger y tiene que estar vacío para publicar
 `v1.0.0`.
 
-El razonamiento de las decisiones está en las ADR de [`docs/adr/`](docs/adr/registro.md),
-y los hechos de partida, en el [inventario de los empaquetadores](docs/inventario-empaquetadores.md).
+El razonamiento de las decisiones está en las ADR de [`docs/adr/`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/registro.md),
+y los hechos de partida, en el [inventario de los empaquetadores](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/inventario-empaquetadores.md).
 
 ---
 
@@ -28,7 +28,7 @@ copiado en cada aplicativo hermano: el empaquetador, la sincronización de
 snippets, la línea de órdenes, los objetivos comunes de `make`, los presets de
 calidad, el workflow de CI, las skills de agentes transversales y las
 plantillas de un aplicativo nuevo
-([ADR-0001](docs/adr/ADR-0001-el-kit-sustituye-al-andamiaje-copiado.md)).
+([ADR-0001](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0001-el-kit-sustituye-al-andamiaje-copiado.md)).
 *Prueba:* revisión; cada pieza tiene sus propios requisitos en §3 a §12.
 
 **R-1.2** El kit **DEBE** ser una dependencia de desarrollo de Composer y **NO
@@ -252,7 +252,7 @@ línea. El empaquetador **NO DEBE** tokenizar una unidad sin `TOKEN_PARSE`
 
 **R-4.1.3** El empaquetador **DEBE** rechazar, con fichero y línea, cada una de
 estas construcciones en una unidad (los identificadores son los del
-[inventario](docs/inventario-empaquetadores.md)):
+[inventario](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/inventario-empaquetadores.md)):
 
 | Construcción | Por qué |
 |---|---|
@@ -343,7 +343,7 @@ llamada **NO DEBE** escribirse, y un directorio que no existe cuenta como vacío
 *Prueba:* `tests/Unit/Build/AssemblerTest.php`.
 
 **R-4.2.7** El orden de las transformaciones **DEBE** ser el de la
-[ADR-0004](docs/adr/ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md):
+[ADR-0004](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md):
 leer y validar cada unidad, reescribir el namespace del kit, poner las guardas
 por declaración, concatenar, poner la guarda del bundle, añadir los assets,
 quitar los comentarios, poner cabecera y pie, comprobar las postcondiciones,
@@ -478,7 +478,7 @@ recuentos, sin contenido.
 ## 5. Reescritura del namespace del kit
 
 La razón y los límites están en la
-[ADR-0003](docs/adr/ADR-0003-el-empaquetador-reescribe-el-namespace-del-kit.md).
+[ADR-0003](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0003-el-empaquetador-reescribe-el-namespace-del-kit.md).
 
 **R-5.1** Todo nombre cuyo primer segmento sea `SnippetAppKit`, sin distinguir
 mayúsculas, **DEBE** pasar a empezar por `<Ns>\Kit` dentro del bundle. Cubre
@@ -836,9 +836,9 @@ el `preferredVersions.php` de sus blueprints (ADR-0006).
 
 Cada puerta corre en CI en cada pull request y una puerta en rojo bloquea la
 mezcla. Los umbrales están en la
-[ADR-0017](docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md), que
+[ADR-0017](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md), que
 sustituye a los de la
-[ADR-0005](docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md).
+[ADR-0005](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0005-cobertura-y-mutacion-al-cien-por-cien.md).
 
 ### 13.1 Cobertura
 
@@ -996,7 +996,7 @@ reciben los PR desde forks, y su salida cumple R-4.7.3.
 **R-15.1** El kit **DEBE** instalarse desde este repositorio de GitHub como
 repositorio Composer de tipo `vcs`, en `require-dev` con `^1.0`. **NO DEBE**
 publicarse en Packagist ni en GitHub Packages
-([ADR-0002](docs/adr/ADR-0002-se-distribuye-por-repositorio-vcs-y-etiquetas.md)).
+([ADR-0002](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0002-se-distribuye-por-repositorio-vcs-y-etiquetas.md)).
 *Prueba:* `tests/Templates/ConsumerTemplatesTest.php` (el fragmento de
 `composer.json` declara el repositorio `vcs` y `^1.0`).
 

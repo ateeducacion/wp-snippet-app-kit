@@ -206,7 +206,7 @@ final class SkillsTest extends TestCase {
 	 * the frontmatter.
 	 */
 	public function test_every_skill_says_where_it_comes_from(): void {
-		$this->assertCount( 11, self::skills() );
+		$this->assertCount( 9, self::skills() );
 		foreach ( self::skills() as $skill ) {
 			$front = self::frontmatter( $skill );
 			$this->assertMatchesRegularExpression( '/^name: ' . preg_quote( $skill, '/' ) . '$/m', $front, $skill );
@@ -231,6 +231,19 @@ final class SkillsTest extends TestCase {
 			if ( 1 === preg_match( '/^license: (\S+)$/m', $front, $declared ) ) {
 				$this->assertSame( $declared[1], $license, "{$skill}: la licencia que declara" );
 			}
+			// The skill travels alone, outside this repository and its LICENSE:
+			// it carries its own notice and the text of its license.
+			$notice = self::SKILLS . "/{$skill}/LICENSE";
+			$this->assertFileExists( $notice, "{$skill}: LICENSE" );
+			$this->assertMatchesRegularExpression(
+				match ( $license ) {
+					'MIT' => '/MIT License/',
+					'Apache-2.0' => '/Apache License/',
+					default => '/GNU General Public License/',
+				},
+				(string) file_get_contents( $notice ),
+				"{$skill}: el texto de {$license}"
+			);
 		}
 	}
 }

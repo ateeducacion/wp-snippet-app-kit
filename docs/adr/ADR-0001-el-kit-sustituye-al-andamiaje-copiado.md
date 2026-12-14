@@ -1,7 +1,7 @@
 ---
 id: ADR-0001
 title: "El kit sustituye al andamiaje copiado entre aplicativos"
-status: Propuesta
+status: Aceptada
 date: 2026-12-08
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

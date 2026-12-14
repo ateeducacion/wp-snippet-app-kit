@@ -201,11 +201,13 @@ posterior a la que instala Composer (R-10.5). Cópielo del directorio del
 paso 3 o cambie `{{kit_version}}` por esa etiqueta.
 
 `app-ci.yml` corre `composer validate`, PHPCS, PHPMD, `php -l`,
-`snippet-app bundle --check` y los tests con cobertura en wp-env (R-10.2).
-No corre `make check` ni nada de `SNIPPET_APP_CHECK`. Lo que el CI antiguo
-hacía de más va en un job propio del mismo `ci.yml`, junto al job `ci`. En el
-piloto eran los tests de JavaScript, `check-provision`, Plugin Check y los dos
-informes a Codecov. Si el aplicativo elige runner con una variable, pásela:
+`snippet-app bundle --check` y los tests con cobertura en wp-env (R-10.2);
+el [README](../README.md#ci-de-un-aplicativo) detalla cada paso y las
+entradas del workflow. No corre `make check` ni nada de `SNIPPET_APP_CHECK`.
+Lo que el CI antiguo hacía de más va en un job propio del mismo `ci.yml`,
+junto al job `ci`. En el piloto eran los tests de JavaScript,
+`check-provision`, Plugin Check y los dos informes a Codecov. Si el
+aplicativo elige runner con una variable, pásela:
 `with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`.
 
 Un workflow aparte para PHPMD sobra, porque `app-ci.yml` corre `make phpmd`.
@@ -264,14 +266,16 @@ vendor/bin/snippet-app skills:sync
 ```
 
 Copia las skills de terceros que trae el kit en `.agents/skills/` y
-`.claude/skills/` (R-11). Cada `SKILL.md` dice de dónde viene, y las licencias
-están en `skills/README.md` del kit. Necesita el manifiesto, como los demás
-subcomandos salvo `init` y `help`. Si el aplicativo tenía
-su propio workflow para actualizar skills, como `update-agent-skills.yml` en
-el piloto, sobra para las que trae el kit. Una de terceros que el kit no trae
-deja de actualizarse sola. Las skills
-propias, como `changelog` en el piloto, se quedan como estaban. Revise
-también el `README.md` de las skills, si nombra el workflow que se borra.
+`.claude/skills/` (R-11); el [`README` de las skills](../skills/README.md)
+explica el detalle, las licencias y en qué se diferencian de `make
+skills-sync`. Necesita el manifiesto, como los demás subcomandos salvo `init`
+y `help`. Si el aplicativo tenía su propio workflow para actualizar skills,
+como `update-agent-skills.yml` en el piloto, sobra para las que trae el kit.
+Una de terceros que el kit no trae deja de actualizarse sola, y una que el kit
+quite no se borra del aplicativo: las copias ya sincronizadas siguen ahí hasta
+que el aplicativo decida borrarlas. Las skills propias, como `changelog` en el
+piloto, se quedan como estaban. Revise también el `README.md` de las skills,
+si nombra el workflow que se borra.
 
 ## 9. Comprobar
 

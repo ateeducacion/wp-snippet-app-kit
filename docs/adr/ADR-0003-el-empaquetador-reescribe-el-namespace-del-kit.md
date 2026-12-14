@@ -1,7 +1,7 @@
 ---
 id: ADR-0003
 title: "El empaquetador reescribe el namespace del kit al de cada aplicativo"
-status: Propuesta
+status: Aceptada
 date: 2026-12-08
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

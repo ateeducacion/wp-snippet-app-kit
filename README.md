@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ateeducacion/wp-snippet-app-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ateeducacion/wp-snippet-app-kit/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/ateeducacion/wp-snippet-app-kit/graph/badge.svg)](https://codecov.io/gh/ateeducacion/wp-snippet-app-kit)
-[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](docs/adr/ADR-0006-php-8-3-como-minimo.md)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0006-php-8-3-como-minimo.md)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue)](LICENSE)
 [![PHPStan: max](https://img.shields.io/badge/PHPStan-max-brightgreen)](phpstan.neon.dist)
 [![Infection: MSI ≥ 95 %](https://img.shields.io/badge/Infection-MSI%20%E2%89%A5%2095%20%25-brightgreen)](infection.json5)
@@ -56,7 +56,7 @@ kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
 
 Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
-`init`: [`docs/MIGRATION.md`](docs/MIGRATION.md) lo lleva al kit paso a paso.
+`init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
 
 ## CI de un aplicativo
 
@@ -97,22 +97,24 @@ jobs:
 
 ## Skills de agentes
 
-`skills/` lleva las skills de terceros que comparten los aplicativos, cada una
-con [su origen y su licencia](skills/README.md). `vendor/bin/snippet-app
-skills:sync` las copia en `.agents/skills/` y `.claude/skills/` del aplicativo
-sin tocar las suyas. `skills:check`, que también corre `snippet-app check`,
-falla si alguna copia no es la del kit o si las dos carpetas no coinciden en
-una skill del aplicativo.
+`skills/` lleva las skills de terceros que comparten los aplicativos, con su
+origen y su licencia en [`skills/README.md`](skills/README.md). `snippet-app
+skills:sync` las copia en `.agents/skills/` y `.claude/skills/` sin tocar las
+del aplicativo, y `skills:check` (también en `snippet-app check`) comprueba las
+copias. `make skills-sync` y `make check-skills` son otra pareja, la de las
+skills propias: iguala `.claude/skills/` con las canónicas de
+`.agents/skills/`. `skills/README.md` explica las dos hasta que el issue #35
+las unifique.
 
 ## Documentación
 
-- [`docs/MIGRATION.md`](docs/MIGRATION.md): cómo se lleva al kit un aplicativo
+- [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md): cómo se lleva al kit un aplicativo
   que ya existe, paso a paso.
 - [`REQUIREMENTS.md`](REQUIREMENTS.md): qué tiene que cumplir el kit y qué test
   lo comprueba.
-- [`docs/inventario-empaquetadores.md`](docs/inventario-empaquetadores.md): qué
+- [`docs/inventario-empaquetadores.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/inventario-empaquetadores.md): qué
   hacen hoy los empaquetadores de los aplicativos y en qué se diferencian.
-- [`docs/adr/`](docs/adr/registro.md): las decisiones de arquitectura.
+- [`docs/adr/`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/registro.md): las decisiones de arquitectura.
 
 ## Desarrollo
 
@@ -138,12 +140,12 @@ CI pasa además la cobertura (98 % de líneas y de métodos, 95 % de ramas y el
 100 % del código que produce los bundles; los caminos solo se informan),
 Infection (MSI del 95 % y del 98 % sobre el código cubierto) y los mutantes con
 nombre, todos muertos
-([ADR-0017](docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md)).
+([ADR-0017](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md)).
 
 ### Cada job de CI en local
 
 Los comandos son los de cada paso de
-[`ci.yml`](.github/workflows/ci.yml); aquí solo se dice qué hace falta para
+[`ci.yml`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/.github/workflows/ci.yml); aquí solo se dice qué hace falta para
 correrlos y qué no se puede reproducir.
 
 | Job | Qué hace falta en local |
@@ -152,7 +154,7 @@ correrlos y qué no se puede reproducir.
 | `verify`: lint y publicación | Nada más: `composer lint` y `composer check-public`. Con `SNIPPET_APP_PUBLIC_RULES` se aplican también las reglas privadas, que solo tiene quien mantiene el kit. |
 | `verify`: cobertura | PHP 8.3 con PCOV y con Xdebug, porque PCOV mide líneas y métodos y Xdebug ramas y caminos. `composer install` no los trae. Las dos puertas de `src/` entero necesitan además los informes de la suite `wordpress`; sin ellos, solo se pueden comprobar las dos de la suite unit. |
 | `verify`: Infection y mutantes con nombre | PCOV o Xdebug. La suite `wordpress` tiene sus propios mutantes con nombre, que corren en wp-env (`scripts/mutation.php --wordpress`). |
-| `wordpress` | Docker, Node 22 (con Node 26, wp-env deja el plugin a medio descomprimir y sale con 0, [ADR-0008](docs/adr/ADR-0008-la-suite-wordpress-corre-en-wp-env.md)) y `npx`, que baja la versión de wp-env que fija `make/common.mk`. Cada versión de Code Snippets de la matriz se elige con un `.wp-env.override.json`, que no se versiona, y wp-env se arranca con `--xdebug=coverage`. |
+| `wordpress` | Docker, Node 22 (con Node 26, wp-env deja el plugin a medio descomprimir y sale con 0, [ADR-0008](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0008-la-suite-wordpress-corre-en-wp-env.md)) y `npx`, que baja la versión de wp-env que fija `make/common.mk`. Cada versión de Code Snippets de la matriz se elige con un `.wp-env.override.json`, que no se versiona, y wp-env se arranca con `--xdebug=coverage`. |
 | `consumers` | Acceso a los repositorios de los aplicativos; el privado, además, su token. No tiene sentido en local: compila el `main` de cada aplicativo con el kit del checkout. |
 | `app-ci`, `workflows` | `app-ci` es `make` dentro de `tests/fixtures/apps/ci`, con wp-env. actionlint 1.7.12 y zizmor 1.33.1 tienen imagen de Docker y binario. |
 
@@ -172,7 +174,7 @@ fallan si no coinciden. Con ese PR mezclado y `main` en verde, la etiqueta
 `vX.Y.Z` lanza `release.yml`. Comprueba la etiqueta contra el CHANGELOG, y en
 una versión de parche que no cambie ningún bundle golden (R-15.3). Después
 pasa la puerta completa de `ci.yml` y crea la GitHub Release con la sección
-del CHANGELOG ([ADR-0015](docs/adr/ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md)).
+del CHANGELOG ([ADR-0015](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0015-la-publicacion-pasa-la-puerta-de-ci-sobre-la-etiqueta.md)).
 
 ## Licencia
 

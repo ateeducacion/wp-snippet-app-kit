@@ -8,6 +8,7 @@
 namespace SnippetAppKit\Tests\Infra;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\Files;
 use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -45,5 +46,32 @@ final class PackageContentsTest extends TestCase {
 		$this->assertSame( array(), array_intersect( array( 'tests', 'docs', '.github', 'AGENTS.md', 'CLAUDE.md' ), $top ) );
 		$this->assertContains( 'templates/consumer/.github/workflows/ci.yml', $paths );
 		$this->assertContains( 'bin/snippet-app', $paths );
+	}
+
+	/**
+	 * R-15.5: a relative link of the markdown that ships points to a file of
+	 * the package. A link to docs/, .github/ or AGENTS.md would break in
+	 * vendor/, so those are absolute, to GitHub.
+	 */
+	public function test_relative_links_of_shipped_markdown_resolve(): void {
+		$root    = dirname( __DIR__, 2 );
+		$archive = TempDir::create() . '/kit.tar';
+		$this->assertSame( 0, Process::run( array( 'git', 'archive', '--worktree-attributes', '--format=tar', '--output=' . $archive, 'HEAD' ), $root )['code'] );
+		$shipped = array_flip( explode( "\n", trim( Process::run( array( 'tar', '-tf', $archive ) )['stdout'] ) ) );
+		TempDir::remove( dirname( $archive ) );
+
+		$checked = 0;
+		foreach ( array( 'README.md', 'REQUIREMENTS.md', 'CHANGELOG.md', 'skills/README.md' ) as $file ) {
+			preg_match_all( '/!?\[[^\]]*\]\(([^)\s]+)\)/', (string) file_get_contents( $root . '/' . $file ), $links );
+			foreach ( $links[1] as $link ) {
+				if ( 1 === preg_match( '~^(?:[a-z]+:|#)~i', $link ) ) {
+					continue;
+				}
+				$target = Files::normal( dirname( $file ) . '/' . strtok( $link, '#' ) );
+				$this->assertArrayHasKey( $target, $shipped, "{$file}: {$link}" );
+				++$checked;
+			}
+		}
+		$this->assertGreaterThan( 0, $checked, 'se comprobó algún enlace' );
 	}
 }

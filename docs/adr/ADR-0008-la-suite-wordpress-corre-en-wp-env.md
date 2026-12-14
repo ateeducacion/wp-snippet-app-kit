@@ -1,7 +1,7 @@
 ---
 id: ADR-0008
 title: "La suite wordpress corre en wp-env y su cobertura se une a la del anfitrión"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: [15]
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 ---
 id: ADR-0002
 title: "El kit se distribuye desde GitHub con etiquetas semver"
-status: Propuesta
+status: Aceptada
 date: 2026-12-08
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 ---
 id: ADR-0006
 title: "PHP 8.3 como mínimo del kit y de los bundles"
-status: Propuesta
+status: Aceptada
 date: 2026-12-08
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

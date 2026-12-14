@@ -1,7 +1,7 @@
 ---
 id: ADR-0013
 title: "El kit lleva las skills de terceros que comparten los aplicativos y las actualiza cada semana"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

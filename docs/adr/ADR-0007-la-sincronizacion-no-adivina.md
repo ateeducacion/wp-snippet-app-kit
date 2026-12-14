@@ -1,7 +1,7 @@
 ---
 id: ADR-0007
 title: "La sincronización no adivina qué snippet es cuál ni cómo está codificado"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 
