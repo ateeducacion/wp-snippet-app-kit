@@ -67,22 +67,18 @@ final class Files {
 	 * @return string The same path, written one way.
 	 */
 	public static function normal( string $path ): string {
-		return implode( '/', array_reduce( explode( '/', $path ), static fn ( array $kept, string $part ): array => self::step( $kept, $part ), array() ) );
-	}
-
-	/**
-	 * One segment of normal().
-	 *
-	 * @param list<string> $kept The segments kept so far.
-	 * @param string       $part The next one.
-	 * @return list<string> The segments kept with it.
-	 */
-	private static function step( array $kept, string $part ): array {
-		return match ( true ) {
-			'' === $part, '.' === $part => $kept,
-			'..' !== $part, array() === $kept, array( '..' ) === array_slice( $kept, -1 ) => array( ...$kept, $part ),
-			default => array_slice( $kept, 0, -1 ),
-		};
+		$kept = array();
+		foreach ( explode( '/', $path ) as $part ) {
+			if ( '' === $part || '.' === $part ) {
+				continue;
+			}
+			if ( '..' === $part && array() !== $kept && '..' !== $kept[ count( $kept ) - 1 ] ) {
+				array_pop( $kept );
+				continue;
+			}
+			$kept[] = $part;
+		}
+		return implode( '/', $kept );
 	}
 
 	/**
@@ -107,7 +103,11 @@ final class Files {
 	 * The path of a file of a project, or nothing if it would leave it,
 	 * through `..` or a link.
 	 *
-	 * @param string $root Absolute path of the project.
+	 * The boundary is the directory given as root, not the project: a link
+	 * that leaves it is rejected even if it stays in the project, because
+	 * what is read is what that directory holds.
+	 *
+	 * @param string $root Absolute path of the project or of one of its directories.
 	 * @param string $path A relative path.
 	 * @return string The path under the root, or '' if it is not one.
 	 */
@@ -126,11 +126,9 @@ final class Files {
 	 * @return string The path under the base, or '' if a link leaves it.
 	 */
 	private static function beneath( string $base, string $path ): string {
-		$parts  = explode( '/', $path );
-		$count  = count( $parts );
 		$prefix = $base;
-		for ( $i = 0; $i < $count; $i++ ) {
-			$prefix = self::resolve( $base, $prefix, $parts[ $i ] );
+		foreach ( explode( '/', $path ) as $part ) {
+			$prefix = self::resolve( $base, $prefix, $part );
 			if ( '' === $prefix ) {
 				return '';
 			}
@@ -191,7 +189,12 @@ final class Files {
 	 * @return array<int, string> Their names, in no order, or none if it does not exist.
 	 */
 	public static function names( string $dir ): array {
-		$names = array_filter( self::entries( $dir ), static fn ( string $name ): bool => self::visible( $dir, $name ) );
+		$names = array();
+		foreach ( self::entries( $dir ) as $name ) {
+			if ( self::visible( $dir, $name ) ) {
+				$names[] = $name;
+			}
+		}
 		sort( $names, SORT_STRING );
 		return $names;
 	}

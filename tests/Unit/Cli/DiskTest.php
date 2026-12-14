@@ -11,6 +11,7 @@ namespace SnippetAppKit\Tests\Unit\Cli;
 
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Cli\Disk;
+use SnippetAppKit\Cli\Place;
 use SnippetAppKit\Tests\Support\FaultyStream;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -108,7 +109,7 @@ final class DiskTest extends TestCase {
 			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'new a' )[0],
 			$root . '/b.txt' => Disk::stage( $root . '/b.txt', 'new b' )[0],
 		);
-		$this->assertSame( array(), Disk::commit( $staged ) );
+		$this->assertSame( array(), Place::all( $staged ) );
 		$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
 		$this->assertSame( 'new b', (string) file_get_contents( $root . '/b.txt' ) );
 		$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
@@ -121,7 +122,7 @@ final class DiskTest extends TestCase {
 		$root = TempDir::project( array( 'target.txt' => 'target' ) );
 		symlink( $root . '/target.txt', $root . '/link.txt' );
 		$temp = Disk::stage( $root . '/link.txt', 'new' )[0];
-		$this->assertSame( array(), Disk::commit( array( $root . '/link.txt' => $temp ) ) );
+		$this->assertSame( array(), Place::all( array( $root . '/link.txt' => $temp ) ) );
 		$this->assertFalse( is_link( $root . '/link.txt' ) );
 		$this->assertSame( 'new', (string) file_get_contents( $root . '/link.txt' ) );
 		$this->assertSame( 'target', (string) file_get_contents( $root . '/target.txt' ) );
@@ -146,7 +147,7 @@ final class DiskTest extends TestCase {
 		);
 		chmod( $root . '/y', 0555 );
 		try {
-			$problems = Disk::commit( $staged );
+			$problems = Place::all( $staged );
 			if ( is_writable( $root . '/y' ) ) {
 				$this->assertSame( array(), $problems );
 				return;
@@ -173,7 +174,7 @@ final class DiskTest extends TestCase {
 		$temp = Disk::stage( $root . '/snippets/other.php', 'bundle' )[0];
 		$this->assertSame(
 			array( array( $root . '/snippets/app.php', 'no se puede poner un fichero sobre un directorio' ) ),
-			Disk::commit( array( $root . '/snippets/app.php' => $temp ) )
+			Place::all( array( $root . '/snippets/app.php' => $temp ) )
 		);
 		$this->assertSame( 'inside', (string) file_get_contents( $root . '/snippets/app.php/inside.txt' ) );
 		Disk::discard( array( $temp ) );
@@ -189,7 +190,7 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/stage/x', 'x' );
 		$this->assertSame(
 			array( array( $root . '/skill.txt', 'no se puede poner un directorio sobre un fichero' ) ),
-			Disk::commit( array( $root . '/skill.txt' => $root . '/stage' ) )
+			Place::all( array( $root . '/skill.txt' => $root . '/stage' ) )
 		);
 		$this->assertSame( 'old', (string) file_get_contents( $root . '/skill.txt' ) );
 	}
@@ -202,11 +203,11 @@ final class DiskTest extends TestCase {
 		$root = TempDir::create();
 		posix_mkfifo( $root . '/fifo', 0600 );
 		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
-		$this->assertSame( array( array( $root, 'el destino contiene al temporal' ) ), Disk::commit( array( $root => $temp ) ) );
+		$this->assertSame( array( array( $root, 'el destino contiene al temporal' ) ), Place::all( array( $root => $temp ) ) );
 		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
-		$this->assertSame( array( array( $root . '/fifo', 'no se puede poner un fichero sobre otra cosa' ) ), Disk::commit( array( $root . '/fifo' => $temp ) ) );
+		$this->assertSame( array( array( $root . '/fifo', 'no se puede poner un fichero sobre otra cosa' ) ), Place::all( array( $root . '/fifo' => $temp ) ) );
 		$temp = Disk::stage( $root . '/a.txt', 'a' )[0];
-		$this->assertSame( array( array( '', 'no hay nada que poner' ) ), Disk::commit( array( '' => $temp ) ) );
+		$this->assertSame( array( array( '', 'no hay nada que poner' ) ), Place::all( array( '' => $temp ) ) );
 	}
 
 	/**
@@ -225,7 +226,7 @@ final class DiskTest extends TestCase {
 		unlink( $gone );
 		$this->assertSame(
 			array( array( $root . '/b.txt', 'no hay nada que poner' ) ),
-			Disk::commit(
+			Place::all(
 				array(
 					$root . '/a.txt' => $temp,
 					$root . '/b.txt' => $gone,
@@ -254,7 +255,7 @@ final class DiskTest extends TestCase {
 		);
 		chmod( $root . '/b', 0555 );
 		try {
-			$problems = Disk::commit( $staged );
+			$problems = Place::all( $staged );
 			$this->assertSame( array( $root . '/b/b.txt', 'no se pudo guardar una copia de lo anterior' ), $problems[0] );
 			$this->assertSame( 'old a', (string) file_get_contents( $root . '/a/a.txt' ) );
 			$this->assertSame( 'old b', (string) file_get_contents( $root . '/b/b.txt' ) );
@@ -277,7 +278,7 @@ final class DiskTest extends TestCase {
 		);
 		chmod( $root . '/b', 0555 );
 		try {
-			$problems = Disk::commit( $staged );
+			$problems = Place::all( $staged );
 			$this->assertSame( $root . '/b/otro.txt', $problems[0][0] );
 			$this->assertFileDoesNotExist( $root . '/nuevo.txt' );
 		} finally {
@@ -308,7 +309,7 @@ final class DiskTest extends TestCase {
 		chmod( $root . '/y', 0555 );
 		chmod( $temp . '/locked', 0555 );
 		try {
-			$problems = Disk::commit( $staged );
+			$problems = Place::all( $staged );
 			$restore  = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'que sigue en' ) ) );
 			$this->assertCount( 1, $restore );
 			$this->assertSame( $root . '/x', $restore[0][0] );
@@ -335,7 +336,7 @@ final class DiskTest extends TestCase {
 		mkdir( $temp );
 		file_put_contents( $temp . '/new.txt', 'new' );
 		try {
-			$problems = Disk::commit( array( $root . '/x' => $temp ) );
+			$problems = Place::all( array( $root . '/x' => $temp ) );
 			$this->assertCount( 1, $problems );
 			$this->assertSame( $root . '/x', $problems[0][0] );
 			$this->assertStringContainsString( 'no se pudo borrar el respaldo', $problems[0][1] );
@@ -399,7 +400,7 @@ final class DiskTest extends TestCase {
 		$temp = Disk::stage( $root . '/a.txt', 'new' )[0];
 		// The second rename finds the temporary gone, after the destination
 		// has its backup.
-		$problems = Disk::commit(
+		$problems = Place::all(
 			array(
 				$root . '/a.txt' => $temp,
 				$root . '/b.txt' => $temp,
@@ -424,10 +425,10 @@ final class DiskTest extends TestCase {
 		try {
 			if ( is_writable( $root . '/ro' ) ) {
 				// Root moves it anyway: there is no failure to check.
-				$this->assertSame( array(), Disk::commit( array( $root . '/ro/x' => $temp ) ) );
+				$this->assertSame( array(), Place::all( array( $root . '/ro/x' => $temp ) ) );
 				return;
 			}
-			$this->assertSame( array( array( $root . '/ro/x', 'no se pudo apartar lo anterior' ) ), Disk::commit( array( $root . '/ro/x' => $temp ) ) );
+			$this->assertSame( array( array( $root . '/ro/x', 'no se pudo apartar lo anterior' ) ), Place::all( array( $root . '/ro/x' => $temp ) ) );
 			$this->assertSame( array( 'ro', 'ro/x', 'ro/x/SKILL.md' ), self::names( $root ) );
 		} finally {
 			chmod( $root . '/ro', 0755 );
@@ -453,10 +454,10 @@ final class DiskTest extends TestCase {
 		try {
 			if ( is_writable( $root . '/b' ) ) {
 				// Root writes anyway: there is no failure to check.
-				$this->assertSame( array(), Disk::commit( $staged ) );
+				$this->assertSame( array(), Place::all( $staged ) );
 				return;
 			}
-			$problems = Disk::commit( $staged );
+			$problems = Place::all( $staged );
 			$this->assertSame( $root . '/b/otro.txt', $problems[0][0] );
 			$this->assertContains( array( $root . '/nuevo', 'no se pudo quitar lo nuevo' ), $problems );
 		} finally {
@@ -557,17 +558,17 @@ final class DiskTest extends TestCase {
 			}
 			$temp = Disk::stage( "faulty://{$root}/a.txt", 'new a' )[0];
 			if ( ! $copies ) {
-				$this->assertSame( array( array( "faulty://{$root}/a.txt", 'no se pudo guardar una copia de lo anterior' ) ), Disk::commit( array( "faulty://{$root}/a.txt" => $temp ) ) );
+				$this->assertSame( array( array( "faulty://{$root}/a.txt", 'no se pudo guardar una copia de lo anterior' ) ), Place::all( array( "faulty://{$root}/a.txt" => $temp ) ) );
 				$this->assertSame( 'old a', (string) file_get_contents( $root . '/a.txt' ) );
 				$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
 				return;
 			}
-			$this->assertSame( array(), Disk::commit( array( "faulty://{$root}/a.txt" => $temp ) ) );
+			$this->assertSame( array(), Place::all( array( "faulty://{$root}/a.txt" => $temp ) ) );
 			$this->assertSame( 'new a', (string) file_get_contents( $root . '/a.txt' ) );
 			$this->assertSame( array( 'a.txt', 'b.txt' ), self::names( $root ) );
 
 			$temp     = Disk::stage( "faulty://{$root}/a.txt", 'newer a' )[0];
-			$problems = Disk::commit(
+			$problems = Place::all(
 				array(
 					"faulty://{$root}/a.txt" => $temp,
 					"faulty://{$root}/b.txt" => $temp,

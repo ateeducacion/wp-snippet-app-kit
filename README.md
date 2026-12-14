@@ -120,6 +120,10 @@ las unifique.
 
 Hace falta PHP 8.3 o posterior y Composer.
 
+Se desarrolla en macOS o Linux; el CI corre en Ubuntu. Windows nativo no se
+prueba: las rutas del kit se escriben con `/` y varios tests usan enlaces
+simbólicos y permisos que Windows no da igual. En Windows, use WSL.
+
 ```sh
 composer install
 composer test           # todas las suites de phpunit.xml.dist

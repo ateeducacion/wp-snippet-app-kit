@@ -308,7 +308,7 @@ final class SyncDecisionTest extends TestCase {
 		$results = Sync::run( new FakePlugin(), $root . '/snippets', 'evt' );
 		$this->assertSame( array( 'a.php', 'b.php' ), array_column( $results, 'file' ) );
 		$this->assertSame( array( 'created', 'error' ), array_column( $results, 'status' ) );
-		$this->assertSame( 'No se pudo leer el fichero.', $results[1]['error'] );
+		$this->assertSame( 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.', $results[1]['error'] );
 	}
 
 	/**
@@ -362,7 +362,7 @@ final class SyncDecisionTest extends TestCase {
 					'id'          => 0,
 					'status'      => 'error',
 					'active'      => false,
-					'error'       => 'No se pudo leer el fichero.',
+					'error'       => 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.',
 					'reactivated' => false,
 				),
 				array(
@@ -371,7 +371,7 @@ final class SyncDecisionTest extends TestCase {
 					'id'          => 0,
 					'status'      => 'error',
 					'active'      => false,
-					'error'       => 'No se pudo leer el fichero.',
+					'error'       => 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.',
 					'reactivated' => false,
 				),
 			),

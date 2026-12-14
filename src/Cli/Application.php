@@ -211,33 +211,23 @@ final class Application {
 		$paths   = array_map( static fn ( string $output ): string => Files::confined( $root, $output ), $outputs );
 		$unsafe  = array_keys( array_filter( $paths, static fn ( string $path ): bool => '' === $path ) );
 		if ( array() !== $unsafe ) {
-			return self::outcome( self::unwritten( $outputs, $unsafe, 'sale del proyecto, o no es una ruta relativa' ), '' );
+			return self::outcome( array_map( static fn ( int $i ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe ), '' );
 		}
 		$fresh    = Disk::missing( (string) realpath( $root ), array_map( dirname( ... ), $paths ) );
 		$stages   = array_map( static fn ( string $path, string $bundle ): array => Disk::stage( $path, $bundle ), $paths, $bundles );
 		$staged   = array_column( $stages, 0 );
 		$failures = array_filter( array_column( $stages, 1 ) );
-		$outcome  = array() === $failures
-			? self::linted( $outputs, $paths, $staged )
-			: self::discarded( $outputs, $staged, array_map( static fn ( int $i, string $failure ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $failure ), array_keys( $failures ), $failures ) );
+		$problems = array();
+		foreach ( $failures as $i => $failure ) {
+			$problems[] = new Diagnostic( $outputs[ $i ], 1, $failure );
+		}
+		$outcome = array() === $failures ? self::linted( $outputs, $paths, $staged ) : self::discarded( $outputs, $staged, $problems );
 		// A run that ends with diagnostics leaves the project as it was,
 		// without the directories that staging made (R-2.5.4).
 		if ( 0 !== $outcome[0] ) {
 			Disk::prune( $fresh );
 		}
 		return $outcome;
-	}
-
-	/**
-	 * What is said of each output that was not written.
-	 *
-	 * @param list<string> $outputs `output` of each bundle.
-	 * @param list<int>    $indices Those that failed.
-	 * @param string       $message What went wrong.
-	 * @return list<Diagnostic> One for each.
-	 */
-	private static function unwritten( array $outputs, array $indices, string $message ): array {
-		return array_map( static fn ( int $i ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $message ), $indices );
 	}
 
 	/**
@@ -280,10 +270,13 @@ final class Application {
 	 */
 	private static function commit( array $outputs, array $paths, array $staged ): array {
 		$names    = array_combine( $paths, $outputs );
-		$problems = Disk::commit( array_combine( $paths, $staged ) );
+		$problems = array();
+		foreach ( Place::all( array_combine( $paths, $staged ) ) as [ $path, $message ] ) {
+			$problems[] = new Diagnostic( $names[ $path ] ?? $path, 1, $message );
+		}
 		return array() === $problems
 			? array( 0, implode( '', array_map( static fn ( string $output ): string => "Bundle generado: {$output}\n", $outputs ) ), '' )
-			: self::outcome( array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( $names[ $problem[0] ] ?? $problem[0], 1, $problem[1] ), $problems ), '' );
+			: self::outcome( $problems, '' );
 	}
 
 	/**
@@ -296,8 +289,10 @@ final class Application {
 	 */
 	private static function discarded( array $outputs, array $staged, array $problems ): array {
 		$names = array_combine( $staged, $outputs );
-		$left  = Disk::discard( $staged );
-		return self::outcome( array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( $names[ $temp ] ?? $temp, 1, 'no se pudo borrar el temporal' ), $left ) ), '' );
+		foreach ( Disk::discard( $staged ) as $temp ) {
+			$problems[] = new Diagnostic( $names[ $temp ] ?? $temp, 1, 'no se pudo borrar el temporal' );
+		}
+		return self::outcome( $problems, '' );
 	}
 
 	/**
@@ -309,13 +304,11 @@ final class Application {
 	 * @return list<Diagnostic> The problems.
 	 */
 	private static function differences( string $root, array $bundles ): array {
-		return array_merge(
-			...array_map(
-				static fn ( string $output, string $bundle ): array => self::difference( $output, $bundle, Files::read( $root . '/' . $output ) ),
-				array_keys( $bundles ),
-				$bundles
-			)
-		);
+		$problems = array();
+		foreach ( $bundles as $output => $bundle ) {
+			$problems = array_merge( $problems, self::difference( $output, $bundle, Files::read( $root . '/' . $output ) ) );
+		}
+		return $problems;
 	}
 
 	/**

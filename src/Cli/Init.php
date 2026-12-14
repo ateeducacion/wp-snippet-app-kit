@@ -51,20 +51,15 @@ final class Init {
 	 * @return array<string, string>|null Each value by its option, or null if they are not those.
 	 */
 	public static function options( array $args ): ?array {
-		$pairs   = array_map( static fn ( string $arg ): array => self::option( $arg ), $args );
-		$options = array_combine( array_column( $pairs, 0 ), array_column( $pairs, 1 ) );
+		$options = array();
+		foreach ( $args as $arg ) {
+			if ( 1 !== preg_match( '/^--(name|namespace|prefix|slug)=(.*)/s', $arg, $match ) || isset( $options[ $match[1] ] ) ) {
+				return null;
+			}
+			$options[ $match[1] ] = $match[2];
+		}
 		ksort( $options, SORT_STRING );
-		return array( array_keys( $options ), count( $args ) ) === array( self::OPTIONS, count( self::OPTIONS ) ) ? $options : null;
-	}
-
-	/**
-	 * An argument as `--option=value`.
-	 *
-	 * @param string $arg The argument.
-	 * @return array{}|array{string, string} The option and its value, or nothing, which array_column() skips and so options() counts as missing.
-	 */
-	private static function option( string $arg ): array {
-		return 1 === preg_match( '/^--(name|namespace|prefix|slug)=(.*)/s', $arg, $match ) ? array( $match[1], $match[2] ) : array();
+		return self::OPTIONS === array_keys( $options ) ? $options : null;
 	}
 
 	/**
@@ -143,9 +138,16 @@ final class Init {
 	 * @return list<Diagnostic> Each file it could not write.
 	 */
 	private static function write( array $paths, array $texts ): array {
-		$failures = array_filter( array_map( static fn ( string $path, string $text ): string => Disk::put( $path, $text ), $paths, $texts ) );
-		$written  = array_map( static fn ( int $index ): bool => ! isset( $failures[ $index ] ), array_keys( $paths ) );
-		$problems = array_map( static fn ( int $index, string $failure ): Diagnostic => new Diagnostic( self::FILES[ $index ], 1, $failure ), array_keys( $failures ), $failures );
+		$problems = array();
+		$written  = array();
+		foreach ( $paths as $i => $path ) {
+			$failure = Disk::put( $path, $texts[ $i ] );
+			if ( '' === $failure ) {
+				$written[ $i ] = true;
+				continue;
+			}
+			$problems[] = new Diagnostic( self::FILES[ $i ], 1, $failure );
+		}
 		return array() === $problems ? array() : self::undo( $paths, $written, $problems );
 	}
 
@@ -156,16 +158,14 @@ final class Init {
 	 * @param list<string>     $paths    Where each of FILES goes.
 	 * @param array<int, bool> $written  Whether each of FILES was written.
 	 * @param list<Diagnostic> $problems Why.
-	 * @return list<Diagnostic> The same problems.
+	 * @return list<Diagnostic> The same problems, and what could not be removed.
 	 */
 	private static function undo( array $paths, array $written, array $problems ): array {
-		$left  = array();
-		$count = count( $paths );
-		for ( $i = 0; $i < $count; $i++ ) {
-			if ( $written[ $i ] && ! Disk::remove( $paths[ $i ] ) ) {
-				$left[] = self::FILES[ $i ];
+		foreach ( array_keys( $written ) as $i ) {
+			if ( ! Disk::remove( $paths[ $i ] ) ) {
+				$problems[] = new Diagnostic( self::FILES[ $i ], 1, 'no se pudo borrar lo escrito' );
 			}
 		}
-		return array_merge( $problems, array_map( static fn ( string $file ): Diagnostic => new Diagnostic( $file, 1, 'no se pudo borrar lo escrito' ), $left ) );
+		return $problems;
 	}
 }

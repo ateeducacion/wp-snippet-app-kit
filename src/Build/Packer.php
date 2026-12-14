@@ -404,7 +404,7 @@ final class Packer {
 			$safe = is_link( $path ) ? Files::confined( $base, $names[ $i ] ) : $path;
 			$text = Files::contents( $safe );
 			if ( false === $text ) {
-				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, '' === $safe ? 'sale del proyecto con un enlace' : 'no se puede leer' );
+				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, '' === $safe ? 'sale de assets/' . $dir . ' con un enlace' : 'no se puede leer' );
 				continue;
 			}
 			$files[ $dir . '/' . $names[ $i ] ] = $text;

@@ -367,8 +367,19 @@ final class CliTest extends TestCase {
 		symlink( $outside . '/x.css', $root . '/assets/css/app.css' );
 		$manifest           = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
 		[ $bundles, $said ] = Packer::pack( $root, $manifest );
-		$this->assertStringContainsString( 'assets/css/app.css:1: sale del proyecto con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
+		$this->assertStringContainsString( 'assets/css/app.css:1: sale de assets/css con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
 		$this->assertStringNotContainsString( 'secreto', $bundles['snippets/eje-app.php'] );
+
+		// A link to another place of the same project also leaves the assets
+		// folder, which is the boundary, and the message says that.
+		$root = self::eje();
+		unlink( $root . '/assets/css/app.css' );
+		file_put_contents( $root . '/otro.css', 'body{otro}' );
+		symlink( $root . '/otro.css', $root . '/assets/css/app.css' );
+		$manifest           = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		[ $bundles, $said ] = Packer::pack( $root, $manifest );
+		$this->assertStringContainsString( 'assets/css/app.css:1: sale de assets/css con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
+		$this->assertStringNotContainsString( 'otro', $bundles['snippets/eje-app.php'] );
 	}
 
 	/**
@@ -487,7 +498,7 @@ final class CliTest extends TestCase {
 		symlink( $outside . '/a.css', $root . '/assets/css/1-a.css' );
 		symlink( $outside . '/b.css', $root . '/assets/css/1-b.css' );
 		$says = self::packer_says( $root );
-		$this->assertStringContainsString( "assets/css/1-a.css:1: sale del proyecto con un enlace\nassets/css/1-b.css:1: sale del proyecto con un enlace\n", $says );
+		$this->assertStringContainsString( "assets/css/1-a.css:1: sale de assets/css con un enlace\nassets/css/1-b.css:1: sale de assets/css con un enlace\n", $says );
 	}
 
 	/**
