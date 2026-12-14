@@ -9,12 +9,16 @@
 # marker no project path has, so a value with spaces stays one value. The
 # recipes quote it. `provision` is a list, so a script path with spaces cannot
 # be one.
+#
+# $(eval) reads the output as make syntax: the emitter escapes a `$` as `$$`
+# and a `#` as `\#`, written with \x24, \x23 and \x5c so that make does not
+# read them in this line first.
 define snippet_app_newline
 
 
 endef
 
-snippet_app_manifest = $(subst __snippet_app__,$(snippet_app_newline),$(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); $$m = is_array($$m) ? $$m : array(); $$e = is_array($$m["wp_env"] ?? null) ? $$m["wp_env"] : array(); $$v = array("APP_MOUNT" => (string) ($$e["mount"] ?? ""), "APP_PORT" => (string) ($$e["port"] ?? ""), "APP_TESTS_PORT" => (string) ($$e["tests_port"] ?? ""), "APP_SOURCE" => (string) ($$m["source"] ?? ""), "APP_PROVISION" => implode(" ", (array) ($$m["provision"] ?? array()))); $$l = array(); foreach ($$v as $$n => $$x) { $$l[] = $$n . " := " . $$x; } echo implode("__snippet_app__", $$l);'))
+snippet_app_manifest = $(subst __snippet_app__,$(snippet_app_newline),$(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); $$m = is_array($$m) ? $$m : array(); $$e = is_array($$m["wp_env"] ?? null) ? $$m["wp_env"] : array(); $$q = static fn ( string $$s ): string => str_replace( array( "\x24", "\x23" ), array( "\x24\x24", "\x5c\x23" ), $$s ); $$v = array("APP_MOUNT" => (string) ($$e["mount"] ?? ""), "APP_PORT" => (string) ($$e["port"] ?? ""), "APP_TESTS_PORT" => (string) ($$e["tests_port"] ?? ""), "APP_SOURCE" => (string) ($$m["source"] ?? ""), "APP_PROVISION" => implode(" ", (array) ($$m["provision"] ?? array()))); $$l = array(); foreach ($$v as $$n => $$x) { $$l[] = $$n . " := " . $$q($$x); } echo implode("__snippet_app__", $$l);'))
 
 $(eval $(snippet_app_manifest))
 
