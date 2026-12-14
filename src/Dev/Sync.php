@@ -115,7 +115,12 @@ final class Sync {
 	 * @return list<string> Their names.
 	 */
 	private static function files( string $dir ): array {
-		return array_keys( iterator_to_array( new \GlobIterator( addcslashes( $dir, '\\*?[' ) . '/*.php', \FilesystemIterator::KEY_AS_FILENAME ) ) );
+		return array_values(
+			array_filter(
+				Files::entries( $dir ),
+				static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && str_ends_with( $name, '.php' )
+			)
+		);
 	}
 
 	/**

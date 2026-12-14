@@ -271,12 +271,8 @@ final class LoadOrder {
 	 *                       they give are sorted.
 	 */
 	private static function units( string $dir ): array {
-		$files = array_map(
-			static fn ( string $file ): string => substr( $file, strlen( $dir ) + 1 ),
-			array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) )
-		);
 		// Hidden files and directories are left out, as Files::names() leaves them out.
-		return array_filter( $files, static fn ( string $file ): bool => self::is_unit( $file ) );
+		return array_filter( Files::walk( $dir ), static fn ( string $file ): bool => self::is_unit( $file ) );
 	}
 
 	/**

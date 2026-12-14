@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace SnippetAppKit\Cli;
 
+use SnippetAppKit\Build\Files;
+
 /**
  * The primitive file operations of the CLI: reading a directory, writing a
  * file atomically, staging, discarding and removing without following links.
@@ -21,16 +23,11 @@ final class Disk {
 	 * The entries of a directory.
 	 *
 	 * @param string $dir The directory.
-	 * @return array<string> Their paths, none if it is not there.
+	 * @return list<string> Their paths, none if it is not there.
 	 */
 	public static function entries( string $dir ): array {
-		/**
-		 * With CURRENT_AS_PATHNAME, each entry is its path.
-		 *
-		 * @var array<string> $paths
-		 */
-		$paths = is_dir( $dir ) ? iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) : array();
-		return $paths;
+		$base = '/' === $dir ? '' : rtrim( $dir, '/' );
+		return array_map( static fn ( string $name ): string => $base . '/' . $name, Files::entries( $dir ) );
 	}
 
 	/**

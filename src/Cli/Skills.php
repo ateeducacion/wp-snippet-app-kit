@@ -270,19 +270,12 @@ final class Skills {
 	 * @throws \RuntimeException If a file cannot be read or leaves the skill.
 	 */
 	private static function tree( string $dir ): array {
-		/**
-		 * With CURRENT_AS_PATHNAME, each file is its path.
-		 *
-		 * @var array<string> $paths
-		 */
-		$paths = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
-		$count = count( $paths );
 		$files = array();
-		for ( $i = 0; $i < $count; $i++ ) {
-			$relative = substr( $paths[ $i ], strlen( $dir ) + 1 );
-			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $paths[ $i ] );
+		foreach ( Files::walk( $dir ) as $relative ) {
+			$path     = $dir . '/' . $relative;
+			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $path );
 			if ( false === $contents ) {
-				throw new \RuntimeException( "no se puede leer {$paths[ $i ]}" );
+				throw new \RuntimeException( "no se puede leer {$path}" );
 			}
 			$files[ $relative ] = $contents;
 		}
