@@ -87,15 +87,15 @@ final class SkillsTest extends TestCase {
 				'.agents/skills/uno/sobra/x.md'  => "x\n",
 				'.agents/skills/.uno.tmp/a.md'   => "de una vez anterior\n",
 				'.agents/skills/.uno.old/a.md'   => "de una vez anterior\n",
-				'.claude/skills/dos'             => "un fichero\n",
+				'.claude/skills/dos/SKILL.md'    => "vieja dos\n",
+				'.claude/skills/uno/SKILL.md'    => "vieja uno\n",
 				'fuera/a.md'                     => "a\n",
 			)
 		);
 		mkdir( $root . '/.agents/skills/.dos.tmp' );
-		symlink( '../../.agents/skills/uno', $root . '/.claude/skills/uno' );
 		symlink( '../../../fuera', $root . '/.agents/skills/uno/enlace' );
 		$this->assertSame( array(), Skills::sync( $root, self::kit() ) );
-		$skill = array(
+		$skill     = array(
 			'dos'                 => '(dir)',
 			'dos/SKILL.md'        => "dos\n",
 			'propia'              => '(dir)',
@@ -105,7 +105,15 @@ final class SkillsTest extends TestCase {
 			'uno/references'      => '(dir)',
 			'uno/references/z.md' => "z\n",
 		);
-		$this->assertSame( array( 'README.md' => "Las del aplicativo.\n" ) + $skill, TempDir::files( $root . '/.agents/skills' ) );
+		$leftovers = array(
+			'.dos.tmp'      => '(dir)',
+			'.uno.old'      => '(dir)',
+			'.uno.old/a.md' => "de una vez anterior\n",
+			'.uno.tmp'      => '(dir)',
+			'.uno.tmp/a.md' => "de una vez anterior\n",
+			'README.md'     => "Las del aplicativo.\n",
+		);
+		$this->assertSame( $leftovers + $skill, TempDir::files( $root . '/.agents/skills' ), 'lo que dejó otra ejecución no es de esta' );
 		$this->assertSame( $skill, TempDir::files( $root . '/.claude/skills' ) );
 		$this->assertSame( array( 'a.md' => "a\n" ), TempDir::files( $root . '/fuera' ) );
 		$this->assertSame( array(), Skills::check( $root, self::kit() ) );
@@ -114,23 +122,153 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
-	 * R-11.3: when .claude/skills is .agents/skills through a link, each
-	 * skill is written once, and the link stays.
+	 * R-11.3, R-2.5.4: a file where a skill goes is not deleted to make room
+	 * for its directory: nothing is written and it is named.
 	 */
-	public function test_sync_linked(): void {
-		foreach ( array(
-			'.claude/skills' => '../.agents/skills',
-			'.claude'        => '.agents',
-		) as $link => $target ) {
-			$root = TempDir::project( array( '.agents/skills/uno/SKILL.md' => "vieja\n" ) );
-			if ( ! is_dir( dirname( $root . '/' . $link ) ) ) {
-				mkdir( dirname( $root . '/' . $link ) );
+	public function test_sync_does_not_replace_a_file_with_a_directory(): void {
+		$root   = TempDir::project( array( '.claude/skills/dos' => "un fichero\n" ) );
+		$before = TempDir::files( $root );
+		$this->assertSame(
+			array( '.claude/skills/dos:1: no se puede poner un directorio sobre un fichero' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $root ) );
+	}
+
+	/**
+	 * R-11.3: a skill folder that is a link out of the app is not written,
+	 * and what is outside is untouched.
+	 */
+	public function test_sync_does_not_leave_the_app(): void {
+		$root    = TempDir::project( array( '.claude/keep.txt' => 'k' ) );
+		$outside = TempDir::project( array( 'fuera/SKILL.md' => "fuera\n" ) );
+		symlink( $outside, $root . '/.claude/skills' );
+		$before = TempDir::files( $outside );
+		$this->assertSame(
+			array(
+				'.claude/skills/dos:1: pasa por un enlace, y no se escribe a través de uno; quítelo',
+				'.claude/skills/uno:1: pasa por un enlace, y no se escribe a través de uno; quítelo',
+			),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $outside ) );
+	}
+
+	/**
+	 * R-11.3: a link at the skill itself, even to a folder of the app, is not
+	 * written through: the folder it points to is not an unrelated skill
+	 * overwritten by another.
+	 */
+	public function test_sync_does_not_write_through_a_link(): void {
+		$root = TempDir::project( array( '.agents/skills/otra/SKILL.md' => "otra\n" ) );
+		mkdir( $root . '/.claude/skills', 0777, true );
+		symlink( $root . '/.agents/skills/otra', $root . '/.claude/skills/uno' );
+		$before = TempDir::files( $root );
+		$this->assertSame(
+			array( '.claude/skills/uno:1: pasa por un enlace, y no se escribe a través de uno; quítelo' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertSame( $before, TempDir::files( $root ) );
+	}
+
+	/**
+	 * R-11.3: an empty skill is still a skill, in both folders.
+	 */
+	public function test_sync_an_empty_skill(): void {
+		$kit = TempDir::create();
+		mkdir( $kit . '/vacia' );
+		$root = TempDir::create();
+		$this->assertSame( array(), Skills::sync( $root, $kit ) );
+		$this->assertSame( array( 'vacia' => '(dir)' ), TempDir::files( $root . '/.agents/skills' ) );
+		$this->assertSame( array( 'vacia' => '(dir)' ), TempDir::files( $root . '/.claude/skills' ) );
+	}
+
+	/**
+	 * R-11.3: a skill file that cannot be read, or a link that leaves its
+	 * skill, is a diagnostic of that copy, not an empty file, and check goes
+	 * on with the rest.
+	 */
+	public function test_check_rejects_an_unreadable_skill(): void {
+		$root = TempDir::project(
+			array(
+				'.agents/skills/uno/SKILL.md' => "uno\n",
+				'.agents/skills/mia/SKILL.md' => "mia\n",
+				'.claude/skills/mia/SKILL.md' => "mia\n",
+				'docs/x.md'                   => "x\n",
+			)
+		);
+		symlink( '../../../docs/x.md', $root . '/.claude/skills/mia/x.md' );
+		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
+		try {
+			if ( is_readable( $root . '/.agents/skills/uno/SKILL.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				return;
 			}
-			symlink( $target, $root . '/' . $link );
-			$this->assertSame( array(), Skills::sync( $root, self::kit() ), $link );
-			$this->assertSame( TempDir::files( self::kit() ), array( 'README.md' => "No es una skill.\n" ) + TempDir::files( $root . '/.agents/skills' ), $link );
-			$this->assertTrue( is_link( $root . '/' . $link ), $link );
-			$this->assertSame( array(), Skills::check( $root, self::kit() ), $link );
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+		} finally {
+			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
+		}
+	}
+
+	/**
+	 * R-11.3: an app that is not there is refused, and nothing is written.
+	 */
+	public function test_sync_refuses_a_missing_app(): void {
+		$root = TempDir::create() . '/no-existe';
+		$this->assertSame(
+			array( '.agents/skills/dos:1: sale del proyecto, o no es una ruta relativa', '.claude/skills/dos:1: sale del proyecto, o no es una ruta relativa', '.agents/skills/uno:1: sale del proyecto, o no es una ruta relativa', '.claude/skills/uno:1: sale del proyecto, o no es una ruta relativa' ),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( $root, self::kit() ) )
+		);
+		$this->assertFileDoesNotExist( $root );
+	}
+
+	/**
+	 * R-2.5: with the app given as `.`, as the CLI does, a diagnostic names
+	 * the place relative to the app.
+	 */
+	public function test_sync_names_places_relative_to_a_relative_root(): void {
+		$root = TempDir::project( array( '.claude/skills/uno' => "un fichero\n" ) );
+		$cwd  = (string) getcwd();
+		chdir( $root );
+		try {
+			$this->assertSame(
+				array( '.claude/skills/uno:1: no se puede poner un directorio sobre un fichero' ),
+				array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::sync( '.', self::kit() ) )
+			);
+		} finally {
+			chdir( $cwd );
+		}
+	}
+
+	/**
+	 * R-11.3, R-2.5.4: a skill of the kit that cannot be read stops the sync
+	 * before anything is written: no temporary directory is left, and the
+	 * skills and files that were there stay as they were.
+	 */
+	public function test_sync_reads_every_skill_before_writing(): void {
+		$root   = TempDir::project(
+			array(
+				'.agents/skills/uno/SKILL.md' => "vieja\n",
+				'.claude/notas.md'            => "notas\n",
+			)
+		);
+		$kit    = self::kit();
+		$before = TempDir::files( $root );
+		chmod( $kit . '/uno/references/z.md', 0000 );
+		try {
+			if ( is_readable( $kit . '/uno/references/z.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				$this->assertSame( array(), Skills::sync( $root, $kit ) );
+				return;
+			}
+			Skills::sync( $root, $kit );
+			$this->fail( 'an unreadable skill throws' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'no se puede leer', $e->getMessage() );
+			$this->assertSame( $before, TempDir::files( $root ) );
+		} finally {
+			chmod( $kit . '/uno/references/z.md', 0644 );
 		}
 	}
 

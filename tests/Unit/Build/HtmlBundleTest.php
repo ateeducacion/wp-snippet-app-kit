@@ -51,6 +51,37 @@ final class HtmlBundleTest extends TestCase {
 	}
 
 	/**
+	 * R-4.6.2: an image that leaves the project is named and not read into
+	 * the bundle.
+	 */
+	public function test_an_image_outside_the_project(): void {
+		$root    = TempDir::project( array( 'help/index.html' => "<img src=\"../../fuera.png\">\n" ) );
+		$outside = dirname( $root ) . '/fuera.png';
+		file_put_contents( $outside, 'secreto' );
+		try {
+			[ $bundle, $diagnostics ] = HtmlBundle::build( $root, "H\n", 'help/index.html', 'help/img', 'eje_help', 'Eje' );
+			$this->assertStringNotContainsString( 'secreto', $bundle );
+			$this->assertContains(
+				'help/index.html:1: usa `../../fuera.png`, que sale del proyecto',
+				array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), $diagnostics )
+			);
+		} finally {
+			unlink( $outside );
+		}
+	}
+
+	/**
+	 * R-2.5.4: a page or an images directory that leaves the project is a
+	 * diagnostic at the first line of the path, one for each.
+	 */
+	public function test_paths_outside(): void {
+		$root = TempDir::project( array( 'page.html' => "<p>x</p>\n" ) );
+		$says = array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), HtmlBundle::build( $root, "H\n", '../fuera.html', '../img', 'eje_help', 'Eje' )[1] );
+		$this->assertContains( '../fuera.html:1: sale del proyecto, o no es una ruta relativa', $says );
+		$this->assertContains( '../img:1: sale del proyecto, o no es una ruta relativa', $says );
+	}
+
+	/**
 	 * R-4.6.2: the images may sit next to the page, also at the root of the
 	 * project; only images, with their extension in any case, count as
 	 * unused, and a name is only an image's at the start of a path or a word.
@@ -155,5 +186,15 @@ final class HtmlBundleTest extends TestCase {
 	public function test_missing_page(): void {
 		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array() )[1] );
 		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array( 'help/index.html' => " \n" ) )[1] );
+	}
+
+	/**
+	 * R-4.6.2: an image that is not there keeps its `src` attribute as it was
+	 * written, quotes included, and is named as a problem.
+	 */
+	public function test_a_missing_image_keeps_its_attribute(): void {
+		[ $bundle, $diagnostics ] = self::build( array( 'help/index.html' => "<img src=\"img/missing.png\">\n" ) );
+		$this->assertStringContainsString( '<img src="img/missing.png">', $bundle );
+		$this->assertSame( array( 'help/index.html:1: usa `img/missing.png`, que no existe' ), $diagnostics );
 	}
 }

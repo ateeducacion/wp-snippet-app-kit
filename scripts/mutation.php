@@ -194,7 +194,7 @@ const MUTANTS = array(
 		'name'   => 'los assets salen en el orden de assets.dirs y no por bytes',
 		'breaks' => 'R-4.2.6',
 		'file'   => 'src/Build/Packer.php',
-		'from'   => 'usort( $paths, strcmp( ... ) );',
+		'from'   => 'ksort( $assets, SORT_STRING );',
 		'to'     => '// No sort.',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_assets' ),
 	),
@@ -298,8 +298,8 @@ const MUTANTS = array(
 		'name'   => 'un bundle que no pasa php -l se escribe igual',
 		'breaks' => 'R-4.5.1',
 		'file'   => 'src/Cli/Application.php',
-		'from'   => 'return array() === $problems ? self::commit( $outputs, $paths ) : self::discard( $paths, $problems );',
-		'to'     => 'return self::commit( $outputs, $paths );',
+		'from'   => 'return array() === $problems ? self::commit( $outputs, $paths, $staged ) : self::discarded( $outputs, $staged, $problems );',
+		'to'     => 'return self::commit( $outputs, $paths, $staged );',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_lint' ),
 	),
 	array(
@@ -314,8 +314,8 @@ const MUTANTS = array(
 		'name'   => 'los ficheros temporales de una escritura fallida se quedan',
 		'breaks' => 'R-2.5.4',
 		'file'   => 'src/Cli/Application.php',
-		'from'   => "@unlink( \$path . '.tmp' )",
-		'to'     => 'true',
+		'from'   => 'Disk::discard( $staged );',
+		'to'     => 'array();',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_unwritable', 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_lint' ),
 	),
 	array(
@@ -338,8 +338,8 @@ const MUTANTS = array(
 		'name'   => 'skills:sync escribe las skills que puede aunque falle otra',
 		'breaks' => 'R-2.5.4',
 		'file'   => 'src/Cli/Skills.php',
-		'from'   => 'self::discard( $root, $made, $problems )',
-		'to'     => 'array_merge( self::place( $root, $places ), $problems )',
+		'from'   => 'self::discard( $root, $staged, $fresh, $problems )',
+		'to'     => 'array_merge( self::place( $root, $staged, $fresh ), $problems )',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\SkillsTest::test_sync_all_or_nothing', 'SnippetAppKit\\Tests\\Cli\\CliProcessTest::test_skills_sync' ),
 	),
 	array(
@@ -349,6 +349,22 @@ const MUTANTS = array(
 		'from'   => 'return is_dir( $path ) && ! is_link( $path );',
 		'to'     => 'return is_dir( $path );',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\SkillsTest::test_sync' ),
+	),
+	array(
+		'name'   => 'el bloqueo del proyecto no espera',
+		'breaks' => 'R-2.5.4',
+		'file'   => 'src/Cli/Lock.php',
+		'from'   => 'flock( $handle, LOCK_EX )',
+		'to'     => 'true',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\LockTest::test_two_commands_do_not_write_at_once' ),
+	),
+	array(
+		'name'   => 'un fichero se pone sobre un directorio',
+		'breaks' => 'R-2.5.4',
+		'file'   => 'src/Cli/Place.php',
+		'from'   => "'dir'  => array( 'dir' ),",
+		'to'     => "'dir'  => array( 'file', 'dir' ),",
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\DiskTest::test_a_directory_is_not_replaced_by_a_file' ),
 	),
 	array(
 		'name'   => 'skills:check no compara las dos copias de una skill del aplicativo',
@@ -386,7 +402,7 @@ const MUTANTS = array(
 		'name'   => 'init deja escrito lo que pudo cuando falla otro fichero',
 		'breaks' => 'R-2.5.4',
 		'file'   => 'src/Cli/Init.php',
-		'from'   => 'self::undo( $root, $problems )',
+		'from'   => 'self::undo( $paths, $written, $problems )',
 		'to'     => '$problems',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\InitTest::test_all_or_nothing' ),
 	),
@@ -575,25 +591,49 @@ function run_with_timeout( array $command, string $cwd, int $timeout ): ?int {
  * @param string       $root    Project root.
  * @param list<string> $tests   Tests to run, as `Class::method`; empty for all.
  * @param int          $timeout Seconds.
- * @return string `passed`, `failed`, `timeout`, `crashed` (PHPUnit died without a
- *                report, as with a fatal error) or `empty` (it ran no test).
+ * @return array{string, list<string>} `passed`, `failed`, `timeout`, `crashed`
+ *                                     (PHPUnit died without a report, as with
+ *                                     a fatal error) or `empty` (it ran no
+ *                                     test), and the tests that failed.
  */
-function run_tests( array $phpunit, string $root, array $tests, int $timeout ): string {
+function run_tests( array $phpunit, string $root, array $tests, int $timeout ): array {
 	$junit   = (string) tempnam( sys_get_temp_dir(), 'snippet-app-mutation-' );
 	$command = array_merge( $phpunit, array( '--log-junit', $junit, '--do-not-cache-result' ) );
 	if ( array() !== $tests ) {
 		$command = array_merge( $command, array( '--filter', filter_for( $tests ) ) );
 	}
-	$code   = run_with_timeout( $command, $root, $timeout );
-	$totals = junit_totals( $junit );
+	$code     = run_with_timeout( $command, $root, $timeout );
+	$totals   = junit_totals( $junit );
+	$failures = junit_failures( $junit );
 	unlink( $junit );
 	if ( null === $code ) {
-		return 'timeout';
+		return array( 'timeout', $failures );
 	}
 	if ( 0 === $totals['tests'] ) {
-		return 0 === $code ? 'empty' : 'crashed';
+		return array( 0 === $code ? 'empty' : 'crashed', $failures );
 	}
-	return $totals['failed'] > 0 ? 'failed' : 'passed';
+	return array( $totals['failed'] > 0 ? 'failed' : 'passed', $failures );
+}
+
+/**
+ * The tests of a JUnit report that failed or errored.
+ *
+ * @param string $junit Its path.
+ * @return list<string> `Class::method` of each, or none if it cannot be read.
+ */
+function junit_failures( string $junit ): array {
+	$previous = libxml_use_internal_errors( true );
+	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	if ( false === $xml ) {
+		return array();
+	}
+	$names = array();
+	foreach ( (array) $xml->xpath( '//testcase[failure or error]' ) as $case ) {
+		$names[] = (string) ( $case['class'] ?? '' ) . '::' . (string) ( $case['name'] ?? '' );
+	}
+	return $names;
 }
 
 /**
@@ -649,7 +689,7 @@ function try_mutant( array $mutant, string $root, array $phpunit, int $timeout )
 		if ( ! lints( $path ) ) {
 			return 'unloadable';
 		}
-		$result = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
+		[ $result ] = run_tests( $phpunit, $root, $mutant['tests'], $timeout );
 	} finally {
 		file_put_contents( $path, $original );
 		on_interrupt( null );
@@ -716,11 +756,12 @@ function preflight_problems( array $mutants, array $chosen, array $exempt, strin
 			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
 		}
 	}
-	$result = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : 'passed';
-	$why    = array(
+	[ $result, $failures ] = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : array( 'passed', array() );
+	$failing               = array() === $failures ? '' : ' Fallan: ' . implode( ', ', $failures ) . '.';
+	$why                   = array(
 		'timeout' => 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.',
-		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
-		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.',
+		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
+		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
 		'empty'   => 'Las suites no tienen ningún test.',
 	);
 	return isset( $why[ $result ] ) ? array( ...$problems, $why[ $result ] ) : $problems;

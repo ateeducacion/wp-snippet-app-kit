@@ -36,6 +36,56 @@ conviene saber antes de actualizar.
   usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
   con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
   usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
+- **La sincronización solo salta el validador de Code Snippets cuando el error
+  es del propio validador y `php -l` acepta el código** (R-6.6). Un fallo de la
+  base de datos, de ejecución o de compilación se informa como error y no se
+  activa nada; después se comprueba que el snippet quedó de verdad activo.
+- **`snippet-app` rechaza las rutas del manifiesto que salen del proyecto**, por
+  `..` o por un enlace simbólico, antes de leer o escribir nada: el manifiesto,
+  `.wp-env.json`, `source`, `changelog`, `html`, `images`, `snippets.dir`,
+  `assets` y `bundles[].output` tienen que ser rutas de dentro del aplicativo.
+- **Dos salidas que el sistema de ficheros resuelve al mismo fichero**, o una
+  dentro de otra, son un diagnóstico: antes solo se comparaba el texto.
+- **`bundle`, `init` y `skills:sync` se serializan con `flock()`**, así que dos
+  ejecuciones del kit no escriben a la vez, y `init` sigue sin sobrescribir nada.
+- **`make install` y el CI de un aplicativo usan `npm ci`** cuando hay
+  `package-lock.json`.
+
+### Corregido
+
+- **Un bundle nunca sustituye un directorio existente**: si la salida apunta a
+  un directorio, o el tipo del temporal y el del destino no encajan, no se
+  escribe nada y se conserva todo. La sustitución de un directorio solo se usa
+  para las skills.
+- **Un `rename()` fallido ya no se da por bueno**: cada fichero regular se
+  sustituye con un único `rename()` atómico, conservando lo anterior en un
+  enlace duro hasta que el conjunto termina; si algo falla se deshace lo hecho y
+  se nombra cualquier respaldo que no se haya podido restaurar.
+- **`skills:sync` no pierde una skill si falla el renombrado**, no escribe a
+  través de enlaces (los rechaza) ni fuera del aplicativo, y no borra las
+  carpetas temporales ni de respaldo de otra ejecución.
+- **`init` solo borra los ficheros que escribió**, no los que se encontró en el camino.
+- **Una escritura que falla a medias, como con el disco lleno, borra su
+  temporal**, y si no puede borrarlo lo nombra en el diagnóstico.
+- **Un fichero cuya sustitución falla no deja un `.old` al lado**: el respaldo
+  era otro nombre del mismo fichero, y renombrar uno sobre otro lo dejaba.
+- **Una vuelta atrás que no puede quitar lo nuevo lo dice**, en vez de darse
+  por buena, y conserva el respaldo.
+- **`skills:sync` lee todas las skills del kit antes de escribir**: una que no
+  se puede leer ya no deja directorios temporales en el aplicativo.
+- **`bundle` no deja directorios vacíos** cuando termina con diagnósticos: borra
+  los que creó para escribir.
+- **Sustituir un bundle funciona sin enlaces duros**, en discos que no los
+  admiten o cuando el sistema rechaza uno a un fichero de otro usuario: el
+  respaldo pasa a ser una copia.
+- **Un bundle `html` con `images` en la raíz del proyecto** ya no bloquea
+  todas las salidas.
+- **`skills:check` informa de una skill que no puede leer**, o de un enlace que
+  sale de ella, y sigue con las demás en vez de terminar con un error interno.
+- **Los diagnósticos de `skills:sync` nombran la ruta relativa** al aplicativo,
+  también cuando se ejecuta desde su raíz.
+- **Un directorio que no se puede leer** al deshacer o al limpiar se nombra
+  como resto, en vez de terminar con un error interno.
 
 ### Eliminado
 

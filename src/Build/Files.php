@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace SnippetAppKit\Build;
 
 /**
- * Reads a file without a warning when it is missing.
+ * Reads files without a warning when one is missing.
  */
 final class Files {
 
@@ -20,14 +20,30 @@ final class Files {
 	public const LINE_ENDS = 'tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF';
 
 	/**
-	 * Contents of a file.
+	 * Contents of a file, or false if it is not one or cannot be read.
 	 *
 	 * @param string $path Absolute path.
-	 * @return string Its contents, or nothing if it is not a file: whoever
-	 *                needs it reports that as a diagnostic.
+	 * @return string|false Its contents, `''` for an empty file, or false.
+	 */
+	public static function contents( string $path ): string|false {
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that cannot be read is a diagnostic of the caller.
+		return @file_get_contents( $path );
+	}
+
+	/**
+	 * Contents of a file, or nothing if it is not there or cannot be read:
+	 * for the optional ones. Whoever needs to tell those apart uses
+	 * contents().
+	 *
+	 * @param string $path Absolute path.
+	 * @return string Its contents, or nothing.
 	 */
 	public static function read( string $path ): string {
-		return is_file( $path ) ? (string) file_get_contents( $path ) : '';
+		$contents = self::contents( $path );
+		return false === $contents ? '' : $contents;
 	}
 
 	/**
@@ -67,6 +83,103 @@ final class Files {
 			'..' !== $part, array() === $kept, array( '..' ) === array_slice( $kept, -1 ) => array( ...$kept, $part ),
 			default => array_slice( $kept, 0, -1 ),
 		};
+	}
+
+	/**
+	 * Whether a path is a relative path of a project: not empty, with `/`,
+	 * no control characters, and no `..` above where it starts.
+	 *
+	 * @param string $path The path.
+	 * @return bool True if it is.
+	 */
+	public static function inside( string $path ): bool {
+		$normal = self::normal( $path );
+		return match ( true ) {
+			'' === $path => false,
+			str_starts_with( $path, '/' ), 1 === preg_match( '/^[A-Za-z]:/', $path ) => false,
+			str_contains( $path, '\\' ) => false,
+			1 === preg_match( '/[\x00-\x1F\x7F]/', $path ) => false,
+			default => ! str_starts_with( $normal . '/', '../' ),
+		};
+	}
+
+	/**
+	 * The path of a file of a project, or nothing if it would leave it,
+	 * through `..` or a link.
+	 *
+	 * @param string $root Absolute path of the project.
+	 * @param string $path A relative path.
+	 * @return string The path under the root, or '' if it is not one.
+	 */
+	public static function confined( string $root, string $path ): string {
+		$base = realpath( $root );
+		return self::inside( $path ) && false !== $base && is_dir( $base ) ? self::beneath( $base, $path ) : '';
+	}
+
+	/**
+	 * A relative path under a base, unless a part of it that is there
+	 * resolves outside. Links and `..` are resolved in the order of the file
+	 * system, not after a lexical normalization, which could hide one.
+	 *
+	 * @param string $base A real absolute path of a directory.
+	 * @param string $path A relative path that inside() accepts.
+	 * @return string The path under the base, or '' if a link leaves it.
+	 */
+	private static function beneath( string $base, string $path ): string {
+		$parts  = explode( '/', $path );
+		$count  = count( $parts );
+		$prefix = $base;
+		for ( $i = 0; $i < $count; $i++ ) {
+			$prefix = self::resolve( $base, $prefix, $parts[ $i ] );
+			if ( '' === $prefix ) {
+				return '';
+			}
+		}
+		return $prefix;
+	}
+
+	/**
+	 * One part of a path, under a base: the part itself, the parent for
+	 * `..`, or the link's target.
+	 *
+	 * @param string $base   A real absolute path of a directory.
+	 * @param string $prefix What the earlier parts resolved to.
+	 * @param string $part   The next part.
+	 * @return string What it resolves to, or '' if it leaves the base.
+	 */
+	private static function resolve( string $base, string $prefix, string $part ): string {
+		if ( '' === $part || '.' === $part ) {
+			return $prefix;
+		}
+		if ( '..' === $part ) {
+			return self::up( $base, $prefix );
+		}
+		$next = $prefix . '/' . $part;
+		return ! file_exists( $next ) && ! is_link( $next ) ? $next : self::target( $base, $next );
+	}
+
+	/**
+	 * The parent of a resolved path, if it is still under the base.
+	 *
+	 * @param string $base   A real absolute path of a directory.
+	 * @param string $prefix A path under it.
+	 * @return string The parent, or '' if it leaves the base.
+	 */
+	private static function up( string $base, string $prefix ): string {
+		$up = dirname( $prefix );
+		return $base === $up || str_starts_with( $up, $base . '/' ) ? $up : '';
+	}
+
+	/**
+	 * What a path that is there resolves to, if it is still under the base.
+	 *
+	 * @param string $base A real absolute path of a directory.
+	 * @param string $next The path.
+	 * @return string Its target, or '' if it leaves the base or cannot be resolved.
+	 */
+	private static function target( string $base, string $next ): string {
+		$real = realpath( $next );
+		return false === $real || ( $base !== $real && ! str_starts_with( $real, $base . '/' ) ) ? '' : $real;
 	}
 
 	/**

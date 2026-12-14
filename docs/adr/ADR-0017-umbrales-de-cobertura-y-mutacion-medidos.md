@@ -241,3 +241,32 @@ La inyección de fallos se queda en los tests, con wrappers de stream como
 - [ADR-0016](ADR-0016-una-closure-de-src-no-lleva-ramas.md).
 - Ejecución de CI 49025535015 (PR #32, `8337d31`): la puerta de líneas falla
   en 1369/1381.
+
+## Adenda: la cobertura de métodos se mide con PCOV
+
+Aprobada por quien mantiene el kit el 2026-12-14 (opción A de la revisión
+del PR #32). No cambia la decisión: aclara con qué driver se aplica cada
+umbral.
+
+El mínimo del 98 % de métodos se aplica al informe de PCOV
+(`build/coverage/lines.cov`), no al de Xdebug. La razón está en
+php-code-coverage: al calcular la cobertura de un método hace
+
+```php
+$method->coverage = $methodBranchCoverage > 0 ? $methodBranchCoverage : $methodLineCoverage;
+```
+
+Con PCOV no hay datos de ramas, así que un método cuenta como cubierto
+cuando se ejecutaron todas sus líneas. Con Xdebug y `--path-coverage` sí los
+hay, y el método solo cuenta si además se recorrieron todas sus ramas: es una
+medida más estricta de lo mismo, no un defecto del código. En la ejecución del
+PR #32 que motivó la adenda, PCOV daba 312/315 métodos (99,05 %) y Xdebug
+306/315, con la diferencia en `src/Cli/Place.php` (10/14),
+`src/Cli/Init.php` (6/8), `src/Cli/Lock.php` (2/3) y `src/Dev/Sync.php`
+(18/20).
+
+Por eso la puerta global de Xdebug comprueba líneas, ramas (95 %) y caminos
+(informativo), y no métodos. La puerta de la suite `unit` sobre `src/Build/`
+y `src/Manifest/` mantiene métodos al 100 % también con Xdebug: allí no hay
+diferencia (188/188) y el código puro sigue sin margen. Ningún umbral
+numérico baja: métodos sigue al 98 %, medido con PCOV, y ramas al 95 %.

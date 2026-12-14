@@ -12,6 +12,9 @@ declare(strict_types=1);
 
 namespace SnippetAppKit\Dev;
 
+// Sync reads the snippet files with Build\Files, and this runs without the
+// autoload (R-6.1).
+require_once __DIR__ . '/../Build/Files.php';
 require_once __DIR__ . '/SnippetHeader.php';
 require_once __DIR__ . '/ManagedState.php';
 require_once __DIR__ . '/Plugin.php';

@@ -117,7 +117,9 @@ final class Application {
 	 * @return Outcome The exit code, and what goes to STDOUT and to STDERR.
 	 */
 	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills ): array {
+		$lock = null;
 		try {
+			$lock = self::locks( $args ) ? Lock::acquire( $root ) : null;
 			return match ( $args ) {
 				array( 'help' ) => array( 0, self::USAGE, '' ),
 				array( 'bundle' ) => self::bundle( $root, $pack, false ),
@@ -130,7 +132,22 @@ final class Application {
 		} catch ( \RuntimeException $broken ) {
 			// Every input has its diagnostic, so this is a bug of the kit (R-4.5.4).
 			return array( 3, '', 'snippet-app: error interno del kit: ' . $broken->getMessage() . "\n" );
+		} finally {
+			if ( null !== $lock ) {
+				Lock::release( $lock );
+			}
 		}
+	}
+
+	/**
+	 * Whether a subcommand changes files of the project, and so takes its
+	 * lock (R-2.5.4).
+	 *
+	 * @param list<string> $args The arguments.
+	 * @return bool Whether it does.
+	 */
+	private static function locks( array $args ): bool {
+		return in_array( $args[0] ?? '', array( 'bundle', 'init', 'skills:sync' ), true );
 	}
 
 	/**
@@ -182,30 +199,45 @@ final class Application {
 	}
 
 	/**
-	 * Writes the bundles, all or none (R-2.5.4): each into a temporary file
-	 * beside it, which has to pass `php -l` (R-4.5.1), and then over it.
+	 * Writes the bundles, all or none (R-2.5.4): each into a unique temporary
+	 * file beside it, which has to pass `php -l` (R-4.5.1), and then over it.
 	 *
 	 * @param string                $root    The project.
 	 * @param array<string, string> $bundles Each bundle by its `output`.
 	 * @return Outcome What happened.
 	 */
 	private static function write( string $root, array $bundles ): array {
-		$outputs  = array_keys( $bundles );
-		$paths    = array_map( static fn ( string $output ): string => $root . '/' . $output, $outputs );
-		$staged   = array_combine( $outputs, array_map( static fn ( string $path, string $text ): bool => self::stage( $path, $text ), $paths, $bundles ) );
-		$problems = array_map( static fn ( string $output ): Diagnostic => new Diagnostic( $output, 1, 'no se pudo escribir' ), array_keys( array_filter( $staged, static fn ( bool $written ): bool => ! $written ) ) );
-		return array() === $problems ? self::linted( $outputs, $paths ) : self::discard( $paths, $problems );
+		$outputs = array_keys( $bundles );
+		$paths   = array_map( static fn ( string $output ): string => Files::confined( $root, $output ), $outputs );
+		$unsafe  = array_keys( array_filter( $paths, static fn ( string $path ): bool => '' === $path ) );
+		if ( array() !== $unsafe ) {
+			return self::outcome( self::unwritten( $outputs, $unsafe, 'sale del proyecto, o no es una ruta relativa' ), '' );
+		}
+		$fresh    = Disk::missing( (string) realpath( $root ), array_map( dirname( ... ), $paths ) );
+		$stages   = array_map( static fn ( string $path, string $bundle ): array => Disk::stage( $path, $bundle ), $paths, $bundles );
+		$staged   = array_column( $stages, 0 );
+		$failures = array_filter( array_column( $stages, 1 ) );
+		$outcome  = array() === $failures
+			? self::linted( $outputs, $paths, $staged )
+			: self::discarded( $outputs, $staged, array_map( static fn ( int $i, string $failure ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $failure ), array_keys( $failures ), $failures ) );
+		// A run that ends with diagnostics leaves the project as it was,
+		// without the directories that staging made (R-2.5.4).
+		if ( 0 !== $outcome[0] ) {
+			Disk::prune( $fresh );
+		}
+		return $outcome;
 	}
 
 	/**
-	 * Writes a bundle into its temporary file.
+	 * What is said of each output that was not written.
 	 *
-	 * @param string $path Where the bundle goes.
-	 * @param string $text The bundle.
-	 * @return bool Whether all of it was written.
+	 * @param list<string> $outputs `output` of each bundle.
+	 * @param list<int>    $indices Those that failed.
+	 * @param string       $message What went wrong.
+	 * @return list<Diagnostic> One for each.
 	 */
-	private static function stage( string $path, string $text ): bool {
-		return strlen( $text ) === @file_put_contents( $path . '.tmp', $text ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that cannot be written is a diagnostic, not a warning.
+	private static function unwritten( array $outputs, array $indices, string $message ): array {
+		return array_map( static fn ( int $i ): Diagnostic => new Diagnostic( $outputs[ $i ], 1, $message ), $indices );
 	}
 
 	/**
@@ -213,11 +245,12 @@ final class Application {
 	 *
 	 * @param list<string> $outputs `output` of each bundle.
 	 * @param list<string> $paths   Where each goes.
+	 * @param list<string> $staged  Where each is written.
 	 * @return Outcome What happened.
 	 */
-	private static function linted( array $outputs, array $paths ): array {
-		$problems = array_merge( ...array_map( static fn ( string $output, string $path ): array => self::lint( $output, $path ), $outputs, $paths ) );
-		return array() === $problems ? self::commit( $outputs, $paths ) : self::discard( $paths, $problems );
+	private static function linted( array $outputs, array $paths, array $staged ): array {
+		$problems = array_merge( ...array_map( static fn ( string $output, string $temp ): array => self::lint( $output, $temp ), $outputs, $staged ) );
+		return array() === $problems ? self::commit( $outputs, $paths, $staged ) : self::discarded( $outputs, $staged, $problems );
 	}
 
 	/**
@@ -228,24 +261,13 @@ final class Application {
 	 * machine, and it goes to STDOUT only.
 	 *
 	 * @param string $output `output` of the bundle.
-	 * @param string $path   Where it goes.
+	 * @param string $temp   Where it is written.
 	 * @return list<Diagnostic> Its problem, at its line of the bundle, if it has one.
 	 */
-	private static function lint( string $output, string $path ): array {
-		$file = $path . '.tmp';
-		exec( escapeshellarg( PHP_BINARY ) . ' -n -d log_errors=0 -l ' . escapeshellarg( $file ), $lines, $code ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- R-4.5.1: php -l with the PHP that runs the CLI.
+	private static function lint( string $output, string $temp ): array {
+		exec( escapeshellarg( PHP_BINARY ) . ' -n -d log_errors=0 -l ' . escapeshellarg( $temp ), $lines, $code ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- R-4.5.1: php -l with the PHP that runs the CLI.
 		$text = implode( "\n", $lines );
-		return 0 === $code ? array() : array( new Diagnostic( $output, self::line( $text ), 'no pasa php -l: ' . preg_replace( '/^.*?error: +| in ' . preg_quote( $file, '/' ) . ' on line \d+.*$/s', '', $text ) ) );
-	}
-
-	/**
-	 * The line that `php -l` names.
-	 *
-	 * @param string $text What it printed.
-	 * @return int The line, or 0 if it names none.
-	 */
-	private static function line( string $text ): int {
-		return (int) preg_replace( '/^.*? on line (\d+).*$/s', '$1', $text );
+		return 0 === $code ? array() : array( new Diagnostic( $output, (int) preg_replace( '/^.*? on line (\d+).*$/s', '$1', $text ), 'no pasa php -l: ' . preg_replace( '/^.*?error: +| in ' . preg_quote( $temp, '/' ) . ' on line \d+.*$/s', '', $text ) ) );
 	}
 
 	/**
@@ -253,23 +275,29 @@ final class Application {
 	 *
 	 * @param list<string> $outputs `output` of each bundle.
 	 * @param list<string> $paths   Where each goes.
+	 * @param list<string> $staged  Where each is written.
 	 * @return Outcome What happened.
 	 */
-	private static function commit( array $outputs, array $paths ): array {
-		array_map( static fn ( string $path ): bool => rename( $path . '.tmp', $path ), $paths );
-		return array( 0, implode( '', array_map( static fn ( string $output ): string => "Bundle generado: {$output}\n", $outputs ) ), '' );
+	private static function commit( array $outputs, array $paths, array $staged ): array {
+		$names    = array_combine( $paths, $outputs );
+		$problems = Disk::commit( array_combine( $paths, $staged ) );
+		return array() === $problems
+			? array( 0, implode( '', array_map( static fn ( string $output ): string => "Bundle generado: {$output}\n", $outputs ) ), '' )
+			: self::outcome( array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( $names[ $problem[0] ] ?? $problem[0], 1, $problem[1] ), $problems ), '' );
 	}
 
 	/**
 	 * Removes the temporary files and reports why.
 	 *
-	 * @param list<string>     $paths    Where each bundle would go.
+	 * @param list<string>     $outputs  `output` of each bundle.
+	 * @param list<string>     $staged   Where each bundle was written.
 	 * @param list<Diagnostic> $problems Why.
 	 * @return Outcome What happened.
 	 */
-	private static function discard( array $paths, array $problems ): array {
-		array_map( static fn ( string $path ): bool => @unlink( $path . '.tmp' ), $paths ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file that was never written is not there to remove.
-		return self::outcome( $problems, '' );
+	private static function discarded( array $outputs, array $staged, array $problems ): array {
+		$names = array_combine( $staged, $outputs );
+		$left  = Disk::discard( $staged );
+		return self::outcome( array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( $names[ $temp ] ?? $temp, 1, 'no se pudo borrar el temporal' ), $left ) ), '' );
 	}
 
 	/**
@@ -343,8 +371,8 @@ final class Application {
 	 * @return string Its contents.
 	 */
 	private static function wp_env( string $root ): string {
-		$path = $root . '/' . self::WP_ENV;
-		return is_file( $path ) ? Files::read( $path ) : '{}';
+		$path = Files::confined( $root, self::WP_ENV );
+		return '' !== $path && is_file( $path ) ? Files::read( $path ) : '{}';
 	}
 
 	/**
@@ -357,7 +385,12 @@ final class Application {
 	 */
 	private static function snippets( string $command, string $root, string $loader ): array {
 		[ $manifest, $problems ] = self::manifest( $root );
-		return array() === $problems ? self::in_wordpress( $command, $root, $manifest, $loader ) : self::outcome( $problems, '' );
+		$dir                     = array() === $problems ? Files::confined( $root, Field::text( Field::object( $manifest, 'snippets' ), 'dir' ) ) : '';
+		return match ( true ) {
+			array() !== $problems => self::outcome( $problems, '' ),
+			'' === $dir => self::outcome( array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'snippets', 'dir' ), 'sale del proyecto, o no es una ruta relativa' ) ), '' ),
+			default => self::in_wordpress( $command, $dir, $manifest, $loader ),
+		};
 	}
 
 	/**
@@ -366,12 +399,12 @@ final class Application {
 	 * synced.
 	 *
 	 * @param string       $command `sync-snippets` or `check-snippets`.
-	 * @param string       $root    The project.
+	 * @param string       $dir     `snippets.dir`, confined to the project.
 	 * @param array<mixed> $manifest Its manifest, valid.
 	 * @param string       $loader  A file that returns the Plugin.
 	 * @return Outcome What happened.
 	 */
-	private static function in_wordpress( string $command, string $root, array $manifest, string $loader ): array {
+	private static function in_wordpress( string $command, string $dir, array $manifest, string $loader ): array {
 		/**
 		 * LOADER returns Code Snippets; a test, its double.
 		 *
@@ -379,7 +412,7 @@ final class Application {
 		 */
 		$plugin             = require $loader;
 		$snippets           = Field::object( $manifest, 'snippets' );
-		[ $lines, $failed ] = 'sync-snippets' === $command ? Report::of( Sync::run( $plugin, $root . '/' . Field::text( $snippets, 'dir' ), Field::text( $snippets, 'tag' ) ) ) : self::check_snippets( $plugin, $manifest );
+		[ $lines, $failed ] = 'sync-snippets' === $command ? Report::of( Sync::run( $plugin, $dir, Field::text( $snippets, 'tag' ) ) ) : self::check_snippets( $plugin, $manifest );
 		return array( (int) $failed, implode( "\n", $lines ) . "\n", '' );
 	}
 
@@ -428,10 +461,12 @@ final class Application {
 	 * @return array{array<mixed>, list<Diagnostic>} The manifest, decoded, and its problems.
 	 */
 	private static function manifest( string $root ): array {
-		$path = $root . '/' . self::MANIFEST;
-		return is_file( $path )
-			? self::validated( Files::read( $path ) )
-			: array( array(), array( new Diagnostic( self::MANIFEST, 1, 'no existe: cada aplicativo describe su proyecto en este fichero, en su raíz' ) ) );
+		$path = Files::confined( $root, self::MANIFEST );
+		return match ( true ) {
+			'' === $path => array( array(), array( new Diagnostic( self::MANIFEST, 1, 'sale del proyecto con un enlace; tiene que ser un fichero del proyecto' ) ) ),
+			is_file( $path ) => self::validated( Files::read( $path ) ),
+			default => array( array(), array( new Diagnostic( self::MANIFEST, 1, 'no existe: cada aplicativo describe su proyecto en este fichero, en su raíz' ) ) ),
+		};
 	}
 
 	/**

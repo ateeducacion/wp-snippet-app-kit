@@ -95,6 +95,18 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
+	 * Whether an activation error is the validator's rejection, and not a
+	 * failure of the database: Code Snippets returns its own message for each,
+	 * the same in 3.9.6 and 4.2.0 (R-6.6).
+	 *
+	 * @param string $error What activate() returned.
+	 * @return bool Whether it is.
+	 */
+	public function rejected( string $error ): bool {
+		return '' !== $error && \__( 'Could not activate snippet: code did not pass validation.', 'code-snippets' ) === $error;
+	}
+
+	/**
 	 * Whether WordPress has a post type or a taxonomy registered.
 	 *
 	 * @param string $kind `post_types` or `taxonomies`.

@@ -167,7 +167,7 @@ jobs:
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: |
           composer install --prefer-dist --no-progress
-          [ ! -f package.json ] || npm install
+          if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
       - name: Versión del kit
         run: |
           installed=$(composer show ateeducacion/wp-snippet-app-kit --format=json | php -r 'echo json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? "";')

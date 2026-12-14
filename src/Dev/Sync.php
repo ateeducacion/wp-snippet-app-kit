@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace SnippetAppKit\Dev;
 
+use SnippetAppKit\Build\Files;
+
 /**
  * What to do with each snippet file (R-6.4): it decides, and the plugin
  * makes the calls. A stored snippet is found by its exact name, and saved
@@ -38,7 +40,7 @@ final class Sync {
 	public static function run( Plugin $plugin, string $dir, string $tag ): array {
 		$snippets = $plugin->snippets();
 		$files    = self::files( $dir );
-		$codes    = array_map( static fn ( string $file ): string|false => self::read( $dir . '/' . $file ), $files );
+		$codes    = array_map( static fn ( string $file ): string|false => self::read( $dir, $file ), $files );
 		$headers  = array_map( static fn ( string|false $code ): array => self::header_of( $code ), $codes );
 		$clashes  = self::clashes( array_column( $snippets, 'name' ), array_column( $headers, 'name' ) );
 		$stored   = array_column( $snippets, null, 'name' );
@@ -107,14 +109,16 @@ final class Sync {
 	}
 
 	/**
-	 * Contents of a snippet file.
+	 * Contents of a snippet file, if it is a readable file of the directory.
 	 *
-	 * @param string $path Its path.
+	 * @param string $dir  The directory.
+	 * @param string $file Its name.
 	 * @return string|false Its contents, or false if it cannot be read or is
 	 *                      not a file, such as a directory called `x.php`.
 	 */
-	private static function read( string $path ): string|false {
-		return is_file( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A snippet file of the repository.
+	private static function read( string $dir, string $file ): string|false {
+		$path = Files::confined( $dir, $file );
+		return '' === $path ? false : Files::contents( $path );
 	}
 
 	/**
@@ -198,7 +202,7 @@ final class Sync {
 		if ( $current['active'] ) {
 			return self::result( $current['name'], $current['id'], 'unchanged', true, '' );
 		}
-		[ $active, $error ] = self::activate( $plugin, $current['id'] );
+		[ $active, $error ] = self::activate( $plugin, $current['id'], $current['code'] );
 		return self::result( $current['name'], $current['id'], 'unchanged', $active, $error, $active );
 	}
 
@@ -217,25 +221,119 @@ final class Sync {
 			return self::result( $fields['name'], 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' );
 		}
 		// Activating an active snippet updates no row, which Code Snippets reports as a failure.
-		[ $active, $error ] = $plugin->active( $saved ) ? array( true, '' ) : self::activate( $plugin, $saved );
+		[ $active, $error ] = $plugin->active( $saved ) ? array( true, '' ) : self::activate( $plugin, $saved, $fields['code'] );
 		return self::result( $fields['name'], $saved, $status, $active, $error );
 	}
 
 	/**
-	 * Activates a snippet, and if the validator of Code Snippets rejects it,
-	 * activates it in the table with a warning (R-6.6).
+	 * Activates a snippet. If the validator of Code Snippets rejects it and
+	 * PHP compiles it, activates it in the table with a warning (R-6.6). A
+	 * failure that is not the validator's, such as one of the database or of
+	 * the code at run time, is reported as it is: it is not bypassed.
 	 *
 	 * @param Plugin $plugin Code Snippets.
 	 * @param int    $id     The snippet.
+	 * @param string $code   Its code.
 	 * @return array{bool, string} Whether it is active, and the warning or the error.
 	 */
-	private static function activate( Plugin $plugin, int $id ): array {
-		$error = $plugin->activate( $id );
+	private static function activate( Plugin $plugin, int $id, string $code ): array {
+		$error = self::activation( $plugin, $id );
+		if ( '' === $error ) {
+			return self::verified( $plugin, $id );
+		}
+		$lint = $plugin->rejected( $error ) ? self::lints( $code ) : false;
 		return match ( true ) {
-			'' === $error => array( true, '' ),
-			$plugin->force( $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
+			true === $lint && self::forced( $plugin, $id ) => array( true, 'activado saltando el validador de Code Snippets: ' . $error ),
+			null === $lint => array( false, $error . ' (no se pudo comprobar el código con php -l en este entorno, así que no se fuerza la activación)' ),
 			default => array( false, $error ),
 		};
+	}
+
+	/**
+	 * Whether the plugin left the snippet active when it said it activated it.
+	 *
+	 * @param Plugin $plugin Code Snippets.
+	 * @param int    $id     The snippet.
+	 * @return array{bool, string} Whether it is active, and the error if it is not.
+	 */
+	private static function verified( Plugin $plugin, int $id ): array {
+		return $plugin->active( $id ) ? array( true, '' ) : array( false, 'No se pudo activar el snippet.' );
+	}
+
+	/**
+	 * Activates a snippet, and turns an unexpected error into its message, so
+	 * that it does not stop the others.
+	 *
+	 * @param Plugin $plugin Code Snippets.
+	 * @param int    $id     The snippet.
+	 * @return string Nothing if it did, or why not.
+	 */
+	private static function activation( Plugin $plugin, int $id ): string {
+		try {
+			return $plugin->activate( $id );
+		} catch ( \Throwable $thrown ) {
+			return $thrown->getMessage();
+		}
+	}
+
+	/**
+	 * Whether forcing the activation worked and the snippet is active now.
+	 *
+	 * @param Plugin $plugin Code Snippets.
+	 * @param int    $id     The snippet.
+	 * @return bool Whether it is.
+	 */
+	private static function forced( Plugin $plugin, int $id ): bool {
+		try {
+			return $plugin->force( $id ) && $plugin->active( $id );
+		} catch ( \Throwable ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Whether PHP compiles the code: `php -l`, which also sees the compile
+	 * errors that tokenizing alone does not.
+	 *
+	 * @param string $code Its code, with or without the opening tag.
+	 * @return bool|null Whether it does, or null if `php -l` cannot run here, as in WordPress Playground without processes.
+	 */
+	private static function lints( string $code ): ?bool {
+		$file = tempnam( sys_get_temp_dir(), 'snippet-app-' );
+		if ( false === $file ) {
+			return null;
+		}
+		try {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file of the host, not of WordPress.
+			return false !== file_put_contents( $file, "<?php\n" . self::body( $code ) ) ? self::lints_file( $file ) : null;
+		} catch ( \Throwable ) {
+			return null;
+		} finally {
+			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- The temporary file it just made.
+		}
+	}
+
+	/**
+	 * Whether a file passes `php -l`.
+	 *
+	 * @param string $file Its path.
+	 * @return bool Whether it does.
+	 */
+	private static function lints_file( string $file ): bool {
+		$lines = array();
+		$code  = 0;
+		exec( escapeshellarg( PHP_BINARY ) . ' -n -l ' . escapeshellarg( $file ), $lines, $code ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- R-6.6: the same php -l the packer uses.
+		return 0 === $code;
+	}
+
+	/**
+	 * The code without the opening tag, if it has one.
+	 *
+	 * @param string $code Its code.
+	 * @return string The code that goes after `<?php`.
+	 */
+	private static function body( string $code ): string {
+		return (string) preg_replace( '/^\s*<\?php/', '', $code );
 	}
 
 	/**

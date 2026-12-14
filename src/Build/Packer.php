@@ -43,23 +43,119 @@ final class Packer {
 		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
 		return array(
 			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( array_map( static fn ( string $output ): string => Files::normal( $output ), array_column( $bundles, 0 ) ) ), ...array_column( $bundles, 2 ) ) ),
+			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( $root, array_column( $bundles, 0 ), self::inputs( $manifest, $objects ) ), ...array_column( $bundles, 2 ) ) ),
 		);
 	}
 
 	/**
-	 * One problem for each bundle whose `output` an earlier one already has:
+	 * One problem for each output that is not a path of the project, that
+	 * would overwrite a declared input, that an earlier bundle already has
+	 * once the file system resolves it, or that is inside another output:
 	 * only one of the two would come back, and be written.
 	 *
-	 * @param list<string> $outputs `output` of each bundle, in order.
+	 * @param string                            $root    Absolute path of the project.
+	 * @param list<string>                      $outputs `output` of each bundle, in order.
+	 * @param array{list<string>, list<string>} $inputs  The directories and files the manifest declares.
 	 * @return list<Diagnostic> The problems.
 	 */
-	private static function outputs( array $outputs ): array {
-		$firsts = array_flip( array_reverse( $outputs, true ) );
-		return array_map(
-			static fn ( int $i ): Diagnostic => new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i, 'output' ), 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $outputs[ $i ] ], 'output' ) . ', y un bundle taparía al otro' ),
-			array_keys( array_diff_key( $outputs, array_flip( $firsts ) ) )
-		);
+	private static function outputs( string $root, array $outputs, array $inputs ): array {
+		$problems = array();
+		$firsts   = array();
+		$count    = count( $outputs );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$output   = $outputs[ $i ];
+			$path     = Files::confined( $root, $output );
+			$pointer  = Diagnostic::pointer( '', 'bundles', $i, 'output' );
+			$problems = array_merge( $problems, self::output( $root, $output, $pointer, $inputs ) );
+			if ( '' !== $path && '' !== Files::normal( $output ) ) {
+				if ( isset( $firsts[ $path ] ) ) {
+					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
+				}
+				$parents = array_values( array_filter( array_keys( $firsts ), static fn ( string $other ): bool => str_starts_with( $path, $other . '/' ) ) );
+				if ( array() !== $parents ) {
+					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $parents[0] ], 'output' ) . ', y no son dos ficheros' );
+				}
+				$children = array_values( array_filter( array_keys( $firsts ), static fn ( string $other ): bool => str_starts_with( $other, $path . '/' ) ) );
+				if ( array() !== $children ) {
+					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'contiene la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $children[0] ], 'output' ) . ', y no son dos ficheros' );
+				}
+				$firsts[ $path ] = $firsts[ $path ] ?? $i;
+			}
+		}
+		return $problems;
+	}
+
+	/**
+	 * The directories and files a manifest declares, which no output may
+	 * touch.
+	 *
+	 * @param array<mixed>       $manifest The manifest.
+	 * @param list<array<mixed>> $bundles  Its bundles.
+	 * @return array{list<string>, list<string>} The directories and the files.
+	 */
+	private static function inputs( array $manifest, array $bundles ): array {
+		$dirs  = array( Field::text( $manifest, 'source' ), 'assets' );
+		$files = array( Field::text( $manifest, 'changelog' ), 'snippet-app.json', '.wp-env.json' );
+		$count = count( $bundles );
+		for ( $i = 0; $i < $count; $i++ ) {
+			if ( 'html' !== Field::text( $bundles[ $i ], 'type' ) ) {
+				continue;
+			}
+			$files[] = Field::text( $bundles[ $i ], 'html' );
+			$dirs[]  = Field::text( $bundles[ $i ], 'images' );
+		}
+		return array( $dirs, $files );
+	}
+
+	/**
+	 * A directory that outputs must stay out of, confined, or nothing if it is
+	 * the project itself.
+	 *
+	 * @param string $root Absolute path of the project.
+	 * @param string $dir  The directory, relative.
+	 * @param string $base The project, confined.
+	 * @return string The directory, or nothing.
+	 */
+	private static function protected_dir( string $root, string $dir, string $base ): string {
+		$path = Files::confined( $root, $dir );
+		return $base === $path ? '' : $path;
+	}
+
+	/**
+	 * Whether a path is a directory or is inside it.
+	 *
+	 * @param string $path A confined path.
+	 * @param string $dir  A confined directory, or nothing.
+	 * @return bool Whether it is.
+	 */
+	private static function under( string $path, string $dir ): bool {
+		return '' !== $dir && ( $path === $dir || str_starts_with( $path, $dir . '/' ) );
+	}
+
+	/**
+	 * The problems of one output path.
+	 *
+	 * @param string                            $root    Absolute path of the project.
+	 * @param string                            $output  The path.
+	 * @param string                            $pointer Where it is in the manifest.
+	 * @param array{list<string>, list<string>} $inputs  The directories and files the manifest declares.
+	 * @return list<Diagnostic> Its problems.
+	 */
+	private static function output( string $root, string $output, string $pointer, array $inputs ): array {
+		$path = Files::confined( $root, $output );
+		// A directory that is the project itself, such as `images` at `.`,
+		// would hold every output: it protects nothing of its own.
+		$base  = Files::confined( $root, '.' );
+		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
+		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
+		return match ( true ) {
+			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
+			'' === Files::normal( $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
+			self::under( $path, $dirs[0] ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de source, y sobrescribiría una fuente' ) ),
+			array() !== array_filter( $dirs, static fn ( string $dir ): bool => self::under( $path, $dir ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de un directorio del proyecto que no es el de los bundles' ) ),
+			in_array( $path, $files, true ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sobrescribe un fichero del proyecto que no es un bundle' ) ),
+			default => array(),
+		};
 	}
 
 	/**
@@ -89,9 +185,26 @@ final class Packer {
 		$space                        = Field::text( $manifest, 'namespace' );
 		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
 			? self::src( $root, $manifest, $bundle, $text )
-			: array( ...HtmlBundle::build( $root, $text, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ), $space ), null );
+			: self::html( $root, $bundle, $text, $space, $i );
 		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
 		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code, $problems );
+	}
+
+	/**
+	 * Builds an `html` bundle, if its page and its images are in the project.
+	 *
+	 * @param string       $root   Absolute path of the project.
+	 * @param array<mixed> $bundle The bundle.
+	 * @param string       $header Its header.
+	 * @param string       $space  `namespace` of the manifest.
+	 * @param int          $i      Its index in `bundles`.
+	 * @return array{string, list<Diagnostic>, null} The bundle, its problems and no guard prefix.
+	 */
+	private static function html( string $root, array $bundle, string $header, string $space, int $i ): array {
+		$paths = array( Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ) );
+		return array() === array_filter( $paths, static fn ( string $path ): bool => '' === Files::confined( $root, $path ) )
+			? array( ...HtmlBundle::build( $root, $header, $paths[0], $paths[1], Field::text( $bundle, 'function' ), $space ), null )
+			: array( '', array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), 'nombra un fichero que sale del proyecto' ) ), null );
 	}
 
 	/**
@@ -113,8 +226,8 @@ final class Packer {
 		$units                = array_map( static fn ( string $path, string $content ): array => UnitReader::read( $path, $content, $namespace ), $paths, $contents );
 		$codes                = array_column( $units, 0 );
 		// A unit that does not parse has no code, and its problem is enough.
-		$parsed              = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
-		[ $setter, $assets ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
+		$parsed                               = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
+		[ $setter, $assets, $asset_problems ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			// The kit's names move before the guards, which then carry them (R-4.2.7).
 			Assembler::src(
@@ -125,7 +238,7 @@ final class Packer {
 				$assets,
 				NamespaceRewriter::callable( Field::text( $bundle, 'boot' ), $namespace )
 			),
-			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), self::asset_problems( $assets, $namespace ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), $asset_problems, self::asset_problems( $assets, $namespace ), ...array_column( $units, 1 ) ),
 			$prefix,
 		);
 	}
@@ -205,9 +318,12 @@ final class Packer {
 	 * @return array{string, list<Diagnostic>} The version, or nothing with a problem.
 	 */
 	private static function version( string $root, string $changelog ): array {
-		return is_file( $root . '/' . $changelog )
-			? ChangelogVersion::read( $changelog, Files::read( $root . '/' . $changelog ) )
-			: array( '', array( new Diagnostic( $changelog, 1, 'no existe, y el bundle no tendría versión' ) ) );
+		$path = Files::confined( $root, $changelog );
+		return match ( true ) {
+			'' === $path => array( '', array( new Diagnostic( $changelog, 1, 'sale del proyecto, o no es una ruta relativa' ) ) ),
+			is_file( $path ) => ChangelogVersion::read( $changelog, Files::read( $path ) ),
+			default => array( '', array( new Diagnostic( $changelog, 1, 'no existe, y el bundle no tendría versión' ) ) ),
+		};
 	}
 
 	/**
@@ -231,40 +347,68 @@ final class Packer {
 	 *
 	 * @param string            $root   Absolute path of the project.
 	 * @param array<mixed>|null $assets `assets` of the bundle.
-	 * @return array{string, array<string, string>} The setter and the assets,
-	 *                                              or nothing without `assets`.
+	 * @return array{string, array<string, string>, list<Diagnostic>} The setter, the assets and their problems.
 	 */
 	private static function setter( string $root, ?array $assets ): array {
-		return null === $assets ? array( '', array() ) : array( Field::text( $assets, 'setter' ), self::assets( $root, Field::texts( $assets, 'dirs', array( 'css', 'js' ) ) ) );
+		if ( null === $assets ) {
+			return array( '', array(), array() );
+		}
+		[ $files, $problems ] = self::assets( $root, Field::texts( $assets, 'dirs', array( 'css', 'js' ) ) );
+		return array( Field::text( $assets, 'setter' ), $files, $problems );
 	}
 
 	/**
 	 * The assets of a bundle: `assets/<dir>/*.<dir>` for each directory (R-4.2.6).
 	 *
 	 * A directory that does not exist counts as empty (D-05). Hidden files
-	 * are left out, as `glob()` leaves them out in the apps' packers.
+	 * are left out, as `glob()` leaves them out in the apps' packers. A
+	 * directory or a file that leaves the project, or a file that cannot be
+	 * read, is a problem and not an empty asset.
 	 *
 	 * @param string       $root Absolute path of the project.
 	 * @param list<string> $dirs `assets.dirs`.
-	 * @return array<string, string> Contents of each asset by its path under `assets/`, sorted by bytes.
+	 * @return array{array<string, string>, list<Diagnostic>} Contents of each asset by its path under `assets/`, sorted by bytes, and the problems.
 	 */
 	private static function assets( string $root, array $dirs ): array {
-		$paths = array_merge( ...array_map( static fn ( string $dir ): array => self::listing( $root . '/assets', $dir ), $dirs ) );
-		usort( $paths, strcmp( ... ) );
-		return array_combine( $paths, array_map( static fn ( string $path ): string => Files::read( $root . '/assets/' . $path ), $paths ) );
+		$listed = array_map( static fn ( string $dir ): array => self::listing( $root, $dir ), $dirs );
+		$assets = array_merge( ...array_column( $listed, 0 ) );
+		ksort( $assets, SORT_STRING );
+		return array( $assets, array_merge( ...array_column( $listed, 1 ) ) );
 	}
 
 	/**
-	 * The files `<dir>/*.<dir>` under a directory.
+	 * The files `<dir>/*.<dir>` under a directory, with their contents or the
+	 * problem.
 	 *
-	 * @param string $assets Absolute path of `assets/`.
-	 * @param string $dir    One of `assets.dirs`.
-	 * @return array<int, string> Their paths under `assets/`.
+	 * @param string $root Absolute path of the project.
+	 * @param string $dir  One of `assets.dirs`.
+	 * @return array{array<string, string>, list<Diagnostic>} Their contents by their path under `assets/`, and the problems.
 	 */
-	private static function listing( string $assets, string $dir ): array {
-		return array_map(
-			static fn ( string $name ): string => $dir . '/' . $name,
-			array_filter( Files::names( $assets . '/' . $dir ), static fn ( string $name ): bool => str_ends_with( $name, '.' . $dir ) )
-		);
+	private static function listing( string $root, string $dir ): array {
+		$relative = 'assets/' . $dir;
+		if ( ! Files::inside( $relative ) ) {
+			// The schema only allows a plain name here; anything else is no directory.
+			return array( array(), array() );
+		}
+		$base = Files::confined( $root, $relative );
+		if ( '' === $base ) {
+			return array( array(), array( new Diagnostic( $relative, 1, 'sale del proyecto con un enlace' ) ) );
+		}
+		$names    = array_values( array_filter( Files::names( $base ), static fn ( string $name ): bool => str_ends_with( $name, '.' . $dir ) ) );
+		$files    = array();
+		$problems = array();
+		$count    = count( $names );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$path = $base . '/' . $names[ $i ];
+			// Only a link can leave: a regular file of a confined directory is in it.
+			$safe = is_link( $path ) ? Files::confined( $base, $names[ $i ] ) : $path;
+			$text = Files::contents( $safe );
+			if ( false === $text ) {
+				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, '' === $safe ? 'sale del proyecto con un enlace' : 'no se puede leer' );
+				continue;
+			}
+			$files[ $dir . '/' . $names[ $i ] ] = $text;
+		}
+		return array( $files, $problems );
 	}
 }

@@ -63,6 +63,15 @@ interface Plugin {
 	public function force( int $id ): bool;
 
 	/**
+	 * Whether an activation error is the validator's rejection, and not a
+	 * failure of the database or of the code at run time (R-6.6).
+	 *
+	 * @param string $error What activate() returned.
+	 * @return bool Whether it is.
+	 */
+	public function rejected( string $error ): bool;
+
+	/**
 	 * Whether WordPress has a post type or a taxonomy registered.
 	 *
 	 * @param string $kind `post_types` or `taxonomies`, as in `check`.

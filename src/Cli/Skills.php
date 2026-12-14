@@ -40,51 +40,125 @@ final class Skills {
 
 	/**
 	 * `skills:sync`: each skill of the kit, into both folders, in place of the
-	 * one there was, all or none (R-2.5.4). Each is written beside its place
-	 * and renamed over it once every one is written. If one cannot be written,
-	 * what was written goes, and so do the folders that were not there.
+	 * one there was, all or none (R-2.5.4). Each is written in a unique
+	 * temporary directory beside its place and moved over it once every one is
+	 * written. If one cannot be written, what was written goes, and so do the
+	 * folders that this run made and are still empty.
 	 *
 	 * @param string $root The app.
 	 * @param string $kit  The kit's skills.
 	 * @return list<Diagnostic> Why nothing was written, if so.
 	 */
 	public static function sync( string $root, string $kit ): array {
-		$fresh    = array_filter( array_map( static fn ( string $folder ): string => Disk::fresh( $root, $folder ), self::FOLDERS ) );
-		$places   = array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
-		$written  = array_map( static fn ( string $place ): bool => self::write( $root . '/' . self::staged( $place ), self::tree( $kit . '/' . basename( $place ) ) ), $places );
-		$problems = array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'no se pudo escribir' ), array_diff_key( $places, array_filter( $written ) ) ) );
-		$made     = array_merge( array_map( static fn ( string $place ): string => self::staged( $place ), $places ), $fresh );
-		return array() === $problems ? self::place( $root, $places ) : self::discard( $root, $made, $problems );
+		// The diagnostics cut the root off the confined, real paths.
+		$real    = realpath( $root );
+		$root    = false === $real ? $root : $real;
+		$fresh   = Disk::missing( $root, array_map( static fn ( string $folder ): string => "{$root}/{$folder}", self::FOLDERS ) );
+		$targets = array();
+		$unsafe  = array();
+		$places  = self::places( $kit );
+		$linked  = array_filter( $places, static fn ( string $place ): bool => self::linked( $root, $place ) );
+		if ( array() !== $linked ) {
+			return array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'pasa por un enlace, y no se escribe a través de uno; quítelo' ), $linked ) );
+		}
+		$count = count( $places );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$base = Files::confined( $root, $places[ $i ] );
+			if ( '' === $base ) {
+				$unsafe[] = $places[ $i ];
+				continue;
+			}
+			$targets[ $base ] = $targets[ $base ] ?? $places[ $i ];
+		}
+		if ( array() !== $unsafe ) {
+			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
+		}
+		// Every skill is read before anything is written: one that cannot be
+		// read throws while there is nothing to remove.
+		$trees    = array_map( static fn ( string $place ): array => self::tree( "{$kit}/" . basename( $place ) ), $targets );
+		$stages   = array_map( self::stage( ... ), array_keys( $targets ), $trees );
+		$staged   = array_combine( array_keys( $targets ), array_column( $stages, 0 ) );
+		$written  = array_combine( array_keys( $targets ), array_column( $stages, 1 ) );
+		$problems = array_map( static fn ( string $base ): Diagnostic => new Diagnostic( $targets[ $base ], 1, 'no se pudo escribir' ), array_keys( array_filter( $written, static fn ( bool $done ): bool => ! $done ) ) );
+		return array() === $problems ? self::place( $root, $staged, $fresh ) : self::discard( $root, $staged, $fresh, $problems );
+	}
+
+	/**
+	 * Where each skill of the kit goes, in both folders.
+	 *
+	 * @param string $kit The kit's skills.
+	 * @return list<string> Their places, relative to the app.
+	 */
+	private static function places( string $kit ): array {
+		return array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
+	}
+
+	/**
+	 * Writes a skill beside its place, in a temporary directory of its own.
+	 *
+	 * @param string                $base Its place, confined to the app.
+	 * @param array<string, string> $tree Its files, already read.
+	 * @return array{string, bool} The temporary directory, and whether all of it was written.
+	 */
+	private static function stage( string $base, array $tree ): array {
+		$temp = Disk::temporary( $base, '.tmp' );
+		if ( ! Disk::make( $temp ) ) {
+			return array( '', false );
+		}
+		$failures = array_filter( array_map( static fn ( string $file, string $text ): string => Disk::put( "{$temp}/{$file}", $text ), array_keys( $tree ), $tree ) );
+		return array( $temp, array() === $failures );
 	}
 
 	/**
 	 * Puts each written skill in its place.
 	 *
-	 * @param string       $root   The app.
-	 * @param list<string> $places Their places, relative to the app.
-	 * @return list<Diagnostic> None.
+	 * @param string                $root   The app.
+	 * @param array<string, string> $staged Their places, confined, and where each is written.
+	 * @param list<string>          $fresh  The folders that were not there, the deepest first.
+	 * @return list<Diagnostic> The ones that could not be put.
 	 */
-	private static function place( string $root, array $places ): array {
-		array_walk(
-			$places,
-			static function ( string $place ) use ( $root ): void {
-				self::swap( $root, $place );
-			}
-		);
-		return array();
+	private static function place( string $root, array $staged, array $fresh ): array {
+		$problems = array_map( static fn ( array $problem ): Diagnostic => new Diagnostic( substr( $problem[0], strlen( $root ) + 1 ), 1, $problem[1] ), Disk::commit( $staged ) );
+		if ( array() !== $problems ) {
+			Disk::prune( $fresh );
+		}
+		return $problems;
 	}
 
 	/**
 	 * Removes what was made, and says why.
 	 *
-	 * @param string           $root     The app.
-	 * @param list<string>     $made     What was made, relative to the app.
-	 * @param list<Diagnostic> $problems Why.
-	 * @return list<Diagnostic> The same problems.
+	 * @param string                $root     The app.
+	 * @param array<string, string> $staged   Their places, and where each was written.
+	 * @param list<string>          $fresh    The folders that were not there, the deepest first.
+	 * @param list<Diagnostic>      $problems Why.
+	 * @return list<Diagnostic> The same problems, and what could not be removed.
 	 */
-	private static function discard( string $root, array $made, array $problems ): array {
-		array_map( static fn ( string $path ): bool => Disk::remove( "{$root}/{$path}" ), $made );
-		return $problems;
+	private static function discard( string $root, array $staged, array $fresh, array $problems ): array {
+		$left = Disk::discard( $staged );
+		Disk::prune( $fresh );
+		return array_merge( $problems, array_map( static fn ( string $temp ): Diagnostic => new Diagnostic( substr( $temp, strlen( $root ) + 1 ), 1, 'no se pudo borrar el temporal' ), $left ) );
+	}
+
+	/**
+	 * Whether a path of the app, or a parent of it under the app, is a link.
+	 * It is read lexically: a link is refused, not followed.
+	 *
+	 * @param string $root  The app.
+	 * @param string $place The path, relative to the app.
+	 * @return bool Whether it is.
+	 */
+	private static function linked( string $root, string $place ): bool {
+		$parts  = explode( '/', $place );
+		$count  = count( $parts );
+		$prefix = $root;
+		for ( $i = 0; $i < $count; $i++ ) {
+			$prefix .= '/' . $parts[ $i ];
+			if ( is_link( $prefix ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -101,12 +175,30 @@ final class Skills {
 		return array_merge(
 			...array_map(
 				static fn ( string $skill ): array => array_merge(
-					...array_map( static fn ( string $folder ): array => self::compare( self::tree( "{$kit}/{$skill}" ), self::tree( "{$root}/{$folder}/{$skill}" ), "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ), self::FOLDERS )
+					...array_map( static fn ( string $folder ): array => self::differs( "{$kit}/{$skill}", "{$root}/{$folder}/{$skill}", "{$folder}/{$skill}", "no coincide con la skill {$skill} del kit; ejecute snippet-app skills:sync" ), self::FOLDERS )
 				),
 				$skills
 			),
-			...array_map( static fn ( string $skill ): array => self::compare( self::tree( "{$root}/" . self::AGENTS . "/{$skill}" ), self::tree( "{$root}/" . self::FOLDERS[1] . "/{$skill}" ), self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute make skills-sync" ), $own )
+			...array_map( static fn ( string $skill ): array => self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute make skills-sync" ), $own )
 		);
+	}
+
+	/**
+	 * Where a copy of a skill is not the one it should be, or that it cannot
+	 * be read: check goes on with the rest instead of stopping.
+	 *
+	 * @param string $expected The skill it should be.
+	 * @param string $actual   The copy.
+	 * @param string $place    Where the copy is, relative to the app.
+	 * @param string $message  What to say if they differ.
+	 * @return list<Diagnostic> The problem, if there is one.
+	 */
+	private static function differs( string $expected, string $actual, string $place, string $message ): array {
+		try {
+			return self::compare( self::tree( $expected ), self::tree( $actual ), $place, $message );
+		} catch ( \RuntimeException $e ) {
+			return array( new Diagnostic( $place, 1, $e->getMessage() . ', o un enlace sale de la skill' ) );
+		}
 	}
 
 	/**
@@ -132,10 +224,11 @@ final class Skills {
 	}
 
 	/**
-	 * The files of a skill.
+	 * The files of a skill, which must be readable and inside.
 	 *
 	 * @param string $dir The skill.
 	 * @return array<string, string> Path relative to it => contents, none if it does not exist.
+	 * @throws \RuntimeException If a file cannot be read or leaves the skill.
 	 */
 	private static function tree( string $dir ): array {
 		/**
@@ -143,8 +236,18 @@ final class Skills {
 		 *
 		 * @var array<string> $paths
 		 */
-		$paths = is_dir( $dir ) ? iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) : array();
-		return array_combine( array_map( static fn ( string $path ): string => substr( $path, strlen( $dir ) + 1 ), $paths ), array_map( static fn ( string $path ): string => Files::read( $path ), $paths ) );
+		$paths = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
+		$count = count( $paths );
+		$files = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$relative = substr( $paths[ $i ], strlen( $dir ) + 1 );
+			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $paths[ $i ] );
+			if ( false === $contents ) {
+				throw new \RuntimeException( "no se puede leer {$paths[ $i ]}" );
+			}
+			$files[ $relative ] = $contents;
+		}
+		return $files;
 	}
 
 	/**
@@ -160,57 +263,5 @@ final class Skills {
 		$differ = array_keys( array_diff_assoc( $expected, $actual ) + array_diff_assoc( $actual, $expected ) );
 		sort( $differ, SORT_STRING );
 		return array() === $differ ? array() : array( new Diagnostic( "{$place}/{$differ[0]}", 1, $message ) );
-	}
-
-	/**
-	 * Where a skill is written before it takes its place: beside it, hidden.
-	 *
-	 * @param string $place Its place, relative to the app.
-	 * @return string The other, relative to the app.
-	 */
-	private static function staged( string $place ): string {
-		return dirname( $place ) . '/.' . basename( $place ) . '.tmp';
-	}
-
-	/**
-	 * Writes the files of a skill into a directory, empty first.
-	 *
-	 * @param string                $dir  The directory.
-	 * @param array<string, string> $tree The files, by their path relative to it.
-	 * @return bool Whether every one was written.
-	 */
-	private static function write( string $dir, array $tree ): bool {
-		Disk::remove( $dir );
-		$written = array_map( static fn ( string $file, string $text ): bool => Disk::put( "{$dir}/{$file}", $text ), array_keys( $tree ), $tree );
-		return array() === array_filter( $written, static fn ( bool $done ): bool => ! $done );
-	}
-
-	/**
-	 * Puts a written skill in its place, unless it is there already: when
-	 * one folder is the other through a link, both places are one, and the
-	 * first swap took the written skill.
-	 *
-	 * @param string $root  The app.
-	 * @param string $place Its place, relative to the app.
-	 */
-	private static function swap( string $root, string $place ): void {
-		if ( is_dir( $root . '/' . self::staged( $place ) ) ) {
-			self::replace( $root, $place );
-		}
-	}
-
-	/**
-	 * Puts a written skill in its place, and removes the one that was there.
-	 *
-	 * @param string $root  The app.
-	 * @param string $place Its place, relative to the app.
-	 */
-	private static function replace( string $root, string $place ): void {
-		$old = $root . '/' . dirname( $place ) . '/.' . basename( $place ) . '.old';
-		Disk::remove( $old );
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A place with nothing in it has nothing to move away.
-		@rename( "{$root}/{$place}", $old );
-		rename( $root . '/' . self::staged( $place ), "{$root}/{$place}" );
-		Disk::remove( $old );
 	}
 }

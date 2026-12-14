@@ -173,12 +173,15 @@ final class WorkflowPolicyTest extends TestCase {
 		}
 		preg_match( '/^    needs: \[(.*)\]$/m', $jobs['verify'], $needs );
 		$this->assertSame( array( 'wordpress' ), explode( ', ', $needs[1] ?? '' ) );
-		foreach ( array( 'actions/download-artifact', 'scripts/coverage-rebase.php', 'phpcov merge --php build/coverage/lines.cov', 'phpcov merge --php build/coverage/paths.cov', 'coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli --min=lines:98,methods:98 || status=1', 'coverage-gate.php build/coverage/paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches || status=1', 'coverage-gate.php build/coverage/lines.cov --min=lines:98,methods:98 || status=1', 'coverage-gate.php build/coverage/paths.cov --metrics=lines,methods,branches,paths --min=lines:98,methods:98,branches:95,paths:0 || status=1', 'exit "$status"' ) as $step ) {
+		foreach ( array( 'actions/download-artifact', 'scripts/coverage-rebase.php', 'phpcov merge --php build/coverage/lines.cov', 'phpcov merge --php build/coverage/paths.cov', 'coverage-gate.php build/coverage/unit.cov --only=src/Build,src/Manifest,src/Cli --min=lines:98,methods:98 || status=1', 'coverage-gate.php build/coverage/paths/unit.cov --only=src/Build,src/Manifest --metrics=lines,methods,branches || status=1', 'coverage-gate.php build/coverage/lines.cov --min=lines:98,methods:98 || status=1', 'coverage-gate.php build/coverage/paths.cov --metrics=lines,branches,paths --min=lines:98,branches:95,paths:0 || status=1', 'exit "$status"' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['verify'], "verify: {$step}" );
 		}
 		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', 'infection', 'scripts/mutation.php', 'check-public' ) as $gate ) {
 			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
 		}
+		// The baseline of the named mutants runs every suite on the checkout,
+		// and Infection mutates src/ in place, which can leave files behind.
+		$this->assertLessThan( (int) strpos( $jobs['verify'], 'vendor/bin/infection' ), (int) strpos( $jobs['verify'], 'php scripts/mutation.php' ), 'los mutantes con nombre van antes que Infection' );
 		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );
 		$this->assertStringContainsString( 'zizmorcore/zizmor-action', $jobs['workflows'] );
 		foreach ( array( 'cd build/consumer', '../../bin/snippet-app init ', 'args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml', "online-audits: false\n          inputs: build/consumer\n          config: build/consumer/.github/zizmor.yml\n" ) as $step ) {

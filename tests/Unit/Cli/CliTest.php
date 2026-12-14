@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
+use SnippetAppKit\Cli\Disk;
 use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 use SnippetAppKit\Tests\Support\FakePlugin;
@@ -119,6 +120,22 @@ final class CliTest extends TestCase {
 	private static function packer_says( string $root ): string {
 		$manifest = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
 		return implode( '', array_map( static fn ( Diagnostic $problem ): string => $problem->format() . "\n", Packer::pack( $root, $manifest )[1] ) );
+	}
+
+	/**
+	 * Writes the manifest with one bundle like the first for each output, and
+	 * says what the packer says.
+	 *
+	 * @param string       $root    The app.
+	 * @param list<string> $outputs The outputs.
+	 * @return string The diagnostics, one per line.
+	 */
+	private static function with_outputs( string $root, array $outputs ): string {
+		$manifest            = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		$first               = (array) ( (array) $manifest['bundles'] )[0];
+		$manifest['bundles'] = array_map( static fn ( string $output ): array => array( 'output' => $output ) + $first, $outputs );
+		file_put_contents( $root . '/snippet-app.json', (string) json_encode( $manifest ) );
+		return self::packer_says( $root );
 	}
 
 	/**
@@ -276,6 +293,131 @@ final class CliTest extends TestCase {
 	}
 
 	/**
+	 * R-2.5.4: an output that leaves the project, or that would overwrite a
+	 * source, is a diagnostic and nothing is written; so is a snippets
+	 * directory outside the project.
+	 */
+	public function test_paths_confined(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "../fuera.php"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+		$this->assertFileDoesNotExist( dirname( $root ) . '/fuera.php' );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "src/Eje/App.php"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: está dentro de source, y sobrescribiría una fuente\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "."', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: no es un fichero, sino el directorio del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "assets/css/app.css"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "CHANGELOG.md"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: sobrescribe un fichero del proyecto que no es un bundle\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		symlink( $root . '/snippets', $root . '/alias' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-ayuda.php"', '"output": "alias/eje-app.php"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-ayuda.php"', '"output": "snippets/eje-app.php/otro.php"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: está dentro de la salida de /bundles/0/output, y no son dos ficheros\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		// The other order: the child is declared first.
+		file_put_contents( $root . '/snippet-app.json', str_replace( array( '"output": "snippets/eje-app.php"', '"output": "snippets/eje-ayuda.php"' ), array( '"output": "snippets/eje-app.php/otro.php"', '"output": "snippets/eje-app.php"' ), $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1/output: contiene la salida de /bundles/0/output, y no son dos ficheros\n" ), self::cli( array( 'bundle' ), $root ) );
+
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"dir": "snippets"', '"dir": "../fuera"', $manifest ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/snippets/dir: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'sync-snippets' ), $root, true ) );
+	}
+
+	/**
+	 * R-2.5.4: the manifest itself has to be a file of the project.
+	 */
+	public function test_manifest_confined(): void {
+		$root    = TempDir::create();
+		$outside = TempDir::project( array( 'snippet-app.json' => '{}' ) );
+		symlink( $outside . '/snippet-app.json', $root . '/snippet-app.json' );
+		$this->assertSame(
+			array( 1, '', "snippet-app.json:1: sale del proyecto con un enlace; tiene que ser un fichero del proyecto\n" ),
+			self::cli( array( 'bundle' ), $root )
+		);
+	}
+
+	/**
+	 * R-2.5.4, R-4.2.6: an asset folder that is a link out of the project is a
+	 * diagnostic, and its files are not embedded.
+	 */
+	public function test_assets_confined(): void {
+		$root    = self::eje();
+		$outside = TempDir::project( array( 'x.css' => 'body{}' ) );
+		Disk::remove( $root . '/assets/css' );
+		symlink( $outside, $root . '/assets/css' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "assets/css:1: sale del proyecto con un enlace\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+
+		$root = self::eje();
+		unlink( $root . '/assets/css/app.css' );
+		file_put_contents( $outside . '/x.css', 'body{secreto}' );
+		symlink( $outside . '/x.css', $root . '/assets/css/app.css' );
+		$manifest           = (array) json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true );
+		[ $bundles, $said ] = Packer::pack( $root, $manifest );
+		$this->assertStringContainsString( 'assets/css/app.css:1: sale del proyecto con un enlace', implode( "\n", array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $said ) ) );
+		$this->assertStringNotContainsString( 'secreto', $bundles['snippets/eje-app.php'] );
+	}
+
+	/**
+	 * R-2.5.4: an html bundle whose page leaves the project is a diagnostic,
+	 * and the file outside is not read into a bundle.
+	 */
+	public function test_html_paths_confined(): void {
+		$root    = self::eje();
+		$outside = $root . '-fuera.html';
+		file_put_contents( $outside, '<p>secreto</p>' );
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"html": "assets/help/index.html"', '"html": "../' . basename( $outside ) . '"', $manifest ) );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1: nombra un fichero que sale del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+		foreach ( self::files( $root ) as $content ) {
+			$this->assertStringNotContainsString( 'secreto', $content );
+		}
+		unlink( $outside );
+	}
+
+	/**
+	 * R-2.5.4: an output of the packer that leaves the project is not written,
+	 * even if the packer says nothing of it.
+	 */
+	public function test_an_unsafe_output_is_not_written(): void {
+		$root   = self::eje();
+		$pack   = static fn (): array => array( array( '../fuera.php' => "<?php\n" ), array() );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "../fuera.php:1: sale del proyecto, o no es una ruta relativa\n" ), self::cli( array( 'bundle' ), $root, false, $pack ) );
+		$this->assertSame( $before, self::files( $root ) );
+		$this->assertFileDoesNotExist( dirname( $root ) . '/fuera.php' );
+	}
+
+	/**
+	 * R-2.5.4: an output that is an existing directory is a diagnostic, and
+	 * nothing is written, deleted or left as a temporary.
+	 */
+	public function test_output_that_is_a_directory(): void {
+		$root = self::eje();
+		Disk::remove( $root . '/snippets/eje-app.php' );
+		mkdir( $root . '/snippets/eje-app.php' );
+		file_put_contents( $root . '/snippets/eje-app.php/keep.txt', 'keep' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippets/eje-app.php:1: no se puede poner un fichero sobre un directorio\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
 	 * R-2.5.3, R-2.5.4: with problems in the sources, `bundle` and `bundle
 	 * --check` print them all and write nothing.
 	 */
@@ -289,6 +431,84 @@ final class CliTest extends TestCase {
 		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle' ), $root ) );
 		$this->assertSame( array( 1, '', $says ), self::cli( array( 'bundle', '--check' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: outputs are checked against each other and against what the
+	 * manifest reads, whatever their order: a repeated output names the first
+	 * one, an output inside another names it, and every problem is said.
+	 */
+	public function test_outputs_against_each_other(): void {
+		$root = self::eje();
+		$says = self::with_outputs( $root, array( 'snippets/a.php', 'snippets/a.php', 'snippets/a.php' ) );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: está dentro de la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d', 'snippets/d/x.php' ) ) );
+		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: contiene la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d/x.php', 'snippets/d' ) ) );
+		$this->assertStringNotContainsString( 'que no es el de los bundles', self::with_outputs( $root, array( 'assets2/a.php' ) ), 'a name that only starts like a directory is not in it' );
+	}
+
+	/**
+	 * R-2.5.4, R-4.6.2: the images of an html bundle that is not the first
+	 * one protect their directory from every output.
+	 */
+	public function test_images_protect_their_directory(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		$manifest = str_replace( '"images": "assets/help/img"', '"images": "docs/img"', $manifest );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "docs/img/x.php"', $manifest ) );
+		$this->assertStringContainsString( "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n", self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: a changelog outside the project is a diagnostic at its first
+	 * line, and the bundle has no version.
+	 */
+	public function test_changelog_outside(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"changelog": "CHANGELOG.md"', '"changelog": "../CHANGELOG.md"', $manifest ) );
+		$this->assertStringContainsString( "../CHANGELOG.md:1: sale del proyecto, o no es una ruta relativa\n", self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-4.2.6: every asset of a folder is read, past a file of another type
+	 * and past one that cannot be: each one that leaves is named.
+	 */
+	public function test_assets_past_other_files(): void {
+		$root = self::eje();
+		file_put_contents( $root . '/assets/css/0-notas.txt', 'no es css' );
+		$outside = TempDir::project(
+			array(
+				'a.css' => 'a',
+				'b.css' => 'b',
+			)
+		);
+		symlink( $outside . '/a.css', $root . '/assets/css/1-a.css' );
+		symlink( $outside . '/b.css', $root . '/assets/css/1-b.css' );
+		$says = self::packer_says( $root );
+		$this->assertStringContainsString( "assets/css/1-a.css:1: sale del proyecto con un enlace\nassets/css/1-b.css:1: sale del proyecto con un enlace\n", $says );
+	}
+
+	/**
+	 * R-4.6.2: images next to the page, at the project root, protect no
+	 * output: the root holds every output.
+	 */
+	public function test_images_at_the_root_protect_nothing(): void {
+		$root     = self::eje();
+		$manifest = (string) file_get_contents( $root . '/snippet-app.json' );
+		file_put_contents( $root . '/snippet-app.json', str_replace( '"images": "assets/help/img"', '"images": "."', $manifest ) );
+		$this->assertStringNotContainsString( 'que no es el de los bundles', self::packer_says( $root ) );
+	}
+
+	/**
+	 * R-2.5.4: a bundle that fails leaves no directory that staging made.
+	 */
+	public function test_a_failed_bundle_leaves_no_new_directory(): void {
+		$root = self::eje();
+		$pack = static fn (): array => array( array( 'nuevo/dir/x.php' => "<?php\nfunction (\n" ), array() );
+		$this->assertSame( 1, self::cli( array( 'bundle' ), $root, pack: $pack )[0] );
+		$this->assertFileDoesNotExist( $root . '/nuevo' );
 	}
 
 	/**
@@ -313,16 +533,20 @@ final class CliTest extends TestCase {
 	}
 
 	/**
-	 * R-2.5.4: a bundle that cannot be written is a diagnostic, and the others
-	 * are not written either.
+	 * R-2.5.4: a folder that cannot be written is a diagnostic for each bundle,
+	 * and the files that were there are left as they were.
 	 */
 	public function test_unwritable(): void {
 		$root = self::eje();
 		file_put_contents( $root . '/snippets/eje-app.php', 'viejo' );
-		mkdir( $root . '/snippets/eje-ayuda.php.tmp' );
 		$before = self::files( $root );
-		$this->assertSame( array( 1, '', "snippets/eje-ayuda.php:1: no se pudo escribir\n" ), self::cli( array( 'bundle' ), $root ) );
-		$this->assertSame( $before, self::files( $root ) );
+		chmod( $root . '/snippets', 0555 );
+		try {
+			$this->assertSame( array( 1, '', "snippets/eje-app.php:1: no se pudo escribir\nsnippets/eje-ayuda.php:1: no se pudo escribir\n" ), self::cli( array( 'bundle' ), $root ) );
+			$this->assertSame( $before, self::files( $root ) );
+		} finally {
+			chmod( $root . '/snippets', 0755 );
+		}
 	}
 
 	/**

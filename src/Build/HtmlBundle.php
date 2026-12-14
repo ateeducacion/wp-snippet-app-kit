@@ -44,18 +44,27 @@ final class HtmlBundle {
 	 * @return array{string, list<Diagnostic>} The bundle, and the problems.
 	 */
 	public static function build( string $root, string $header, string $html, string $images, string $getter, string $space ): array {
-		$images = Files::normal( $images );
-		$page   = Files::read( $root . '/' . $html );
+		$declared = $images;
+		$folder   = Files::confined( $root, $images );
+		$images   = Files::normal( $images );
+		$page     = Files::read( Files::confined( $root, $html ) );
 		// Only its images: the directory may be the page's own, or the root.
-		$files = array_filter( Files::names( $root . '/' . $images ), static fn ( string $file ): bool => '' !== self::type( $file ) );
+		$files = array_filter( '' === $folder ? array() : Files::names( $folder ), static fn ( string $file ): bool => '' !== self::type( $file ) );
 		preg_match_all( self::SOURCE, $page, $sources, PREG_OFFSET_CAPTURE | PREG_SET_ORDER );
 		$used     = array_map( static fn ( array $source ): string => self::resolve( $html, $source[1][0] ), $sources );
 		$inlined  = preg_replace_callback(
 			self::SOURCE,
-			static fn ( array $source ): string => 'src="data:' . self::type( $source[1] ) . ';base64,' . base64_encode( Files::read( $root . '/' . self::resolve( $html, $source[1] ) ) ) . '"', // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data: URI of an image, not code.
+			static fn ( array $source ): string => self::inline( $root, $html, $source ),
 			$page
 		);
 		$problems = array_merge(
+			self::outside(
+				$root,
+				array(
+					'html'   => $html,
+					'images' => $declared,
+				)
+			),
 			self::emptiness( $html, $page ),
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
@@ -139,11 +148,43 @@ final class HtmlBundle {
 	private static function image( string $root, string $html, string $images, string $page, array $source, string $path ): ?Diagnostic {
 		$line = self::line( $page, $source[0][1] );
 		return match ( true ) {
+			'' === Files::confined( $root, $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que sale del proyecto' ),
 			str_starts_with( $source[1][0], '/' ), Files::normal( dirname( $path ) ) !== $images => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no está en ' . $images ),
 			'' === self::type( $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no termina en .webp, .png ni .jpg' ),
 			! is_file( $root . '/' . $path ) => new Diagnostic( $html, $line, 'usa `' . $source[1][0] . '`, que no existe' ),
 			default => null,
 		};
+	}
+
+	/**
+	 * A `src` attribute as the bundle carries it: inlined if the image is in
+	 * the project, and as it was if it is not.
+	 *
+	 * @param string               $root   Absolute path of the project.
+	 * @param string               $html   Path of the page.
+	 * @param array{string,string} $source The `src` attribute and the value of the image.
+	 * @return string The attribute.
+	 */
+	private static function inline( string $root, string $html, array $source ): string {
+		$path = Files::confined( $root, self::resolve( $html, $source[1] ) );
+		$text = Files::contents( $path );
+		return '' === $path || false === $text
+			? $source[0]
+			: 'src="data:' . self::type( $source[1] ) . ';base64,' . base64_encode( $text ) . '"'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data: URI of an image, not code.
+	}
+
+	/**
+	 * The problem of each path of the bundle that leaves the project.
+	 *
+	 * @param string                $root  Absolute path of the project.
+	 * @param array<string, string> $paths Its paths, by their manifest key.
+	 * @return list<Diagnostic> One for each.
+	 */
+	private static function outside( string $root, array $paths ): array {
+		return array_map(
+			static fn ( string $key ): Diagnostic => new Diagnostic( $paths[ $key ], 1, 'sale del proyecto, o no es una ruta relativa' ),
+			array_keys( array_filter( $paths, static fn ( string $path ): bool => '' === Files::confined( $root, $path ) ) )
+		);
 	}
 
 	/**
