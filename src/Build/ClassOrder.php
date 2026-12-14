@@ -29,7 +29,10 @@ final class ClassOrder {
 	 */
 	public static function late( array $units ): array {
 		$classes = array_merge( array(), ...array_map( static fn ( string $path, string $code ): array => self::declared( $path, $code ), array_keys( $units ), $units ) );
-		$firsts  = array_flip( array_reverse( array_map( static fn ( array $declared ): string => $declared[0], $classes ), true ) );
+		$firsts  = array();
+		foreach ( $classes as $i => $declared ) {
+			$firsts[ $declared[0] ] ??= $i;
+		}
 		return array_values(
 			array_map(
 				static fn ( array $declared ): Diagnostic => new Diagnostic( $declared[2], $declared[3], 'la clase `' . $declared[4] . '` extiende `' . $declared[1][1] . '`, que el bundle declara más abajo, en ' . $classes[ $firsts[ $declared[1][0] ] ][2] . ':' . $classes[ $firsts[ $declared[1][0] ] ][3] . '; dentro de su guarda PHP ya no adelanta esa declaración y el snippet pararía el sitio con «Class not found», así que `' . $declared[1][1] . '` tiene que ir antes, en load-order.php o en su unidad' ),

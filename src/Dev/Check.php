@@ -38,30 +38,20 @@ final class Check {
 	 * @return array{list<string>, bool} The lines, and whether it failed.
 	 */
 	public static function run( Plugin $plugin, array $check, string $prefix ): array {
-		$loaded   = array_merge(
-			array(),
-			...array_map(
-				static fn ( string $kind ): array => array_map( static fn ( string $name ): array => array( self::KINDS[ $kind ] . ' ' . $name, self::exists( $plugin, $kind, $name ) ), $check[ $kind ] ?? array() ),
-				array_keys( self::KINDS )
-			)
-		);
-		$verdicts = $plugin->verdicts( strtoupper( $prefix ) );
-		$failed   = count( array_filter( array_column( $loaded, 1 ), static fn ( bool $exists ): bool => ! $exists ) ) + count( array_filter( array_column( $verdicts, 1 ), static fn ( string $problem ): bool => '' !== $problem ) );
-		$lines    = array_merge(
-			array_map( static fn ( array $item ): string => self::first_pass( $item ), $loaded ),
-			array_map( static fn ( array $verdict ): string => self::verdict( $verdict ), $verdicts )
-		);
+		$lines  = array();
+		$failed = 0;
+		foreach ( self::KINDS as $kind => $label ) {
+			foreach ( $check[ $kind ] ?? array() as $name ) {
+				$exists  = self::exists( $plugin, $kind, $name );
+				$lines[] = ( $exists ? '✓' : '✗' ) . ' Primera pasada: ' . $label . ' ' . $name;
+				$failed += $exists ? 0 : 1;
+			}
+		}
+		foreach ( $plugin->verdicts( strtoupper( $prefix ) ) as $verdict ) {
+			$lines[] = self::verdict( $verdict );
+			$failed += '' === $verdict[1] ? 0 : 1;
+		}
 		return 0 === $failed ? array( $lines, false ) : array( array( ...$lines, sprintf( 'Fallan %d comprobación(es) de las de arriba.', $failed ) ), true );
-	}
-
-	/**
-	 * One line of the first pass.
-	 *
-	 * @param array{string, bool} $item What was checked: name, and whether it exists.
-	 * @return string The line.
-	 */
-	private static function first_pass( array $item ): string {
-		return ( $item[1] ? '✓' : '✗' ) . ' Primera pasada: ' . $item[0];
 	}
 
 	/**

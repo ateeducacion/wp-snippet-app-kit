@@ -210,8 +210,8 @@ const MUTANTS = array(
 		'name'   => 'dos clases con el mismo nombre corto pasan por buenas',
 		'breaks' => 'R-4.4.1',
 		'file'   => 'src/Build/ShortNames.php',
-		'from'   => 'array_diff_key( $names, array_flip( $firsts ) )',
-		'to'     => 'array()',
+		'from'   => 'if ( $short_firsts[ $declaration[1] ] !== $i ) {',
+		'to'     => 'if ( false ) {',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\ShortNamesTest::test_repeated', 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_repeated_names_and_outputs' ),
 	),
 	array(
