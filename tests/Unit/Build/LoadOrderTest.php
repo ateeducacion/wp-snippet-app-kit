@@ -7,6 +7,7 @@
 
 namespace SnippetAppKit\Tests\Unit\Build;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Build\LoadOrder;
 use SnippetAppKit\Manifest\Diagnostic;
@@ -101,64 +102,118 @@ final class LoadOrderTest extends TestCase {
 	}
 
 	/**
-	 * An entry built at run time has no line of its own: line 1.
+	 * R-4.1.1, ADR-0018: the short form, a final comma and comments are the
+	 * same literal list.
 	 */
-	public function test_entry_without_literal(): void {
-		$this->assertSame(
-			array( array(), array( 'src/Evt/load-order.php:1: `B.php` no existe o no se puede leer' ) ),
-			self::read( array( 'load-order.php' => "<?php\nreturn array( 'B' . '.php' );\n" ) )
+	public function test_literal_forms(): void {
+		$files = array(
+			'load-order.php' => "<?php\n// el orden\nreturn [ 'B.php', /* luego */ 'A.php', ];\n",
+			'A.php'          => '<?php',
+			'B.php'          => '<?php',
 		);
+		$this->assertSame( array( array( 'B.php', 'A.php' ), array() ), self::read( $files ) );
+		$this->assertSame( array( array(), array() ), self::read( array( 'load-order.php' => "<?php\nreturn array();\n" ) ) );
 	}
 
 	/**
-	 * Something that is not a list of strings.
+	 * R-4.1.1, ADR-0018: a single-quoted string decodes its two escapes; a
+	 * double-quoted one is read as written, and one with a backslash is
+	 * refused, because PHP reads escapes in it that the kit does not.
 	 */
-	public function test_not_a_list(): void {
+	public function test_quotes(): void {
 		$this->assertSame(
-			array( array( 'A.php' ), array( 'src/Evt/load-order.php:1: tiene que devolver una lista de rutas' ) ),
+			array( array( "It's.php", 'A.php' ), array() ),
 			self::read(
 				array(
-					'load-order.php' => "<?php\nreturn array( 'A.php', 2 );\n",
+					'load-order.php' => "<?php\nreturn array( 'It\\'s.php', \"A.php\" );\n",
+					"It's.php"       => '<?php',
 					'A.php'          => '<?php',
 				)
 			)
 		);
 		$this->assertSame(
-			array( array( 'A.php' ), array( 'src/Evt/load-order.php:1: tiene que devolver una lista de rutas' ) ),
-			self::read(
-				array(
-					'load-order.php' => "<?php\nreturn array( 'x' => 'A.php' );\n",
-					'A.php'          => '<?php',
-				)
-			)
+			array( array(), array( 'src/Evt/load-order.php:2: tiene comillas dobles con `\\`; use comillas simples' ) ),
+			self::read( array( 'load-order.php' => "<?php\nreturn array( \"A\\n.php\" );\n" ) )
 		);
 	}
 
 	/**
-	 * A load order that cannot be loaded is one diagnostic, with the line PHP gives.
+	 * R-4.1.1, ADR-0018: any token outside the literal list is a diagnostic on
+	 * its line, and nothing is a unit.
+	 *
+	 * @param string $code  Its load-order.php.
+	 * @param int    $line  Line of the first token that is not part of the list.
+	 * @param string $token That token.
+	 */
+	#[DataProvider( 'not_literals' )]
+	public function test_not_a_literal( string $code, int $line, string $token ): void {
+		$this->assertSame(
+			array( array(), array( "src/Evt/load-order.php:{$line}: tiene que ser una lista literal; aquí hay `{$token}`" ) ),
+			self::read( array( 'load-order.php' => $code ) )
+		);
+	}
+
+	/**
+	 * Cases of test_not_a_literal.
+	 *
+	 * @return array<string, array{string, int, string}> Name => code, line and token.
+	 */
+	public static function not_literals(): array {
+		return array(
+			'not PHP at all'    => array( "hola\n", 1, 'hola' ),
+			'no return'         => array( "<?php\necho 1;\n", 2, 'echo' ),
+			'not an array'      => array( "<?php\nreturn 'A.php';\n", 2, "'A.php'" ),
+			'built at run time' => array( "<?php\nreturn array( __DIR__ . '/A.php' );\n", 2, '__DIR__' ),
+			'a key'             => array( "<?php\nreturn array( 'x' => 'A.php' );\n", 2, '=>' ),
+			'not a string'      => array( "<?php\nreturn array( 2 );\n", 2, '2' ),
+			'a sum'             => array( "<?php\nreturn array( 'A' + 1 );\n", 2, '+' ),
+			'no semicolon'      => array( "<?php\nreturn array() ?>\n", 2, '?>' ),
+			'code after'        => array( "<?php\nreturn array();\necho 1;\n", 3, 'echo' ),
+			'close tag'         => array( "<?php\nreturn array();\n?>\n", 3, '?>' ),
+		);
+	}
+
+	/**
+	 * R-4.1.1: a file with no token at all is no list either.
+	 */
+	public function test_empty_file(): void {
+		$this->assertSame(
+			array( array(), array( 'src/Evt/load-order.php:1: tiene que ser una lista literal' ) ),
+			self::read( array( 'load-order.php' => '' ) )
+		);
+	}
+
+	/**
+	 * R-2.5.1: PHP that does not parse is a diagnostic with the line the
+	 * parser gives.
+	 */
+	public function test_invalid_php(): void {
+		$root        = TempDir::project( array( 'src/Evt/load-order.php' => "<?php\nreturn array(\n" ) );
+		$diagnostics = LoadOrder::read( $root, 'src/Evt', self::IGNORE )[1];
+		$this->assertCount( 1, $diagnostics );
+		$this->assertSame( 'src/Evt/load-order.php', $diagnostics[0]->path );
+		$this->assertSame( 3, $diagnostics[0]->location );
+		$this->assertStringStartsWith( 'no es PHP válido: ', $diagnostics[0]->message );
+		$this->assertNotSame( 'no es PHP válido: ', $diagnostics[0]->message, 'lleva el mensaje del analizador' );
+	}
+
+	/**
+	 * A missing load order is one diagnostic.
 	 */
 	public function test_cannot_load(): void {
-		$this->assertSame( array( array(), array( 'src/Evt/load-order.php:1: no se puede cargar: no existe' ) ), self::read( array() ) );
-		$this->assertSame(
-			array( array(), array( 'src/Evt/load-order.php:1: no se puede cargar: no devuelve un array' ) ),
-			self::read( array( 'load-order.php' => "<?php\nreturn 'A.php';\n" ) )
-		);
-		$this->assertSame(
-			array( array(), array( 'src/Evt/load-order.php:3: no se puede cargar: roto' ) ),
-			self::read( array( 'load-order.php' => "<?php\n\nthrow new \\RuntimeException( 'roto' );\n" ) )
-		);
+		$this->assertSame( array( array(), array( 'src/Evt/load-order.php:1: no existe' ) ), self::read( array() ) );
 	}
 
 	/**
-	 * The line of an error is the same whatever path leads to the project:
-	 * `require` reports the real path (R-2.4.1).
+	 * The line of a diagnostic is the same whatever path leads to the project
+	 * (R-2.4.1).
 	 */
 	public function test_cannot_load_through_a_link(): void {
-		$root = TempDir::project( array( 'src/Evt/load-order.php' => "<?php\n\nthrow new \\RuntimeException( 'roto' );\n" ) );
+		$root = TempDir::project( array( 'src/Evt/load-order.php' => "<?php\nreturn array(\n'B' . '.php' );\n" ) );
 		$link = TempDir::create() . '/enlace';
 		symlink( $root, $link );
 		foreach ( array( $link, $root . '/src/../' ) as $path ) {
-			$this->assertSame( 'src/Evt/load-order.php:3: no se puede cargar: roto', LoadOrder::read( $path, 'src/Evt', self::IGNORE )[1][0]->format() );
+			$this->assertSame( 'src/Evt/load-order.php:3: tiene que ser una lista literal; aquí hay `.`', LoadOrder::read( $path, 'src/Evt', self::IGNORE )[1][0]->format() );
 		}
 	}
 

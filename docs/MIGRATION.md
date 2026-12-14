@@ -127,6 +127,12 @@ prioridad, las etiquetas y el estado quedaron igual.
 Si `bundle` falla, cada diagnóstico dice fichero, línea y qué hacer. Lo más
 habitual es algo que el empaquetador propio dejaba pasar sin avisar (R-4.1.3).
 
+`load-order.php` no se ejecuta: el kit lo lee como lista literal (ADR-0018).
+Si el diagnóstico dice `tiene que ser una lista literal; aquí hay …`,
+escríbalo como una lista de cadenas, `return array( 'A.php', 'B.php' );` o
+`return [ 'A.php', 'B.php' ];`, en el mismo orden; su `bootstrap.php` no cambia
+y lo sigue cargando.
+
 Cuando los bundles cuadren, borre el empaquetador propio (en el piloto,
 `build/pack-snippet.php`) y busque quién lo nombra (`git grep -n pack-snippet`):
 en el piloto quedaban comentarios en `src/`, una ADR y `AGENTS.md`.

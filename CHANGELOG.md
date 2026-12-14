@@ -31,6 +31,10 @@ conviene saber antes de actualizar.
   paquete apuntan a GitHub, para que funcionen sin `docs/`.
   `docs/inventario-empaquetadores.md` queda marcado como instantánea del
   2026-12-08.
+- El empaquetador ya no ejecuta `load-order.php`: lo lee como lista literal,
+  `array( 'A.php', … )` o `[ 'A.php', … ]` (ADR-0018). Un aplicativo cuyo
+  fichero no sea una lista de cadenas deja de construir hasta que lo
+  reescriba; `docs/MIGRATION.md` dice cómo, y su `bootstrap.php` no cambia.
 - `make/common.mk` fija las herramientas de Node: `WP_ENV` es ahora
   `npx @wordpress/env@11.3.0`, la misma versión que el CI, y `make playground`
   usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
