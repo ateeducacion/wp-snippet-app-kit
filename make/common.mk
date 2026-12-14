@@ -3,17 +3,20 @@
 # which then defines it without make warning about a second recipe (R-8.2).
 # Written for GNU Make 3.81, the one macOS ships, and later.
 
-# The mount and the ports of wp-env come from the manifest and nowhere else
-# (R-8.4). PHP reads it, because every app already needs PHP, and each value
-# in its own call so that one with spaces stays one value; the recipes quote
-# it. `provision` is a list, so a script path with spaces cannot be one.
-snippet_app_manifest_value = $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo is_array($$m) ? (string) ($$m$(1) ?? "") : "";')
+# The mount, the ports and the source come from the manifest and nowhere else
+# (R-8.4). PHP reads it, because every app already needs PHP: one start reads
+# and checks it once and prints every value as a make assignment, joined by a
+# marker no project path has, so a value with spaces stays one value. The
+# recipes quote it. `provision` is a list, so a script path with spaces cannot
+# be one.
+define snippet_app_newline
 
-APP_MOUNT := $(call snippet_app_manifest_value,["wp_env"]["mount"])
-APP_PORT := $(call snippet_app_manifest_value,["wp_env"]["port"])
-APP_TESTS_PORT := $(call snippet_app_manifest_value,["wp_env"]["tests_port"])
-APP_SOURCE := $(call snippet_app_manifest_value,["source"])
-APP_PROVISION := $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo is_array($$m) ? implode(" ", (array) ($$m["provision"] ?? array())) : "";')
+
+endef
+
+snippet_app_manifest = $(subst __snippet_app__,$(snippet_app_newline),$(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); $$m = is_array($$m) ? $$m : array(); $$e = is_array($$m["wp_env"] ?? null) ? $$m["wp_env"] : array(); $$v = array("APP_MOUNT" => (string) ($$e["mount"] ?? ""), "APP_PORT" => (string) ($$e["port"] ?? ""), "APP_TESTS_PORT" => (string) ($$e["tests_port"] ?? ""), "APP_SOURCE" => (string) ($$m["source"] ?? ""), "APP_PROVISION" => implode(" ", (array) ($$m["provision"] ?? array()))); $$l = array(); foreach ($$v as $$n => $$x) { $$l[] = $$n . " := " . $$x; } echo implode("__snippet_app__", $$l);'))
+
+$(eval $(snippet_app_manifest))
 
 # The Node tools, pinned here and nowhere else: ci.yml repeats the wp-env one
 # and NodeToolsTest fails if they differ. Dependabot does not see npx, so
