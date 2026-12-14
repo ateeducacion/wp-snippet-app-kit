@@ -134,7 +134,8 @@ y usa `/`. Los del manifiesto usan `snippet-app.json:/puntero/json: mensaje`.
 
 **R-2.5.2** Los códigos de salida **DEBEN** ser estos: `0` sin errores; `1`
 problemas en la entrada del proyecto (manifiesto, fuentes, bundles
-desactualizados, comprobaciones); `2` uso incorrecto (subcomando u opción
+desactualizados, comprobaciones) o del entorno que impiden la operación (el
+bloqueo del proyecto); `2` uso incorrecto (subcomando u opción
 desconocidos, subcomando que necesita WordPress fuera de él); `3` error interno
 (una postcondición de R-4.5.4 rota).
 *Prueba:* `tests/Cli/CliProcessTest.php`.

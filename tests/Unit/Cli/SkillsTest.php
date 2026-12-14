@@ -242,9 +242,10 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
-	 * R-11.3, R-2.5.4: a skill of the kit that cannot be read stops the sync
-	 * before anything is written: no temporary directory is left, and the
-	 * skills and files that were there stay as they were.
+	 * R-11.3, R-2.5.2, R-2.5.4: a skill of the kit that cannot be read is a
+	 * diagnostic, as in `skills:check`, and stops the sync before anything is
+	 * written: no temporary directory is left, and the skills and files that
+	 * were there stay as they were.
 	 */
 	public function test_sync_reads_every_skill_before_writing(): void {
 		$root   = TempDir::project(
@@ -262,10 +263,11 @@ final class SkillsTest extends TestCase {
 				$this->assertSame( array(), Skills::sync( $root, $kit ) );
 				return;
 			}
-			Skills::sync( $root, $kit );
-			$this->fail( 'an unreadable skill throws' );
-		} catch ( \RuntimeException $e ) {
-			$this->assertStringContainsString( 'no se puede leer', $e->getMessage() );
+			$problems = Skills::sync( $root, $kit );
+			$this->assertCount( 2, $problems, 'uno en cada carpeta' );
+			foreach ( $problems as $problem ) {
+				$this->assertStringContainsString( 'no se puede leer', $problem->format() );
+			}
 			$this->assertSame( $before, TempDir::files( $root ) );
 		} finally {
 			chmod( $kit . '/uno/references/z.md', 0644 );

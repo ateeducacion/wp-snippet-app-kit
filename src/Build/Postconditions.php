@@ -71,11 +71,11 @@ final class Postconditions {
 	 * @param string|null $prefix As for check().
 	 * @param string      $space  As for check().
 	 * @return string The bundle.
-	 * @throws \RuntimeException If a postcondition fails.
+	 * @throws InternalFailure If a postcondition fails.
 	 */
 	public static function enforce( string $output, string $bundle, string $header, ?string $prefix, string $space ): string {
 		$failures = self::check( $bundle, $header, $prefix, $space );
-		return array() === $failures ? $bundle : throw new \RuntimeException( $output . ': ' . implode( '; ', $failures ) );
+		return array() === $failures ? $bundle : throw new InternalFailure( $output . ': ' . implode( '; ', $failures ) );
 	}
 
 	/**

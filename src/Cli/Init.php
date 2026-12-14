@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace SnippetAppKit\Cli;
 
 use SnippetAppKit\Build\Files;
+use SnippetAppKit\Build\InternalFailure;
 use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 
@@ -109,11 +110,11 @@ final class Init {
 	 *
 	 * @param string $file Its path under TEMPLATES.
 	 * @return string Its contents.
-	 * @throws \RuntimeException If it cannot be read.
+	 * @throws InternalFailure If it cannot be read.
 	 */
 	private static function template( string $file ): string {
 		$text = Files::contents( self::TEMPLATES . "/{$file}" );
-		return false === $text ? throw new \RuntimeException( "no se puede leer la plantilla {$file}" ) : $text;
+		return false === $text ? throw new InternalFailure( "no se puede leer la plantilla {$file}" ) : $text;
 	}
 
 	/**

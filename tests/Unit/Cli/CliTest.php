@@ -11,6 +11,7 @@ namespace SnippetAppKit\Tests\Unit\Cli;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\InternalFailure;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
 use SnippetAppKit\Cli\Disk;
@@ -105,10 +106,10 @@ final class CliTest extends TestCase {
 	 * A packer whose bundle breaks a postcondition, which no input reaches
 	 * (R-4.5.4).
 	 *
-	 * @throws \RuntimeException Always, as Postconditions::enforce() does.
+	 * @throws InternalFailure Always, as Postconditions::enforce() does.
 	 */
 	private static function broken(): never {
-		throw new \RuntimeException( 'snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)' );
+		throw new InternalFailure( 'snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)' );
 	}
 
 	/**
