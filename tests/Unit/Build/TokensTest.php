@@ -33,4 +33,17 @@ final class TokensTest extends TestCase {
 		$this->assertSame( ';', $tokens[ Tokens::find( $tokens, 0, ';' ) ]->text );
 		$this->assertTrue( $tokens[ Tokens::find( $tokens, 0, ';' ) - 1 ]->is( T_VARIABLE ) );
 	}
+
+	/**
+	 * The previous code token is the last one with text: whitespace and
+	 * comments between it and the index are skipped.
+	 */
+	public function test_previous_skips_what_is_not_code(): void {
+		$tokens = Tokens::parse( "<?php\n\$a; // c\n\$b;" );
+		$index  = 0;
+		while ( '$b' !== $tokens[ $index ]->text ) {
+			++$index;
+		}
+		$this->assertSame( ';', $tokens[ Tokens::previous( $tokens, $index ) ]->text );
+	}
 }

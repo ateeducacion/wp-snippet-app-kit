@@ -47,6 +47,7 @@ final class CommentStripperTest extends TestCase {
 			'R-4.3.5 two comments, then a space'     => array( '$x = new/*a*//*b*/ Foo();', '$x = new Foo();' ),
 			'a comment with a newline glues nothing' => array( "\$x = new/*a\n*/Foo();", "\$x = new\nFoo();" ),
 			'R-4.3.5 nothing glues after a newline'  => array( "\$a = 1;\n/* c */\$b = 2;", "\$a = 1;\n\$b = 2;" ),
+			'R-4.3.5 two comments at the end glue nothing' => array( '$a = 1;/*a*//*b*/', '$a = 1;' ),
 		);
 	}
 

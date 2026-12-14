@@ -842,10 +842,13 @@ sustituye a los de la
 
 ### 13.1 Cobertura
 
-**R-13.1.1** La cobertura de líneas y la de métodos de `src/`, medidas con
-PCOV y con Xdebug sobre la unión de las suites, **DEBEN** llegar cada una al
-98 % del total. Las de `src/Build/` y `src/Manifest/`, el código puro que
-produce los bundles, **DEBEN** ser del 100 %.
+**R-13.1.1** La cobertura de líneas de `src/`, medida con PCOV y con Xdebug
+sobre la unión de las suites, y la de métodos, medida con PCOV, **DEBEN**
+llegar cada una al 98 % del total. La de métodos no se fija con Xdebug: cuando
+el informe trae ramas, php-code-coverage mide cada método por sus ramas y no
+por sus líneas, así que cuenta menos métodos cubiertos con el mismo código
+ejecutado (ADR-0017, adenda). Las de `src/Build/` y `src/Manifest/`, el código
+puro que produce los bundles, **DEBEN** ser del 100 %.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 **R-13.1.2** La cobertura de ramas de `src/`, medida con Xdebug

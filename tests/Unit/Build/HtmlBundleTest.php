@@ -187,4 +187,14 @@ final class HtmlBundleTest extends TestCase {
 		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array() )[1] );
 		$this->assertSame( array( 'help/index.html:1: no existe o está vacío' ), self::build( array( 'help/index.html' => " \n" ) )[1] );
 	}
+
+	/**
+	 * R-4.6.2: an image that is not there keeps its `src` attribute as it was
+	 * written, quotes included, and is named as a problem.
+	 */
+	public function test_a_missing_image_keeps_its_attribute(): void {
+		[ $bundle, $diagnostics ] = self::build( array( 'help/index.html' => "<img src=\"img/missing.png\">\n" ) );
+		$this->assertStringContainsString( '<img src="img/missing.png">', $bundle );
+		$this->assertSame( array( 'help/index.html:1: usa `img/missing.png`, que no existe' ), $diagnostics );
+	}
 }
