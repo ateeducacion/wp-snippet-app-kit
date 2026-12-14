@@ -1,7 +1,7 @@
 ---
 id: ADR-0018
 title: "El empaquetador lee load-order.php como lista literal, sin ejecutarlo"
-status: Propuesta
+status: Aceptada
 date: 2026-12-13
 related:
   issues: [33]
@@ -18,8 +18,8 @@ ai_assistance:
 
 ## Estado
 
-Propuesta. Necesita la aprobación explícita de quien mantiene el kit antes
-de mezclarse y antes de implementarla (issue #33).
+Aceptada. Aprobada por quien mantiene el kit el 2026-12-14, cuando ya estaba
+implementada en el PR #47 (issue #33).
 
 ## Contexto
 

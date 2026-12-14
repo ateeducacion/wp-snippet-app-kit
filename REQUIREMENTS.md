@@ -852,8 +852,9 @@ puro que produce los bundles, **DEBEN** ser del 100 %.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 
 **R-13.1.2** La cobertura de ramas de `src/`, medida con Xdebug
-(`--path-coverage`) en un job aparte, **DEBE** llegar al 95 % del total, y la
-de `src/Build/` y `src/Manifest/` al 100 %. La de caminos se informa en el
+(`--path-coverage`) en la verificación completa (main, ejecución manual y
+publicación) y no en cada PR (ADR-0020), **DEBE** llegar al 95 % del total, y
+la de `src/Build/` y `src/Manifest/` al 100 %. La de caminos se informa en el
 registro de CI y no bloquea. Una rama inalcanzable se refactoriza, no se
 excluye.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
@@ -865,7 +866,8 @@ costumbre. La cobertura **DEBE** ser la unión de las suites que ejecutan
 hace hoy `make coverage` en los aplicativos, y se une a las demás con
 `phpcov merge`. La suite de WordPress **DEBE** usar el mismo PHPUnit del kit,
 porque `phpcov merge` solo une informes de la misma versión de
-php-code-coverage.
+php-code-coverage. El informe de caminos se une solo en la verificación
+completa: en el PR, WordPress mide líneas y no caminos (ADR-0020).
 *Prueba:* `tests/Infra/CoverageGateTest.php` (falla una unidad por debajo de
 cada mínimo y con un informe al 99,9 % cuando el mínimo es el 100 %) y
 `tests/Infra/WorkflowPolicyTest.php`, que fija los mínimos de `ci.yml`.
@@ -876,7 +878,8 @@ omitidos, incompletos o arriesgados, y PHPUnit **DEBE** fallar con ellos.
 
 **R-13.1.5** La suite `unit` sola **DEBE** llegar a los mínimos de R-13.1.1 en
 `src/Build/`, `src/Manifest/` y `src/Cli/` (R-2.3.3), y cubrir el 100 % de las
-líneas, los métodos y las ramas de `src/Build/` y `src/Manifest/`. La CLI no
+líneas y los métodos de `src/Build/` y `src/Manifest/` con PCOV, y el 100 % de
+sus ramas en la verificación completa con Xdebug (ADR-0020). La CLI no
 llama a WordPress: `sync-snippets` delega en `src/Dev/`.
 *Prueba:* `tests/Infra/CoverageGateTest.php` y el job `verify` de `ci.yml`.
 

@@ -20,6 +20,11 @@ conviene saber antes de actualizar.
 
 ### Cambiado
 
+- **La cobertura de ramas y caminos de Xdebug sale de cada PR** (ADR-0020).
+  Corre en la verificación completa: en `main`, a mano y al publicar una
+  versión. El PR conserva PCOV (98 % de líneas y métodos, y 100 % de líneas y
+  métodos en `src/Build` y `src/Manifest`), Infection y los mutantes con
+  nombre. Ningún umbral baja; una regresión de ramas se ve al mezclar.
 - **Un snippet con condición ya no se da por inactivo** (R-6.6). El modelo
   de Code Snippets 4.2.0 llama inactivo a un snippet condicional porque su
   condición puede no cumplirse ahora; el kit lee la columna `active`, que

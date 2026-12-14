@@ -145,6 +145,10 @@ CI pasa además la cobertura (98 % de líneas y de métodos, 95 % de ramas y el
 Infection (MSI del 95 % y del 98 % sobre el código cubierto) y los mutantes con
 nombre, todos muertos
 ([ADR-0017](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md)).
+La cobertura de ramas y caminos, que necesita Xdebug y cuesta minutos, corre
+en la verificación completa: en `main`, a mano con
+`gh workflow run ci.yml --ref <rama>` y al publicar una versión, no en cada PR
+([ADR-0020](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0020-cobertura-de-ramas-en-main.md)).
 
 ### Cada job de CI en local
 
@@ -156,7 +160,7 @@ correrlos y qué no se puede reproducir.
 |---|---|
 | `matrix`, `golden` | Cada PHP de la matriz, de 8.3 a 8.6. Con el que se tenga instalado basta para `vendor/bin/phpunit --testsuite=unit,cli` y `--testsuite=golden`; los demás, con la imagen `php:8.x-cli` de Docker. |
 | `verify`: lint y publicación | Nada más: `composer lint` y `composer check-public`. Con `SNIPPET_APP_PUBLIC_RULES` se aplican también las reglas privadas, que solo tiene quien mantiene el kit. |
-| `verify`: cobertura | PHP 8.3 con PCOV y con Xdebug, porque PCOV mide líneas y métodos y Xdebug ramas y caminos. `composer install` no los trae. Las dos puertas de `src/` entero necesitan además los informes de la suite `wordpress`; sin ellos, solo se pueden comprobar las dos de la suite unit. |
+| `verify`: cobertura | En el PR, PHP 8.3 con PCOV: líneas y métodos. La verificación completa (main, manual o publicación) añade Xdebug para ramas y caminos. `composer install` no trae ninguno. Las puertas de `src/` entero necesitan además los informes de la suite `wordpress`; sin ellos, solo se pueden comprobar las de la suite unit. |
 | `verify`: Infection y mutantes con nombre | PCOV o Xdebug. La suite `wordpress` tiene sus propios mutantes con nombre, que corren en wp-env (`scripts/mutation.php --wordpress`). |
 | `wordpress` | Docker, Node 22 (con Node 26, wp-env deja el plugin a medio descomprimir y sale con 0, [ADR-0008](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0008-la-suite-wordpress-corre-en-wp-env.md)) y `npx`, que baja la versión de wp-env que fija `make/common.mk`. Cada versión de Code Snippets de la matriz se elige con un `.wp-env.override.json`, que no se versiona, y wp-env se arranca con `--xdebug=coverage`. |
 | `consumers` | Acceso a los repositorios de los aplicativos; el privado, además, su token. No tiene sentido en local: compila el `main` de cada aplicativo con el kit del checkout. |
