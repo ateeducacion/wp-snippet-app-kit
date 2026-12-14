@@ -48,6 +48,11 @@ final class CommonMkTest extends TestCase {
 	private const WP_CLI = 'run cli --env-cwd=wp-content/eje-dev wp ';
 
 	/**
+	 * The same, as `make -n` prints it, before the shell removes the quotes.
+	 */
+	private const WP_CLI_RECIPE = 'run cli --env-cwd="wp-content/eje-dev" wp ';
+
+	/**
 	 * What `make up` prints when every step works.
 	 */
 	private const UP = array(
@@ -94,8 +99,8 @@ final class CommonMkTest extends TestCase {
 		'check-bundles'        => 'Comprueba el manifiesto, que los bundles están al día y .wp-env.json',
 		'check'                => 'Ejecuta lint, phpmd, check-bundles, check-skills, las comprobaciones del aplicativo y los tests',
 		'playground'           => 'Arranca WordPress Playground local (sin Docker) con el repo montado',
-		'skills-sync'          => 'Iguala .claude/skills/ con las canónicas de .agents/skills/',
-		'check-skills'         => 'Comprueba que las dos copias de las skills son iguales',
+		'skills-sync'          => 'Sincroniza las skills del kit y las canónicas del aplicativo',
+		'check-skills'         => 'Comprueba que las copias de las skills son las canónicas',
 	);
 
 	/**
@@ -165,7 +170,7 @@ final class CommonMkTest extends TestCase {
 				'node_modules/a/a.php' => "<?php\n",
 			)
 		);
-		$wp      = 'npx @wordpress/env@11.3.0 ' . self::WP_CLI;
+		$wp      = 'npx @wordpress/env@11.3.0 ' . self::WP_CLI_RECIPE;
 		$recipes = array(
 			array( array( 'install' ), self::lines( 'composer install', 'if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi' ) ),
 			array( array( 'bundle' ), self::lines( 'vendor/bin/snippet-app bundle' ) ),
@@ -185,8 +190,8 @@ final class CommonMkTest extends TestCase {
 				array( 'coverage' ),
 				self::lines(
 					'npx @wordpress/env@11.3.0 start --xdebug=coverage',
-					'npx @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/eje-dev ./vendor/bin/phpunit \\',
-					'--coverage-filter src/Eje --coverage-text --coverage-clover coverage.xml; \\',
+					'npx @wordpress/env@11.3.0 run tests-cli --env-cwd="wp-content/eje-dev" ./vendor/bin/phpunit \\',
+					'--coverage-filter "src/Eje" --coverage-text --coverage-clover coverage.xml; \\',
 					'ESTADO=$?; \\',
 					'[ -n "$CI" ] || npx @wordpress/env@11.3.0 start > /dev/null; \\',
 					'exit $ESTADO'
@@ -201,7 +206,7 @@ final class CommonMkTest extends TestCase {
 				self::lines(
 					'npx @wp-playground/cli@3.1.54 server \\',
 					'--blueprint=blueprint-local.json \\',
-					'--mount=.:/wordpress/wp-content/eje-dev \\',
+					'--mount=".:/wordpress/wp-content/eje-dev" \\',
 					'--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \\',
 					'--login'
 				),
@@ -267,6 +272,17 @@ final class CommonMkTest extends TestCase {
 	}
 
 	/**
+	 * R-8.4: a manifest value with spaces stays one value, and the recipe
+	 * quotes it.
+	 */
+	public function test_values_with_spaces(): void {
+		$root = self::project( self::include_line() );
+		TempDir::write( $root . '/snippet-app.json', '{"wp_env": {"mount": "wp content/eje dev", "port": 8798, "tests_port": 8799}, "source": "src/Eje"}' );
+		$this->assertStringContainsString( '--env-cwd="wp content/eje dev"', self::make( $root, array(), '-n', 'test' )[1] );
+		$this->assertStringContainsString( '--coverage-filter "src/Eje"', self::make( $root, array(), '-n', 'coverage' )[1] );
+	}
+
+	/**
 	 * R-8.1: FILE= runs the class the file declares and FILTER= narrows it.
 	 */
 	public function test_test_filter(): void {
@@ -297,7 +313,7 @@ final class CommonMkTest extends TestCase {
 	public function test_check(): void {
 		$root   = self::project( "SNIPPET_APP_CHECK = check-public\n" . self::include_line() . "check-public:\n\tnode scripts/check-public.mjs\n" );
 		$out    = self::make( $root, array(), '-n', 'check' )[1];
-		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'Skills: las dos copias coinciden.', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@11.3.0 run tests-cli' ) );
+		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'vendor/bin/snippet-app skills:check', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@11.3.0 run tests-cli' ) );
 		$sorted = $places;
 		sort( $sorted );
 		$this->assertNotContains( false, $places );
@@ -305,24 +321,14 @@ final class CommonMkTest extends TestCase {
 	}
 
 	/**
-	 * R-8.1: the canonical skills are copied into .claude/skills/, and the
-	 * check names each one that differs.
+	 * R-8.1: both skills targets are the CLI's, which is the only
+	 * implementation; it never deletes the app's own skills.
 	 */
 	public function test_skills(): void {
 		$root = self::project( self::include_line() );
-		$this->assertSame( array( 0, "Skills sincronizadas: 0\n", '' ), self::make( $root, array(), 'skills-sync' ) );
-		$this->assertSame( array( 0, "Skills: las dos copias coinciden.\n", '' ), self::make( $root, array(), 'check-skills' ) );
-
-		TempDir::write( $root . '/.agents/skills/a/SKILL.md', "a\n" );
-		TempDir::write( $root . '/.agents/skills/b/SKILL.md', "b\n" );
-		$this->assertSame( array( 0, "Skills sincronizadas: 2\n", '' ), self::make( $root, array(), 'skills-sync' ) );
-		$this->assertSame( "b\n", file_get_contents( $root . '/.claude/skills/b/SKILL.md' ) );
-		$this->assertSame( array( 0, "Skills: las dos copias coinciden.\n", '' ), self::make( $root, array(), 'check-skills' ) );
-
-		TempDir::write( $root . '/.claude/skills/a/SKILL.md', "otra\n" );
-		TempDir::write( $root . '/.claude/skills/c/SKILL.md', "c\n" );
-		list( $code, $out ) = self::make( $root, array(), 'check-skills' );
-		$this->assertSame( array( 2, self::lines( 'Skills: a no coincide entre .agents/ y .claude/.', 'Skills: c está en una carpeta y no en la otra.', 'Ejecute: make skills-sync' ) ), array( $code, $out ) );
+		$this->assertSame( array( 0, "[snippet-app] skills:sync\n", '' ), self::make( $root, array(), 'skills-sync', 'SNIPPET_APP=snippet-app' ) );
+		$this->assertSame( array( 0, "[snippet-app] skills:check\n", '' ), self::make( $root, array(), 'check-skills', 'SNIPPET_APP=snippet-app' ) );
+		$this->assertStringNotContainsString( 'rm -rf .claude', (string) file_get_contents( self::KIT . '/make/common.mk' ) );
 	}
 
 	/**
