@@ -6,7 +6,7 @@ date: 2026-12-08
 related:
   issues: [39]
   prs: []
-  adrs: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019]
+  adrs: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0005, ADR-0006, ADR-0007, ADR-0008, ADR-0009, ADR-0010, ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0015, ADR-0016, ADR-0017, ADR-0018, ADR-0019, ADR-0020]
 supersedes: []
 superseded_by: []
 ai_assistance:
@@ -49,3 +49,4 @@ como está, con su enlace a la que la reemplaza.
 | [ADR-0017](ADR-0017-umbrales-de-cobertura-y-mutacion-medidos.md) | Umbrales de cobertura y mutación medidos, en vez del cien por cien en todo | Aceptada |
 | [ADR-0018](ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md) | El empaquetador lee load-order.php como lista literal, sin ejecutarlo | Propuesta |
 | [ADR-0019](ADR-0019-confinamiento-entornos-y-bloqueo.md) | El confinamiento es al directorio que se lee, y Windows nativo no se prueba | Propuesta |
+| [ADR-0020](ADR-0020-cobertura-de-ramas-en-main.md) | La cobertura de ramas y caminos de Xdebug se mide en main, no en cada PR | Propuesta |
