@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace SnippetAppKit\Tests\Make;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Tests\Support\Pinned;
 use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -170,11 +171,11 @@ final class CommonMkTest extends TestCase {
 				'node_modules/a/a.php' => "<?php\n",
 			)
 		);
-		$wp      = 'npx @wordpress/env@11.3.0 ' . self::WP_CLI_RECIPE;
+		$wp      = 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' ' . self::WP_CLI_RECIPE;
 		$recipes = array(
 			array( array( 'install' ), self::lines( 'composer install', 'if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi' ) ),
 			array( array( 'bundle' ), self::lines( 'vendor/bin/snippet-app bundle' ) ),
-			array( array( 'down' ), self::lines( 'npx @wordpress/env@11.3.0 stop' ) ),
+			array( array( 'down' ), self::lines( 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' stop' ) ),
 			array( array( 'lint' ), self::lines( './vendor/bin/phpcs' ) ),
 			array( array( 'fix' ), self::lines( './vendor/bin/phpcbf || [ $? -eq 1 ]' ) ),
 			array( array( 'check-bundles' ), self::lines( 'vendor/bin/snippet-app check' ) ),
@@ -189,11 +190,11 @@ final class CommonMkTest extends TestCase {
 			array(
 				array( 'coverage' ),
 				self::lines(
-					'npx @wordpress/env@11.3.0 start --xdebug=coverage',
-					'npx @wordpress/env@11.3.0 run tests-cli --env-cwd="wp-content/eje-dev" ./vendor/bin/phpunit \\',
+					'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' start --xdebug=coverage',
+					'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' run tests-cli --env-cwd="wp-content/eje-dev" ./vendor/bin/phpunit \\',
 					'--coverage-filter "src/Eje" --coverage-text --coverage-clover coverage.xml; \\',
 					'ESTADO=$?; \\',
-					'[ -n "$CI" ] || npx @wordpress/env@11.3.0 start > /dev/null; \\',
+					'[ -n "$CI" ] || npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' start > /dev/null; \\',
 					'exit $ESTADO'
 				),
 			),
@@ -204,7 +205,7 @@ final class CommonMkTest extends TestCase {
 			array(
 				array( 'playground' ),
 				self::lines(
-					'npx @wp-playground/cli@3.1.54 server \\',
+					'npx @wp-playground/cli@' . Pinned::version( 'PLAYGROUND_CLI_VERSION' ) . ' server \\',
 					'--blueprint=blueprint-local.json \\',
 					'--mount=".:/wordpress/wp-content/eje-dev" \\',
 					'--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \\',
@@ -313,7 +314,7 @@ final class CommonMkTest extends TestCase {
 	public function test_check(): void {
 		$root   = self::project( "SNIPPET_APP_CHECK = check-public\n" . self::include_line() . "check-public:\n\tnode scripts/check-public.mjs\n" );
 		$out    = self::make( $root, array(), '-n', 'check' )[1];
-		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'vendor/bin/snippet-app skills:check', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@11.3.0 run tests-cli' ) );
+		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'vendor/bin/snippet-app skills:check', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' run tests-cli' ) );
 		$sorted = $places;
 		sort( $sorted );
 		$this->assertNotContains( false, $places );
@@ -365,8 +366,8 @@ final class CommonMkTest extends TestCase {
 		$root     = self::project( $template, array( 'bin/composer' => "#!/bin/sh\n" . $composer . "\n" ) );
 		chmod( $root . '/bin/composer', 0755 );
 		list( $code, $out ) = self::make( $root, array(), '-n', 'down' );
-		$this->assertSame( array( 0, self::lines( 'composer install', 'npx @wordpress/env@11.3.0 stop' ) ), array( $code, $out ) );
+		$this->assertSame( array( 0, self::lines( 'composer install', 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' stop' ) ), array( $code, $out ) );
 		$this->assertSame( "install\n", file_get_contents( $root . '/composer.log' ) );
-		$this->assertSame( array( 0, self::lines( 'npx @wordpress/env@11.3.0 stop' ), '' ), self::make( $root, array(), '-n', 'down' ) );
+		$this->assertSame( array( 0, self::lines( 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' stop' ), '' ), self::make( $root, array(), '-n', 'down' ) );
 	}
 }
