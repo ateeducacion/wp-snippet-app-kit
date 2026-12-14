@@ -18,7 +18,8 @@ use SnippetAppKit\Build\Files;
  *
  * @phpstan-import-type Stored from Plugin
  * @phpstan-import-type Fields from Plugin
- * @phpstan-type Result array{file: string, name: string, id: int, status: string, active: bool, error: string, reactivated: bool}
+ * @phpstan-type Result array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool}
+ * @phpstan-type Line array{file: string, name: string, id: int, status: string, active: bool, error: string, reactivated: bool}
  */
 final class Sync {
 
@@ -29,13 +30,22 @@ final class Sync {
 	public const LOCKED = 'El snippet está bloqueado en Code Snippets y su código difiere del repositorio; desbloquéelo para poder actualizarlo.';
 
 	/**
+	 * What happened to a snippet: saved as a new one, saved again, left as it
+	 * was, or not synced.
+	 */
+	public const CREATED   = 'created';
+	public const UPDATED   = 'updated';
+	public const UNCHANGED = 'unchanged';
+	public const ERROR     = 'error';
+
+	/**
 	 * Syncs every `*.php` of a directory, each on its own: a problem in one
 	 * does not undo the others (R-6.8).
 	 *
 	 * @param Plugin $plugin Code Snippets.
 	 * @param string $dir    `snippets.dir`, absolute.
 	 * @param string $tag    `snippets.tag`.
-	 * @return list<Result> What happened to each file, by name.
+	 * @return list<Line> What happened to each file, by name.
 	 */
 	public static function run( Plugin $plugin, string $dir, string $tag ): array {
 		$snippets = $plugin->snippets();
@@ -71,12 +81,12 @@ final class Sync {
 	 * @param array{name: string, desc: string, scope: string, priority: int} $header  Its header.
 	 * @param string|false                                                    $code    Its code, as stored, or false.
 	 * @param string                                                          $tag     `snippets.tag`.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @return Result The result.
 	 */
 	private static function snippet( Plugin $plugin, array $stored, array $clashes, array $header, string|false $code, string $tag ): array {
 		return match ( true ) {
-			false === $code => self::result( '', 0, 'error', false, 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.' ),
-			1 !== preg_match( '//u', $code ) => self::result( '', 0, 'error', false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
+			false === $code => self::result( '', 0, self::ERROR, false, 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.' ),
+			1 !== preg_match( '//u', $code ) => self::result( '', 0, self::ERROR, false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
 			default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
 		};
 	}
@@ -130,7 +140,7 @@ final class Sync {
 	 * @param array{name: string, desc: string, scope: string, priority: int} $header  Its header.
 	 * @param string                                                          $code   Its code, as stored.
 	 * @param string                                                          $tag    `snippets.tag`.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @return Result The result.
 	 */
 	private static function header( Plugin $plugin, array $stored, array $clashes, array $header, string $code, string $tag ): array {
 		$fields = array(
@@ -142,10 +152,10 @@ final class Sync {
 			'priority' => $header['priority'],
 		);
 		return match ( true ) {
-			'' === $header['name'] => self::result( '', 0, 'error', false, 'Falta la cabecera "Snippet Name:" en el fichero.' ),
-			isset( $clashes[ $header['name'] ] ) => self::result( $header['name'], 0, 'error', false, $clashes[ $header['name'] ] ),
+			'' === $header['name'] => self::result( '', 0, self::ERROR, false, 'Falta la cabecera "Snippet Name:" en el fichero.' ),
+			isset( $clashes[ $header['name'] ] ) => self::result( $header['name'], 0, self::ERROR, false, $clashes[ $header['name'] ] ),
 			isset( $stored[ $header['name'] ] ) => self::existing( $plugin, $stored[ $header['name'] ], $fields ),
-			default => self::saved( $plugin, $fields, null, 'created' ),
+			default => self::saved( $plugin, $fields, null, self::CREATED ),
 		};
 	}
 
@@ -157,14 +167,14 @@ final class Sync {
 	 * @param Plugin $plugin  Code Snippets.
 	 * @param Stored $current The stored snippet.
 	 * @param Fields $fields  The managed fields from the file.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @return Result The result.
 	 */
 	private static function existing( Plugin $plugin, array $current, array $fields ): array {
 		$same = hash_equals( self::fingerprint( $current ), self::fingerprint( $fields ) );
 		return match ( true ) {
 			$same => self::unchanged( $plugin, $current ),
-			self::locked_out( $current, $fields ) => self::result( $current['name'], $current['id'], 'error', $current['active'], self::LOCKED ),
-			default => self::saved( $plugin, $fields, $current['id'], 'updated' ),
+			self::locked_out( $current, $fields ) => self::result( $current['name'], $current['id'], self::ERROR, $current['active'], self::LOCKED ),
+			default => self::saved( $plugin, $fields, $current['id'], self::UPDATED ),
 		};
 	}
 
@@ -196,14 +206,14 @@ final class Sync {
 	 *
 	 * @param Plugin $plugin  Code Snippets.
 	 * @param Stored $current The stored snippet.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @return Result The result.
 	 */
 	private static function unchanged( Plugin $plugin, array $current ): array {
 		if ( $current['active'] ) {
-			return self::result( $current['name'], $current['id'], 'unchanged', true, '' );
+			return self::result( $current['name'], $current['id'], self::UNCHANGED, true, '' );
 		}
 		[ $active, $error ] = self::activate( $plugin, $current['id'], $current['code'] );
-		return self::result( $current['name'], $current['id'], 'unchanged', $active, $error, $active );
+		return self::result( $current['name'], $current['id'], self::UNCHANGED, $active, $error, $active );
 	}
 
 	/**
@@ -212,13 +222,13 @@ final class Sync {
 	 * @param Plugin   $plugin Code Snippets.
 	 * @param Fields   $fields The managed fields from the file.
 	 * @param int|null $id     The stored snippet, or null for a new one.
-	 * @param string   $status `created` or `updated`.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @param string   $status Sync::CREATED or Sync::UPDATED.
+	 * @return Result The result.
 	 */
 	private static function saved( Plugin $plugin, array $fields, ?int $id, string $status ): array {
 		$saved = $plugin->save( $fields, $id );
 		if ( 0 === $saved ) {
-			return self::result( $fields['name'], 0, 'error', false, 'No se pudo guardar el snippet en la base de datos.' );
+			return self::result( $fields['name'], 0, self::ERROR, false, 'No se pudo guardar el snippet en la base de datos.' );
 		}
 		// Activating an active snippet updates no row, which Code Snippets reports as a failure.
 		[ $active, $error ] = $plugin->active( $saved ) ? array( true, '' ) : self::activate( $plugin, $saved, $fields['code'] );
@@ -341,11 +351,11 @@ final class Sync {
 	 *
 	 * @param string $name        The snippet's name.
 	 * @param int    $id          Its id, or 0.
-	 * @param string $status      `created`, `updated`, `unchanged` or `error`.
+	 * @param string $status      One of the status constants.
 	 * @param bool   $active      Whether it ends active.
 	 * @param string $error       The warning or the error, or nothing.
 	 * @param bool   $reactivated Whether an unchanged snippet was activated.
-	 * @return array{name: string, id: int, status: string, active: bool, error: string, reactivated: bool} The result.
+	 * @return Result The result.
 	 */
 	private static function result( string $name, int $id, string $status, bool $active, string $error, bool $reactivated = false ): array {
 		return array(
