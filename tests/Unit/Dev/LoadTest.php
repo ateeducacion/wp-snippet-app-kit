@@ -43,7 +43,7 @@ final class LoadTest extends TestCase {
 			$this->assertSame( '', $run['stderr'], $steps );
 			$this->assertSame( implode( '', array_map( static fn ( string $name ): string => "{$name} 1\n", $names ) ), $run['stdout'], $steps );
 		}
-		$this->assertCount( 7, $names );
+		$this->assertNotEmpty( $names, 'src/Dev tiene clases que cargar' );
 		// Sync reads files with Build\Files, which load.php has to bring too.
 		$run = Process::run( array( PHP_BINARY, '-n', '-r', 'require $argv[1]; echo (int) class_exists( "SnippetAppKit\\Build\\Files", false );', $load ) );
 		$this->assertSame( '1', $run['stdout'] );

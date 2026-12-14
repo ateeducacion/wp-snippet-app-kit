@@ -43,7 +43,7 @@ final class PackageContentsTest extends TestCase {
 
 		$top = array_values( array_unique( array_map( static fn ( string $path ): string => explode( '/', $path )[0], $paths ) ) );
 		$this->assertSame( array(), array_diff( array( 'src', 'bin', 'schema', 'make', 'config', 'skills', 'templates', 'LICENSE', 'composer.json' ), $top ) );
-		$this->assertSame( array(), array_intersect( array( 'tests', 'docs', '.github', 'AGENTS.md', 'CLAUDE.md' ), $top ) );
+		$this->assertSame( array(), array_intersect( array( 'tests', 'docs', '.github', 'AGENTS.md', 'CLAUDE.md', '.claude' ), $top ) );
 		$this->assertContains( 'templates/consumer/.github/workflows/ci.yml', $paths );
 		$this->assertContains( 'bin/snippet-app', $paths );
 	}

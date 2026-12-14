@@ -46,11 +46,17 @@ final class LockTest extends TestCase {
 			$root
 		);
 		$this->assertIsResource( $process );
-		usleep( 400000 );
-		$this->assertSame( 'viejo', (string) file_get_contents( $root . '/snippets/eje-app.php' ), 'while the lock is held nothing is written' );
+		// The lock is exclusive: a second holder cannot take it while the
+		// first one has it, which is what makes the command wait. Asking
+		// flock directly does not depend on how long the child takes to
+		// start, which a sleep would.
+		$other = fopen( Lock::path( $root ), 'c' );
+		$this->assertIsResource( $other );
+		$this->assertFalse( flock( $other, LOCK_EX | LOCK_NB ), 'while the lock is held it is not taken twice' );
 		Lock::release( $lock );
 		$this->assertSame( 0, proc_close( $process ) );
 		$this->assertNotSame( 'viejo', (string) file_get_contents( $root . '/snippets/eje-app.php' ) );
+		fclose( $other );
 	}
 
 	/**

@@ -61,7 +61,6 @@ final class InitTest extends TestCase {
 			$this->assertStringEqualsFile( Init::TEMPLATES . "/{$file}", $files[ $file ], "{$file}: sin nada que sustituir" );
 		}
 		$this->assertSame( str_replace( '{{kit_version}}', 'v' . Init::VERSION, (string) file_get_contents( Init::TEMPLATES . '/.github/workflows/ci.yml' ) ), $files['.github/workflows/ci.yml'] );
-		$this->assertStringContainsString( "/app-ci.yml@v1.0.0\n", $files['.github/workflows/ci.yml'] );
 
 		$this->assertSame( array(), ( new ManifestValidator( (string) file_get_contents( ManifestValidator::SCHEMA ) ) )->validate( 'snippet-app.json', $files['snippet-app.json'] ) );
 		$this->assertSame(

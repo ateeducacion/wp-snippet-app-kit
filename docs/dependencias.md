@@ -6,6 +6,7 @@ desarrollo tiene aquí su motivo: por qué lo que ya hay no basta (R-2.2.2).
 
 | Paquete | Por qué lo existente no basta |
 |---|---|
+| `ext-posix` | `posix_mkfifo()` crea el fifo con el que se prueba que no se escribe sobre algo que no es un fichero regular (`tests/Unit/Cli/DiskTest.php`). No es un paquete, pero Composer lo declara en `require-dev` porque solo lo necesitan las pruebas. |
 | `phpunit/phpunit` | Ejecuta las suites y escribe el informe `.cov` que lee la puerta de cobertura. La 12 es la última que funciona con PHP 8.3, el mínimo del kit (ADR-0006). |
 | `phpunit/phpcov` | La suite `wordpress` corre dentro de wp-env y escribe su propio informe `.cov`. PHPUnit no une informes de varios procesos, y `phpcov merge` sí, siempre que sean de la misma versión de php-code-coverage (R-13.1.3). La 11.0.4 es la que pide PHPUnit 12 y PHP 8.3; la 12 ya exige PHP 8.4 y PHPUnit 13. |
 | `phpstan/phpstan` | `php -l` solo mira la sintaxis. PHPStan al nivel `max` comprueba los tipos de `src/`, `scripts/` y `tests/` (R-2.6.2). |

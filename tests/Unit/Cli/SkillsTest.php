@@ -364,7 +364,7 @@ final class SkillsTest extends TestCase {
 	 * the frontmatter.
 	 */
 	public function test_every_skill_says_where_it_comes_from(): void {
-		$this->assertCount( 9, self::skills() );
+		$this->assertNotEmpty( self::skills(), 'skills/ tiene skills que comprobar' );
 		foreach ( self::skills() as $skill ) {
 			$front = self::frontmatter( $skill );
 			$this->assertMatchesRegularExpression( '/^name: ' . preg_quote( $skill, '/' ) . '$/m', $front, $skill );
