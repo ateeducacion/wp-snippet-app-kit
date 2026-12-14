@@ -327,13 +327,17 @@ final class SnippetSyncTest extends TestCase {
 	}
 
 	/**
-	 * R-6.1: after the autoload, src/Dev/load.php declares nothing twice. It
-	 * runs here, under WordPress, because the adapter is compiled only here
-	 * (ADR-0008).
+	 * R-6.1: after the autoload, src/Dev/load.php declares nothing twice,
+	 * and returns the adapter. It runs here, under WordPress, because the
+	 * adapter is compiled only here (ADR-0008).
 	 */
 	public function test_load(): void {
-		require_once __DIR__ . '/../../src/Dev/load.php';
-		$this->assertTrue( class_exists( CodeSnippets::class, false ) && class_exists( Sync::class, false ) );
+		// require, not require_once: another test may have loaded it already,
+		// and require_once would return true instead of the adapter. Its own
+		// requires are require_once, so nothing is declared twice.
+		$adapter = require __DIR__ . '/../../src/Dev/load.php';
+		$this->assertInstanceOf( CodeSnippets::class, $adapter );
+		$this->assertTrue( class_exists( Sync::class, false ) );
 	}
 
 	/**
