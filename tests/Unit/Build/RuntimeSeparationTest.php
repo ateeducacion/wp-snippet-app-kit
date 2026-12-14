@@ -58,26 +58,33 @@ final class RuntimeSeparationTest extends TestCase {
 	}
 
 	/**
-	 * R-2.3.2: the pattern of their names, also where rewriting moves them
-	 * for a namespace of two segments; not either at the end of another
-	 * namespace (R-5.4).
+	 * R-2.3.2: a bundle that carries one of their names is rejected for it,
+	 * also where rewriting moves it for a namespace of two segments; not
+	 * either at the end of another namespace (R-5.4) or in a name that only
+	 * looks like theirs.
 	 */
 	public function test_development_names(): void {
-		$names = array(
-			'\\SnippetAppKit\\Cli\\X'               => 1,
-			'Acme\\Evt\\Kit\\Build\\X'              => 1,
-			'\\Acme\\Evt\\Kit\\Dev'                 => 1,
-			"'Acme\\\\Evt\\\\Kit\\\\Manifest'"      => 1,
-			'Vendor\\Acme\\Evt\\Kit\\Cli'           => 0,
-			"'Vendor\\\\Acme\\\\Evt\\\\Kit\\\\Cli'" => 0,
-			'namespace\\Acme\\Evt\\Kit\\Cli'        => 0,
-			'AcmeEvt\\Kit\\Cli'                     => 0,
-			'\\Acme\\Evt\\Kit\\Builder'             => 0,
-			'\\Acme\\Evt\\Kit\\Runtime'             => 0,
-			'Vendor\\SnippetAppKit\\Cli'            => 0,
-			"'Vendor\\\\SnippetAppKit\\\\Cli'"      => 0,
+		$header = Assembler::header( 'EVT', 'Eventos.', 'global', 15, 'Acme\\Evt', '1.0.0' );
+		$names  = array(
+			'\\SnippetAppKit\\Cli\\X'               => true,
+			'Acme\\Evt\\Kit\\Build\\X'              => true,
+			'\\Acme\\Evt\\Kit\\Dev'                 => true,
+			"'Acme\\\\Evt\\\\Kit\\\\Manifest'"      => true,
+			'Vendor\\Acme\\Evt\\Kit\\Cli'           => false,
+			"'Vendor\\\\Acme\\\\Evt\\\\Kit\\\\Cli'" => false,
+			'namespace\\Acme\\Evt\\Kit\\Cli'        => false,
+			'AcmeEvt\\Kit\\Cli'                     => false,
+			'\\Acme\\Evt\\Kit\\Builder'             => false,
+			'\\Acme\\Evt\\Kit\\Runtime'             => false,
+			'Vendor\\SnippetAppKit\\Cli'            => false,
+			"'Vendor\\\\SnippetAppKit\\\\Cli'"      => false,
 		);
-		$this->assertSame( $names, array_map( static fn ( string $name ): int|false => preg_match( Postconditions::development( 'Acme\\Evt' ), $name ), array_combine( array_keys( $names ), array_keys( $names ) ) ) );
+		foreach ( $names as $name => $named ) {
+			$bundle   = Assembler::src( $header, 'evt', array( "namespace Acme\\Evt;\n" . $name . ';' ), '', array(), 'Acme\\Evt\\App::boot' );
+			$problems = Postconditions::check( $bundle, $header, 'evt', 'Acme\\Evt' );
+			$named_in = array() !== array_filter( $problems, static fn ( string $problem ): bool => str_starts_with( $problem, 'nombra código de desarrollo del kit' ) );
+			$this->assertSame( $named, $named_in, $name );
+		}
 	}
 
 	/**
