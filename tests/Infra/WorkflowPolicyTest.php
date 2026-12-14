@@ -179,6 +179,9 @@ final class WorkflowPolicyTest extends TestCase {
 		foreach ( array( 'phpcs', 'phpmd', 'phpstan', 'coverage: pcov', 'zend_extension=xdebug', 'xdebug.mode=coverage', '--path-coverage', 'scripts/coverage-gate.php', 'infection', 'scripts/mutation.php', 'check-public' ) as $gate ) {
 			$this->assertStringContainsString( $gate, $jobs['verify'], "verify: {$gate}" );
 		}
+		// The baseline of the named mutants runs every suite on the checkout,
+		// and Infection mutates src/ in place, which can leave files behind.
+		$this->assertLessThan( (int) strpos( $jobs['verify'], 'vendor/bin/infection' ), (int) strpos( $jobs['verify'], 'php scripts/mutation.php' ), 'los mutantes con nombre van antes que Infection' );
 		$this->assertStringContainsString( 'rhysd/actionlint', $jobs['workflows'] );
 		$this->assertStringContainsString( 'zizmorcore/zizmor-action', $jobs['workflows'] );
 		foreach ( array( 'cd build/consumer', '../../bin/snippet-app init ', 'args: -color build/consumer/.github/workflows/ci.yml build/consumer/.github/workflows/dependabot-auto-merge.yml', "online-audits: false\n          inputs: build/consumer\n          config: build/consumer/.github/zizmor.yml\n" ) as $step ) {
