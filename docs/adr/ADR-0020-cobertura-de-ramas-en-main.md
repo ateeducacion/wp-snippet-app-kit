@@ -1,7 +1,7 @@
 ---
 id: ADR-0020
 title: "La cobertura de ramas y caminos de Xdebug se mide en main, no en cada PR"
-status: Propuesta
+status: Aceptada
 date: 2026-12-14
 related:
   issues: [52]
@@ -18,8 +18,9 @@ ai_assistance:
 
 ## Estado
 
-Propuesta. Necesita la aprobación de quien mantiene el kit: cambia cuándo se
-aplica un mínimo ya aprobado, no su valor.
+Aceptada. Aprobada por quien mantiene el kit el 2026-12-14, en la revisión que
+pide completar el PR #55. Cambia cuándo se aplica un mínimo ya aprobado, no su
+valor.
 
 ## Contexto
 
@@ -123,17 +124,24 @@ PR?
 
 ## Decisión
 
-Se propone la **opción 2**:
+Se acepta la **opción 2**:
 
 - El job `verify` del PR conserva las suites con PCOV, la puerta de líneas y
-  métodos (global y el 100 % de `src/Build`, `src/Manifest` y `src/Cli`), los
-  mutantes con nombre e Infection.
+  métodos (98 % global de `src/`; 98 % agregado de `src/Build`, `src/Manifest`
+  y `src/Cli` en la suite unit; 100 % de líneas y métodos de `src/Build` y
+  `src/Manifest`), los mutantes con nombre e Infection.
 - La ejecución con Xdebug y `--path-coverage`, la puerta de ramas al 95 %, los
-  caminos informativos y el 100 % de ramas de `src/Build` y `src/Manifest` se
-  ejecutan en `main` tras mezclar y en una ejecución programada (y a mano
-  cuando se investigue una caída), no en cada PR.
-- Nada más cambia: ni los umbrales, ni los mutantes, ni la suite `wordpress`,
-  que sigue corriendo en cada PR con su cobertura de líneas.
+  caminos informativos y el 100 % de líneas, métodos y ramas de `src/Build` y
+  `src/Manifest` medido con Xdebug se ejecutan en la verificación completa: en
+  `main` tras mezclar, en una ejecución manual (`workflow_dispatch`, que puede
+  apuntar a una rama de PR) y en la publicación de una versión, no en cada PR.
+- No hay ejecución programada: `main` ya pasa la verificación completa en cada
+  push, y repetirla sobre un commit sin cambios no mide nada nuevo.
+- La suite `wordpress` sigue corriendo en cada PR con su cobertura de líneas;
+  el paso de caminos de wp-env va con la verificación completa.
+
+Los umbrales no bajan: los 98 %, 95 %, 100 % y los de mutación de ADR-0017
+siguen siendo los mismos. Lo que cambia es dónde y cuándo se aplican.
 
 ## Consecuencias
 
@@ -146,11 +154,15 @@ Se propone la **opción 2**:
 ### Negativas
 
 - Una regresión de ramas puede entrar en main y descubrirse en el siguiente
-  push o en la ejecución programada.
+  push o en la ejecución manual.
 - Hay dos sitios donde se aplican mínimos de cobertura, y hay que saber cuál
   aplica a cada PR.
 - El 100 % de ramas de `src/Build` y `src/Manifest` deja de bloquear antes de
   mezclar.
+- Un `main` rojo no impide por sí mismo fusionar otros PR: la protección de
+  rama comprueba los checks del PR, no la salud de main. Que una regresión se
+  corrija antes de seguir mezclando es una regla del proceso, no algo que el
+  repositorio imponga solo.
 
 ### Neutras
 

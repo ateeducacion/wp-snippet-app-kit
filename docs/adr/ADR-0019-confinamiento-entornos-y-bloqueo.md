@@ -1,7 +1,7 @@
 ---
 id: ADR-0019
 title: "El confinamiento es al directorio que se lee, y Windows nativo no se prueba"
-status: Propuesta
+status: Aceptada
 date: 2026-12-14
 related:
   issues: [37]
@@ -15,6 +15,11 @@ ai_assistance:
 ---
 
 # ADR-0019: El confinamiento es al directorio que se lee, y Windows nativo no se prueba
+
+## Estado
+
+Aceptada. Aprobada por quien mantiene el kit el 2026-12-14, con la
+implementación del PR #49 (issue #37).
 
 ## Contexto
 
