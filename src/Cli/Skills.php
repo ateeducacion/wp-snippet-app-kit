@@ -39,11 +39,13 @@ final class Skills {
 	private const FOLDERS = array( self::AGENTS, '.claude/skills' );
 
 	/**
-	 * `skills:sync`: each skill of the kit, into both folders, in place of the
-	 * one there was, all or none (R-2.5.4). Each is written in a unique
-	 * temporary directory beside its place and moved over it once every one is
-	 * written. If one cannot be written, what was written goes, and so do the
-	 * folders that this run made and are still empty.
+	 * `skills:sync`: each skill of the kit and each canonical skill of the app,
+	 * into both folders, in place of the one there was, all or none (R-2.5.4).
+	 * Each is written in a unique temporary directory beside its place and
+	 * moved over it once every one is written. If one cannot be written, what
+	 * was written goes, and so do the folders that this run made and are still
+	 * empty. Nothing is deleted that this run did not write: a skill that is
+	 * only in `.claude/skills/` stays.
 	 *
 	 * @param string $root The app.
 	 * @param string $kit  The kit's skills.
@@ -55,27 +57,28 @@ final class Skills {
 		$root    = false === $real ? $root : $real;
 		$fresh   = Disk::missing( $root, array_map( static fn ( string $folder ): string => "{$root}/{$folder}", self::FOLDERS ) );
 		$targets = array();
+		$sources = array();
 		$unsafe  = array();
-		$places  = self::places( $kit );
-		$linked  = array_filter( $places, static fn ( string $place ): bool => self::linked( $root, $place ) );
+		$places  = self::places( $root, $kit );
+		$linked  = array_filter( array_keys( $places ), static fn ( string $place ): bool => self::linked( $root, $place ) );
 		if ( array() !== $linked ) {
 			return array_values( array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'pasa por un enlace, y no se escribe a través de uno; quítelo' ), $linked ) );
 		}
-		$count = count( $places );
-		for ( $i = 0; $i < $count; $i++ ) {
-			$base = Files::confined( $root, $places[ $i ] );
+		foreach ( $places as $place => $source ) {
+			$base = Files::confined( $root, $place );
 			if ( '' === $base ) {
-				$unsafe[] = $places[ $i ];
+				$unsafe[] = $place;
 				continue;
 			}
-			$targets[ $base ] = $targets[ $base ] ?? $places[ $i ];
+			$targets[ $base ] = $targets[ $base ] ?? $place;
+			$sources[ $base ] = $sources[ $base ] ?? $source;
 		}
 		if ( array() !== $unsafe ) {
 			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
 		}
 		// Every skill is read before anything is written: one that cannot be
 		// read throws while there is nothing to remove.
-		$trees    = array_map( static fn ( string $place ): array => self::tree( "{$kit}/" . basename( $place ) ), $targets );
+		$trees    = array_map( self::tree( ... ), $sources );
 		$stages   = array_map( self::stage( ... ), array_keys( $targets ), $trees );
 		$staged   = array_combine( array_keys( $targets ), array_column( $stages, 0 ) );
 		$written  = array_combine( array_keys( $targets ), array_column( $stages, 1 ) );
@@ -84,13 +87,27 @@ final class Skills {
 	}
 
 	/**
-	 * Where each skill of the kit goes, in both folders.
+	 * Where each skill goes and where it is read from.
 	 *
-	 * @param string $kit The kit's skills.
-	 * @return list<string> Their places, relative to the app.
+	 * The kit's skills go to both folders. The app's own are canonical in
+	 * `.agents/skills/`, and only the copy in `.claude/skills/` is made equal
+	 * to them, as `make skills-sync` did, without deleting anything.
+	 *
+	 * @param string $root The app.
+	 * @param string $kit  The kit's skills.
+	 * @return array<string, string> Place relative to the app => directory of the skill.
 	 */
-	private static function places( string $kit ): array {
-		return array_merge( ...array_map( static fn ( string $skill ): array => array_map( static fn ( string $folder ): string => "{$folder}/{$skill}", self::FOLDERS ), self::skills( $kit ) ) );
+	private static function places( string $root, string $kit ): array {
+		$places = array();
+		foreach ( self::skills( $kit ) as $skill ) {
+			foreach ( self::FOLDERS as $folder ) {
+				$places[ "{$folder}/{$skill}" ] = "{$kit}/{$skill}";
+			}
+		}
+		foreach ( self::skills( $root . '/' . self::AGENTS ) as $skill ) {
+			$places[ self::FOLDERS[1] . "/{$skill}" ] = $places[ self::FOLDERS[1] . "/{$skill}" ] ?? $root . '/' . self::AGENTS . "/{$skill}";
+		}
+		return $places;
 	}
 
 	/**
@@ -179,7 +196,7 @@ final class Skills {
 				),
 				$skills
 			),
-			...array_map( static fn ( string $skill ): array => self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute make skills-sync" ), $own )
+			...array_map( static fn ( string $skill ): array => self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute snippet-app skills:sync" ), $own )
 		);
 	}
 

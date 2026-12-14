@@ -40,6 +40,14 @@ conviene saber antes de actualizar.
   usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
   con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
   usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
+- **`make skills-sync` y `make check-skills` llaman a `snippet-app skills:sync`
+  y `snippet-app skills:check`**: el CLI es la única implementación. `skills:sync`
+  ya no borra `.claude/skills/`; copia las skills del kit en las dos carpetas,
+  iguala la copia de las skills propias del aplicativo con las canónicas de
+  `.agents/skills/` y no borra lo que solo está en `.claude/`. Los valores del
+  manifiesto se leen uno a uno y las recetas los entrecomillan, así que una ruta
+  con espacios funciona; la lista `provision` sigue separándose por espacios
+  (#35).
 - **La sincronización solo salta el validador de Code Snippets cuando el error
   es del propio validador y `php -l` acepta el código** (R-6.6). Un fallo de la
   base de datos, de ejecución o de compilación se informa como error y no se

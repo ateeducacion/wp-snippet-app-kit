@@ -304,6 +304,26 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
+	 * R-11.3, R-2.5.4: `skills:sync` makes the .claude copy of the app's own
+	 * skills equal to the canonical .agents one, and deletes neither a skill
+	 * that is only in .claude nor anything else of the app.
+	 */
+	public function test_sync_keeps_the_apps_own_skills(): void {
+		$root = TempDir::project(
+			array(
+				'.agents/skills/propia/SKILL.md' => "propia\n",
+				'.claude/skills/propia/SKILL.md' => "vieja\n",
+				'.claude/skills/solo/SKILL.md'   => "solo\n",
+				'.claude/skills/README.md'       => "nota\n",
+			)
+		);
+		$this->assertSame( array(), Skills::sync( $root, TempDir::create() ) );
+		$this->assertSame( "propia\n", (string) file_get_contents( $root . '/.claude/skills/propia/SKILL.md' ) );
+		$this->assertSame( "solo\n", (string) file_get_contents( $root . '/.claude/skills/solo/SKILL.md' ) );
+		$this->assertSame( "nota\n", (string) file_get_contents( $root . '/.claude/skills/README.md' ) );
+	}
+
+	/**
 	 * R-11.3: `skills:check` names, at its first file that differs, each copy
 	 * of a skill of the kit that is not the kit's, and each skill of the
 	 * app's own whose two copies differ, once; hidden directories and files
@@ -331,8 +351,8 @@ final class SkillsTest extends TestCase {
 			array(
 				'.claude/skills/dos/SKILL.md:1: no coincide con la skill dos del kit; ejecute snippet-app skills:sync',
 				'.agents/skills/uno/a.md:1: no coincide con la skill uno del kit; ejecute snippet-app skills:sync',
-				'.claude/skills/propia/SKILL.md:1: no coincide con .agents/skills/propia; ejecute make skills-sync',
-				'.claude/skills/sola/SKILL.md:1: no coincide con .agents/skills/sola; ejecute make skills-sync',
+				'.claude/skills/propia/SKILL.md:1: no coincide con .agents/skills/propia; ejecute snippet-app skills:sync',
+				'.claude/skills/sola/SKILL.md:1: no coincide con .agents/skills/sola; ejecute snippet-app skills:sync',
 			),
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) )
 		);

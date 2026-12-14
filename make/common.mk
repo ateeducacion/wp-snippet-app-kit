@@ -4,16 +4,16 @@
 # Written for GNU Make 3.81, the one macOS ships, and later.
 
 # The mount and the ports of wp-env come from the manifest and nowhere else
-# (R-8.4). PHP reads it, because every app already needs PHP, and only once:
-# the mount, the ports and the source, with "-" for a missing one, and then
-# the provision scripts.
-SNIPPET_APP_MANIFEST := $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo implode(" ", array_merge(array($$m["wp_env"]["mount"] ?? "-", $$m["wp_env"]["port"] ?? "-", $$m["wp_env"]["tests_port"] ?? "-", $$m["source"] ?? "-"), (array) ($$m["provision"] ?? array())));')
+# (R-8.4). PHP reads it, because every app already needs PHP, and each value
+# in its own call so that one with spaces stays one value; the recipes quote
+# it. `provision` is a list, so a script path with spaces cannot be one.
+snippet_app_manifest_value = $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo is_array($$m) ? (string) ($$m$(1) ?? "") : "";')
 
-APP_MOUNT := $(filter-out -,$(word 1,$(SNIPPET_APP_MANIFEST)))
-APP_PORT := $(filter-out -,$(word 2,$(SNIPPET_APP_MANIFEST)))
-APP_TESTS_PORT := $(filter-out -,$(word 3,$(SNIPPET_APP_MANIFEST)))
-APP_SOURCE := $(filter-out -,$(word 4,$(SNIPPET_APP_MANIFEST)))
-APP_PROVISION := $(wordlist 5,$(words $(SNIPPET_APP_MANIFEST)),$(SNIPPET_APP_MANIFEST))
+APP_MOUNT := $(call snippet_app_manifest_value,["wp_env"]["mount"])
+APP_PORT := $(call snippet_app_manifest_value,["wp_env"]["port"])
+APP_TESTS_PORT := $(call snippet_app_manifest_value,["wp_env"]["tests_port"])
+APP_SOURCE := $(call snippet_app_manifest_value,["source"])
+APP_PROVISION := $(shell php -r '$$m = json_decode((string) @file_get_contents("snippet-app.json"), true); echo is_array($$m) ? implode(" ", (array) ($$m["provision"] ?? array())) : "";')
 
 # The Node tools, pinned here and nowhere else: ci.yml repeats the wp-env one
 # and NodeToolsTest fails if they differ. Dependabot does not see npx, so
@@ -40,7 +40,7 @@ WP_URL = $(if $(APP_URL),--url=$(APP_URL),)
 SNIPPET_APP_CHECK ?=
 
 # A subcommand of the CLI inside WordPress, from the app's mount (R-7.4).
-snippet_app_wp = $(WP_ENV) run cli --env-cwd=$(APP_MOUNT) wp $(WP_URL) eval-file $(SNIPPET_APP)
+snippet_app_wp = $(WP_ENV) run cli --env-cwd="$(APP_MOUNT)" wp $(WP_URL) eval-file $(SNIPPET_APP)
 
 .DEFAULT_GOAL := help
 
@@ -119,7 +119,7 @@ provision: ## Provisiona: idioma, bundles, snippets y los scripts de provision
 	@$(MAKE) sync-snippets
 	@for script in $(APP_PROVISION); do \
 		echo "Ejecutando $$script..."; \
-		$(WP_ENV) run cli wp $(WP_URL) eval-file $(APP_MOUNT)/$$script || exit 1; \
+		$(WP_ENV) run cli wp $(WP_URL) eval-file "$(APP_MOUNT)/$$script" || exit 1; \
 	done
 endif
 
@@ -150,7 +150,7 @@ test: start-if-not-running ## Ejecuta los tests de PHPUnit (admite FILE=... y FI
 		PATRON="^$$CLASE::.*$(FILTER)"; \
 	fi; \
 	if [ -n "$$PATRON" ]; then CMD="$$CMD --filter $$PATRON"; fi; \
-	$(WP_ENV) run tests-cli --env-cwd=$(APP_MOUNT) $$CMD --colors=always
+	$(WP_ENV) run tests-cli --env-cwd="$(APP_MOUNT)" $$CMD --colors=always
 endif
 
 # Xdebug is only in the containers if wp-env started with it, so coverage
@@ -159,8 +159,8 @@ endif
 ifeq ($(filter coverage,$(SNIPPET_APP_OVERRIDES)),)
 coverage: ## Mide la cobertura del código del aplicativo (reinicia wp-env con Xdebug)
 	@$(WP_ENV) start --xdebug=coverage
-	@$(WP_ENV) run tests-cli --env-cwd=$(APP_MOUNT) ./vendor/bin/phpunit \
-		--coverage-filter $(APP_SOURCE) --coverage-text --coverage-clover coverage.xml; \
+	@$(WP_ENV) run tests-cli --env-cwd="$(APP_MOUNT)" ./vendor/bin/phpunit \
+		--coverage-filter "$(APP_SOURCE)" --coverage-text --coverage-clover coverage.xml; \
 	ESTADO=$$?; \
 	[ -n "$$CI" ] || $(WP_ENV) start > /dev/null; \
 	exit $$ESTADO
@@ -208,7 +208,7 @@ ifeq ($(filter playground,$(SNIPPET_APP_OVERRIDES)),)
 playground: ## Arranca WordPress Playground local (sin Docker) con el repo montado
 	npx @wp-playground/cli@$(PLAYGROUND_CLI_VERSION) server \
 		--blueprint=blueprint-local.json \
-		--mount=.:/wordpress/$(APP_MOUNT) \
+		--mount=".:/wordpress/$(APP_MOUNT)" \
 		--mount=./scripts/mu-plugins:/wordpress/wp-content/mu-plugins \
 		--login
 endif
@@ -217,32 +217,18 @@ endif
 #
 # The canonical ones live in .agents/skills/ and .claude/skills/ holds a copy,
 # not a link: links do not work on Windows without enabling them, and
-# `gh skill` copies too. `make check` checks that the copies match.
+# `gh skill` copies too. The CLI does the work: it copies the kit's skills into
+# both folders and makes the .claude copy of the app's own equal to .agents,
+# without deleting anything. `make check` checks that the copies match.
 
 ifeq ($(filter skills-sync,$(SNIPPET_APP_OVERRIDES)),)
-skills-sync: ## Iguala .claude/skills/ con las canónicas de .agents/skills/
-	@rm -rf .claude/skills
-	@mkdir -p .claude/skills
-	@for d in .agents/skills/*/; do [ ! -d "$$d" ] || cp -R "$$d" ".claude/skills/$$(basename $$d)"; done
-	@echo "Skills sincronizadas: $$(ls -1 .claude/skills | wc -l | tr -d ' ')"
+skills-sync: ## Sincroniza las skills del kit y las canónicas del aplicativo
+	@$(SNIPPET_APP) skills:sync
 endif
 
 ifeq ($(filter check-skills,$(SNIPPET_APP_OVERRIDES)),)
-check-skills: ## Comprueba que las dos copias de las skills son iguales
-	@salida=0; vistas=" "; \
-	for d in .agents/skills/*/ .claude/skills/*/; do \
-		[ -d "$$d" ] || continue; \
-		n=$$(basename "$$d"); \
-		case "$$vistas" in *" $$n "*) continue ;; esac; \
-		vistas="$$vistas$$n "; \
-		if [ ! -d ".agents/skills/$$n" ] || [ ! -d ".claude/skills/$$n" ]; then \
-			echo "Skills: $$n está en una carpeta y no en la otra."; salida=1; \
-		elif ! diff -r ".agents/skills/$$n" ".claude/skills/$$n" > /dev/null 2>&1; then \
-			echo "Skills: $$n no coincide entre .agents/ y .claude/."; salida=1; \
-		fi; \
-	done; \
-	if [ "$$salida" != "0" ]; then echo "Ejecute: make skills-sync"; exit 1; fi; \
-	echo "Skills: las dos copias coinciden."
+check-skills: ## Comprueba que las copias de las skills son las canónicas
+	@$(SNIPPET_APP) skills:check
 endif
 
 .PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check playground skills-sync check-skills

@@ -77,7 +77,7 @@ final class ConsumerTemplatesTest extends TestCase {
 		TempDir::write( $root . '/vendor/ateeducacion/wp-snippet-app-kit/make/common.mk', (string) file_get_contents( self::KIT . '/make/common.mk' ) );
 		$run = Process::run( array( 'make', '--no-print-directory', '-n', 'test' ), $root );
 		$this->assertSame( array( 0, '' ), array( $run['code'], $run['stderr'] ) );
-		$this->assertStringContainsString( 'npx @wordpress/env@11.3.0 run tests-cli --env-cwd=wp-content/pla-dev ', $run['stdout'] );
+		$this->assertStringContainsString( 'npx @wordpress/env@11.3.0 run tests-cli --env-cwd="wp-content/pla-dev" ', $run['stdout'] );
 	}
 
 	/**
