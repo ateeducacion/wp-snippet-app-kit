@@ -50,19 +50,29 @@ final class ShortNames {
 	 * @return list<Diagnostic> The problems.
 	 */
 	private static function later( array $declared ): array {
-		$names       = array_map( static fn ( array $declaration ): string => $declaration[1], $declared );
-		$fulls       = array_map( static fn ( array $declaration ): string => $declaration[4], $declared );
-		$firsts      = array_flip( array_reverse( $names, true ) );
-		$full_firsts = array_flip( array_reverse( $fulls, true ) );
-		$short       = array_diff_key( $names, array_flip( $firsts ) );
+		$short_firsts = array();
+		$full_firsts  = array();
+		foreach ( $declared as $i => $declaration ) {
+			$short_firsts[ $declaration[1] ] ??= $i;
+			$full_firsts[ $declaration[4] ]  ??= $i;
+		}
+		$short = array();
+		$case  = array();
+		foreach ( $declared as $i => $declaration ) {
+			if ( $short_firsts[ $declaration[1] ] !== $i ) {
+				$short[] = $i;
+			} elseif ( $full_firsts[ $declaration[4] ] !== $i ) {
+				$case[] = $i;
+			}
+		}
 		return array_merge(
 			array_map(
-				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $firsts[ $names[ $i ] ] ], 'tiene el mismo nombre corto que la de %s, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos' ),
-				array_keys( $short )
+				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $short_firsts[ $declared[ $i ][1] ] ], 'tiene el mismo nombre corto que la de %s, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos' ),
+				$short
 			),
 			array_map(
-				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $full_firsts[ $fulls[ $i ] ] ], 'se llama como la de %s salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos' ),
-				array_keys( array_diff_key( $fulls, array_flip( $full_firsts ), $short ) )
+				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $full_firsts[ $declared[ $i ][4] ] ], 'se llama como la de %s salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos' ),
+				$case
 			)
 		);
 	}
