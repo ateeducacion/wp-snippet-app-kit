@@ -313,7 +313,7 @@ final class PackerTest extends TestCase {
 		$this->assertSame(
 			array(
 				'CHANGELOG.md:1: no existe, y el bundle no tendría versión',
-				'src/Evt/load-order.php:1: no se puede cargar: no existe',
+				'src/Evt/load-order.php:1: no existe',
 			),
 			array_map( static fn ( Diagnostic $diagnostic ): string => $diagnostic->format(), Packer::pack( $root, self::manifest() )[1] )
 		);

@@ -179,6 +179,6 @@ final class CliProcessTest extends TestCase {
 		$this->assertStringContainsString( '/app-ci.yml@v' . Init::VERSION . "\n", (string) file_get_contents( $root . '/.github/workflows/ci.yml' ) );
 		file_put_contents( $root . '/.wp-env.json', '{"mappings":{"wp-content/mia-dev":"./"}}' );
 		$this->assertSame( 0, self::cli( $root, 'skills:sync' )[0] );
-		$this->assertSame( array( 1, '', "CHANGELOG.md:1: no existe, y el bundle no tendría versión\nsrc/Mia/load-order.php:1: no se puede cargar: no existe\n" ), self::cli( $root, 'check' ) );
+		$this->assertSame( array( 1, '', "CHANGELOG.md:1: no existe, y el bundle no tendría versión\nsrc/Mia/load-order.php:1: no existe\n" ), self::cli( $root, 'check' ) );
 	}
 }
