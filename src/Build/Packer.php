@@ -61,12 +61,17 @@ final class Packer {
 	private static function outputs( string $root, array $outputs, array $inputs ): array {
 		$problems = array();
 		$firsts   = array();
-		$count    = count( $outputs );
+		// What the manifest declares does not change from one output to the
+		// next, so it is confined once.
+		$base  = Files::confined( $root, '.' );
+		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
+		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
+		$count = count( $outputs );
 		for ( $i = 0; $i < $count; $i++ ) {
 			$output   = $outputs[ $i ];
 			$path     = Files::confined( $root, $output );
 			$pointer  = Diagnostic::pointer( '', 'bundles', $i, 'output' );
-			$problems = array_merge( $problems, self::output( $root, $output, $pointer, $inputs ) );
+			$problems = array_merge( $problems, self::output( $path, $output, $pointer, $dirs, $files ) );
 			if ( '' !== $path && '' !== Files::normal( $output ) ) {
 				if ( isset( $firsts[ $path ] ) ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
@@ -135,19 +140,14 @@ final class Packer {
 	/**
 	 * The problems of one output path.
 	 *
-	 * @param string                            $root    Absolute path of the project.
-	 * @param string                            $output  The path.
-	 * @param string                            $pointer Where it is in the manifest.
-	 * @param array{list<string>, list<string>} $inputs  The directories and files the manifest declares.
+	 * @param string       $path    Its confined path.
+	 * @param string       $output  The path as the manifest writes it.
+	 * @param string       $pointer Where it is in the manifest.
+	 * @param list<string> $dirs    The confined directories the manifest declares, source first.
+	 * @param list<string> $files   The confined files it declares.
 	 * @return list<Diagnostic> Its problems.
 	 */
-	private static function output( string $root, string $output, string $pointer, array $inputs ): array {
-		$path = Files::confined( $root, $output );
-		// A directory that is the project itself, such as `images` at `.`,
-		// would hold every output: it protects nothing of its own.
-		$base  = Files::confined( $root, '.' );
-		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
-		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
+	private static function output( string $path, string $output, string $pointer, array $dirs, array $files ): array {
 		return match ( true ) {
 			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
 			'' === Files::normal( $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
@@ -225,8 +225,14 @@ final class Packer {
 		$contents             = array_combine( $paths, array_map( static fn ( string $path ): string => Files::read( $root . '/' . $path ), $paths ) );
 		$units                = array_map( static fn ( string $path, string $content ): array => UnitReader::read( $path, $content, $namespace ), $paths, $contents );
 		$codes                = array_column( $units, 0 );
-		// A unit that does not parse has no code, and its problem is enough.
-		$parsed                               = array_intersect_key( $contents, array_filter( array_combine( $paths, $codes ), static fn ( string $code ): bool => '' !== $code ) );
+		$unit_problems        = array_merge( ...array_column( $units, 1 ) );
+		$parsed               = array();
+		foreach ( $units as $i => $unit ) {
+			// A unit that does not parse has no code, and its problem is enough.
+			if ( '' !== $unit[0] ) {
+				$parsed[ $paths[ $i ] ] = $contents[ $paths[ $i ] ];
+			}
+		}
 		[ $setter, $assets, $asset_problems ] = self::setter( $root, Field::optional( $bundle, 'assets' ) );
 		return array(
 			// The kit's names move before the guards, which then carry them (R-4.2.7).
@@ -238,7 +244,7 @@ final class Packer {
 				$assets,
 				NamespaceRewriter::callable( Field::text( $bundle, 'boot' ), $namespace )
 			),
-			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, ...array_column( $units, 1 ) ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), $asset_problems, self::asset_problems( $assets, $namespace ), ...array_column( $units, 1 ) ),
+			array_merge( $problems, self::namespaced( $source, $codes, array_merge( $problems, $unit_problems ) ), ShortNames::repeated( $parsed ), ClassOrder::late( $parsed ), $asset_problems, self::asset_problems( $assets, $namespace ), $unit_problems ),
 			$prefix,
 		);
 	}
