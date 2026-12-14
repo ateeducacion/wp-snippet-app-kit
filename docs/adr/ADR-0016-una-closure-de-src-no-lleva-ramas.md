@@ -1,7 +1,7 @@
 ---
 id: ADR-0016
 title: "Una closure de src/ no lleva ramas: se extraen a un método con nombre"
-status: Propuesta
+status: Aceptada
 date: 2026-12-12
 related:
   issues: [15]

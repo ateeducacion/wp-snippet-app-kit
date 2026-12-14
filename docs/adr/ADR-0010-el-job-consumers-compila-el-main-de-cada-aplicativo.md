@@ -1,7 +1,7 @@
 ---
 id: ADR-0010
 title: "El job consumers compila el main de cada aplicativo y solo falla cuando ha migrado"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

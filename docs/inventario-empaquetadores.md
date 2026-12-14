@@ -14,6 +14,12 @@ ai_assistance:
 
 # Inventario de diferencias entre los empaquetadores
 
+> **Instantánea histórica del 2026-12-08.** Recoge lo que hacían los
+> empaquetadores de los aplicativos ese día, tal como se leyó su `main`. No se
+> actualiza: los aplicativos han seguido cambiando y algunos ya usan el kit.
+> Para lo que hay hoy, mire cada repositorio; para las decisiones que se
+> tomaron a partir de esto, las [ADR](adr/registro.md).
+
 Este documento recoge **hechos**: qué hace hoy cada empaquetador, en qué se
 diferencian y qué casos no cubre ninguno. Lo que el kit decide sobre cada
 diferencia está en [ADR-0004](adr/ADR-0004-un-solo-empaquetador-con-la-union-de-los-arreglos.md).

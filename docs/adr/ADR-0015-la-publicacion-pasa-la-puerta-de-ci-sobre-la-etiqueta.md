@@ -1,7 +1,7 @@
 ---
 id: ADR-0015
 title: "La publicación pasa la puerta de ci.yml sobre la etiqueta antes de crear la Release"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

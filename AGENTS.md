@@ -116,9 +116,9 @@ scripts/              Las puertas: coverage-gate.php, mutation.php y check-publi
 ## Política ADR
 
 Toda decisión no trivial tomada con ayuda de una IA se registra en `docs/adr/`
-con `ai_assistance` (tool, model). El ID es `max(existentes) + 1` y no se
-reutiliza. Una ADR aceptada no se reescribe: lleva una adenda o la sustituye
-otra. Ver la [guía](docs/adr/README.md).
+con `ai_assistance` (tool, model), y una ADR aceptada no se reescribe: lleva
+una adenda o la sustituye otra. La [guía](docs/adr/README.md) manda sobre el
+resto: formato, estados, IDs y cómo sustituir una.
 
 Evidencia antes que preferencia: cada afirmación técnica lleva su fuente (ruta
 y commit de un aplicativo público, documentación oficial, experimento

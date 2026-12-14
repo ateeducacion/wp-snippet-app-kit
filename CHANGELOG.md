@@ -12,13 +12,38 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- Cada skill de terceros lleva su `LICENSE` con el aviso de copyright y el
+  texto de su licencia, porque se distribuye y se sincroniza sola, fuera del
+  `LICENSE` del kit. `SkillsTest` lo comprueba.
+
 ### Cambiado
 
+- Las ADR aceptadas figuran como `Aceptada` en su frontmatter y en
+  `docs/adr/registro.md`, comprobadas una a una contra la decisión en vigor:
+  estar implementada no basta, y la guía dice que publicar es el commit en
+  `main`. ADR-0005 sigue `Sustituida`, y ADR-0017 se reconcilia con su
+  aprobación en el PR #41.
+- Las instrucciones repetidas de `README.md`, `docs/MIGRATION.md`,
+  `skills/README.md` y `AGENTS.md` se reducen a una explicación corta y un
+  enlace a su fuente única. Los enlaces de los documentos que van en el
+  paquete apuntan a GitHub, para que funcionen sin `docs/`.
+  `docs/inventario-empaquetadores.md` queda marcado como instantánea del
+  2026-12-08.
 - `make/common.mk` fija las herramientas de Node: `WP_ENV` es ahora
   `npx @wordpress/env@11.3.0`, la misma versión que el CI, y `make playground`
   usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
   con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
   usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
+
+### Eliminado
+
+- Las skills `security-audit` y `wp-project-triage`: la primera es genérica y
+  ocupaba casi la mitad de `skills/`; la segunda no reconoce un aplicativo de
+  snippets. Quitarlas del kit **no** borra las copias que un aplicativo ya
+  sincronizó en `.agents/skills/` y `.claude/skills/`: las borra el aplicativo
+  si quiere.
 
 ## [1.0.0] - 2026-12-09
 

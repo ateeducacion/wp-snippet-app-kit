@@ -1,7 +1,7 @@
 ---
 id: ADR-0011
 title: "El Makefile común lee el manifiesto y cede cada objetivo al aplicativo"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

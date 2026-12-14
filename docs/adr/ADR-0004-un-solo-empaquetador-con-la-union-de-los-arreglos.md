@@ -1,7 +1,7 @@
 ---
 id: ADR-0004
 title: "Un solo empaquetador con la unión de los arreglos de los cinco"
-status: Propuesta
+status: Aceptada
 date: 2026-12-08
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

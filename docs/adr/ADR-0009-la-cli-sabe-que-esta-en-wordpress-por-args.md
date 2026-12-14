@@ -1,7 +1,7 @@
 ---
 id: ADR-0009
 title: "La CLI sabe que está en WordPress por $args y recibe Code Snippets de load.php"
-status: Propuesta
+status: Aceptada
 date: 2026-12-09
 related:
   issues: []
@@ -18,7 +18,7 @@ ai_assistance:
 
 ## Estado
 
-Propuesta
+Aceptada.
 
 ## Contexto
 

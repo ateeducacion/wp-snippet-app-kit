@@ -1,11 +1,11 @@
 ---
 id: ADR-0017
 title: "Umbrales de cobertura y mutación medidos, en vez del cien por cien en todo"
-status: Propuesta
+status: Aceptada
 date: 2026-12-12
 related:
   issues: [36]
-  prs: [32]
+  prs: [32, 41]
   adrs: [ADR-0005, ADR-0008, ADR-0016]
 supersedes: [ADR-0005]
 superseded_by: []
@@ -18,8 +18,8 @@ ai_assistance:
 
 ## Estado
 
-Propuesta. Necesita la aprobación explícita de quien mantiene el kit antes
-de mezclarse (issue #36).
+Aceptada. Aprobada por quien mantiene el kit y publicada en `main` con el
+PR #41 (issue #36).
 
 ## Contexto
 
