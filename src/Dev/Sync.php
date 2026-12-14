@@ -115,12 +115,18 @@ final class Sync {
 	 * @return list<string> Their names.
 	 */
 	private static function files( string $dir ): array {
-		return array_values(
-			array_filter(
-				Files::entries( $dir ),
-				static fn ( string $name ): bool => ! str_starts_with( $name, '.' ) && str_ends_with( $name, '.php' )
-			)
-		);
+		return array_values( array_filter( Files::entries( $dir ), self::is_snippet( ... ) ) );
+	}
+
+	/**
+	 * Whether an entry of a directory is a snippet file: a `*.php` that is
+	 * not hidden, as `glob()` takes them.
+	 *
+	 * @param string $name The entry's name.
+	 * @return bool Whether it is.
+	 */
+	private static function is_snippet( string $name ): bool {
+		return ! str_starts_with( $name, '.' ) && str_ends_with( $name, '.php' );
 	}
 
 	/**
