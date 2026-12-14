@@ -237,8 +237,8 @@ final class WorkflowPolicyTest extends TestCase {
 				$this->assertStringContainsString( $gate, self::step( $jobs['verify'], $name ), "{$name}: {$gate}" );
 			}
 		}
-		$this->assertStringContainsString( $condition, self::step( $jobs['wordpress'], 'Suite wordpress con cobertura de caminos (Xdebug)' ) );
-		$this->assertStringNotContainsString( $condition, self::step( $jobs['wordpress'], 'Suite wordpress con cobertura de líneas (Xdebug)' ) );
+		$this->assertStringContainsString( $condition, self::step( $jobs['wordpress'], 'Suite WordPress con cobertura de caminos (Xdebug)' ) );
+		$this->assertStringNotContainsString( $condition, self::step( $jobs['wordpress'], 'Suite WordPress con cobertura de líneas (Xdebug)' ) );
 		// release.yml calls ci.yml on a tag, which is not a pull request, so a
 		// release still gets the full gate (R-15.2).
 		$this->assertStringContainsString( '    uses: ./.github/workflows/ci.yml', self::jobs( self::workflows()['release.yml'] ?? '' )['gate'] ?? '' );

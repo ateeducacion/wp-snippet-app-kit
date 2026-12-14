@@ -118,13 +118,13 @@ jobs:
       # The suite runs twice: the lines join the PCOV report, the paths the
       # Xdebug one, and php-code-coverage counts methods from the paths when
       # a report has them (ADR-0008).
-      - name: Suite wordpress con cobertura de líneas (Xdebug)
+      - name: Suite WordPress con cobertura de líneas (Xdebug)
         run: |
           $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php vendor/bin/phpunit -c phpunit.wordpress.xml.dist --coverage-php "build/coverage/wordpress/lines-$CODE_SNIPPETS.cov"
       # Path coverage is the expensive run and only informs (ADR-0020): it
       # goes with the rest of the Xdebug gate, in main, a manual run or a
       # release, not in every pull request.
-      - name: Suite wordpress con cobertura de caminos (Xdebug)
+      - name: Suite WordPress con cobertura de caminos (Xdebug)
         if: ${{ github.event_name != 'pull_request' }}
         run: |
           $WP_ENV run tests-cli --env-cwd=wp-content/snippet-app-kit php -d memory_limit=-1 vendor/bin/phpunit -c phpunit.wordpress.xml.dist --path-coverage --coverage-php "build/coverage/wordpress/paths-$CODE_SNIPPETS.cov"
