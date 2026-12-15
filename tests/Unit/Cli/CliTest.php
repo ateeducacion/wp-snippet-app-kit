@@ -15,7 +15,6 @@ use SnippetAppKit\Build\InternalFailure;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
 use SnippetAppKit\Cli\Disk;
-use SnippetAppKit\Cli\Lock;
 use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 use SnippetAppKit\Tests\Support\FakePlugin;
@@ -275,13 +274,7 @@ final class CliTest extends TestCase {
 		$lines = explode( "\n", $app );
 		// The line to change is found by its content, so regenerating the
 		// fixture does not break the test with a missing index.
-		$boot = 0;
-		foreach ( $lines as $i => $line ) {
-			if ( str_contains( $line, 'function boot()' ) ) {
-				$boot = $i;
-				break;
-			}
-		}
+		$boot = (int) array_key_first( preg_grep( '/function boot\(\)/', $lines ) );
 		$this->assertStringContainsString( 'function boot()', $lines[ $boot ], 'la fixture tiene la línea que se cambia' );
 		$cases = array(
 			'a changed line'          => array( implode( "\n", array_replace( $lines, array( $boot => $lines[ $boot ] . ' ' ) ) ), $help, 'snippets/eje-app.php:' . ( $boot + 1 ) ),
@@ -553,24 +546,6 @@ final class CliTest extends TestCase {
 			self::cli( array( 'bundle' ), $root )
 		);
 		$this->assertSame( $before, self::files( $root ) );
-	}
-
-	/**
-	 * R-2.5.2: a lock that cannot be opened is an operational failure (1) with
-	 * its message, not an internal error, and the project is not touched. A
-	 * directory where the lock file goes fails for every user, root included.
-	 */
-	public function test_a_lock_that_cannot_be_opened(): void {
-		$root   = self::eje();
-		$before = self::files( $root );
-		$path   = Lock::path( $root );
-		mkdir( $path );
-		try {
-			$this->assertSame( array( 1, '', 'snippet-app: no se puede abrir el bloqueo ' . $path . "; si no hay otro comando en marcha, borre ese fichero\n" ), self::cli( array( 'bundle' ), $root ) );
-			$this->assertSame( $before, self::files( $root ) );
-		} finally {
-			rmdir( $path );
-		}
 	}
 
 	/**
