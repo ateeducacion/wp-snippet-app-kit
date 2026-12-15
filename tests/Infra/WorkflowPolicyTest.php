@@ -321,16 +321,41 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-11.2: every week, a workflow updates the skills of skills/ from their
-	 * origin and opens a pull request when something changed.
+	 * R-11.2, R-11.1: every week, a workflow updates the skills of skills/
+	 * from their origin, keeps a license with each one, checks the license and
+	 * the provenance with the unit test, opens a pull request when something
+	 * changed and dispatches its CI, which GITHUB_TOKEN can trigger only as
+	 * workflow_dispatch.
 	 */
 	public function test_skills_update(): void {
-		$yaml = self::workflows()['update-skills.yml'] ?? '';
+		$workflows = self::workflows();
+		$yaml      = $workflows['update-skills.yml'] ?? '';
 		$this->assertMatchesRegularExpression( "/^on:\n  schedule:\n    - cron: '\\d+ \\d+ \\* \\* [0-6]'\n/m", $yaml, 'una vez por semana' );
 		$this->assertStringContainsString( 'uses: erseco/update-agent-skills@', $yaml );
 		$this->assertStringContainsString( "        with:\n          dir: skills\n", $yaml );
-		$this->assertStringContainsString( "- if: steps.update.outputs.changed == 'true'\n        uses: peter-evans/create-pull-request@", $yaml );
-		$this->assertMatchesRegularExpression( '/^    permissions:\n      contents: write\n      pull-requests: write\n/m', $yaml );
+		$this->assertStringContainsString( "- id: pr\n        if: steps.update.outputs.changed == 'true'\n        uses: peter-evans/create-pull-request@", $yaml );
+		$this->assertMatchesRegularExpression( '/^    permissions:\n      actions: write\n      contents: write\n      pull-requests: write\n/m', $yaml, 'el CI se dispara con el token del job: sin PAT ni GitHub App' );
+		$this->assertStringNotContainsString( 'secrets.', $yaml );
+		// In this order: update, license, the test, the pull request, its CI.
+		$steps    = array(
+			'uses: erseco/update-agent-skills@',
+			'name: Licencias de las skills',
+			'uses: shivammathur/setup-php@',
+			'vendor/bin/phpunit --testsuite=unit --filter=SkillsTest',
+			'uses: peter-evans/create-pull-request@',
+			'name: Disparar el CI del PR',
+		);
+		$previous = 0;
+		foreach ( $steps as $step ) {
+			$position = strpos( $yaml, $step );
+			$this->assertNotFalse( $position, $step );
+			$this->assertGreaterThan( $previous, (int) $position, "{$step} va después del paso anterior" );
+			$previous = (int) $position;
+		}
+		$this->assertStringContainsString( "run: bash scripts/skills-license.sh\n", $yaml );
+		$this->assertStringContainsString( "          php-version: '8.3'\n          coverage: none\n          tools: composer:v2\n", $yaml );
+		$this->assertMatchesRegularExpression( "/- if: steps\\.pr\\.outputs\\.pull-request-number != ''\n        name: Disparar el CI del PR\n        env:\n          GH_TOKEN: \\\$\\{\\{ github\\.token \\}\\}\n        run: gh workflow run ci\\.yml --ref deps\/skills-update\n/", $yaml );
+		$this->assertMatchesRegularExpression( '/^  workflow_dispatch:$/m', $workflows['ci.yml'] ?? '', 'ci.yml se puede disparar a mano (ADR-0020)' );
 	}
 
 	/**

@@ -2,8 +2,9 @@
 # every Monday, and opens a pull request with what changed (R-11.2). The apps
 # get them when they update the kit.
 #
-# A pull request opened with the job's token starts no workflow, so it comes
-# without checks: closing and reopening it runs them (ADR-0013).
+# A pull request opened with the job's token starts no workflow, but
+# workflow_dispatch is the exception (GitHub: "Triggering a workflow"), so the
+# job dispatches ci.yml on the branch once the pull request is open (ADR-0013).
 name: Update skills
 
 on:
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -32,16 +34,42 @@ jobs:
         uses: erseco/update-agent-skills@24bd512c25095f666c73b9e81b9eef9151dae6b2 # v1.2.0
         with:
           dir: skills
+      # The updater re-downloads each skill's tree, so a LICENSE that upstream
+      # does not ship disappears. A skill without one fails the run.
       - if: steps.update.outputs.changed == 'true'
+        name: Licencias de las skills
+        run: bash scripts/skills-license.sh
+      # The pull request gets no CI from its own event (ADR-0013), so the
+      # license and the provenance are checked here, with the same test as
+      # any branch (R-11.1).
+      - if: steps.update.outputs.changed == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - if: steps.update.outputs.changed == 'true'
+        run: composer install --no-interaction --no-progress
+      - if: steps.update.outputs.changed == 'true'
+        run: vendor/bin/phpunit --testsuite=unit --filter=SkillsTest
+      - id: pr
+        if: steps.update.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           commit-message: Update the shared skills
           title: 'Skills: actualización semanal'
           body: |
-            Las skills de `skills/` actualizadas desde su origen por `update-skills.yml`. Ciérrelo y vuelva a abrirlo para que corra el CI.
+            Las skills de `skills/` actualizadas desde su origen por `update-skills.yml`. El CI de esta rama se lanza al terminar de abrir el PR.
 
             ```text
             ${{ steps.update.outputs.updated-skills }}
             ```
           branch: deps/skills-update
           delete-branch: true
+      # workflow_dispatch is the one event GITHUB_TOKEN can trigger: no PAT
+      # and no GitHub App (ADR-0013). Only when the pull request exists.
+      - if: steps.pr.outputs.pull-request-number != ''
+        name: Disparar el CI del PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref deps/skills-update

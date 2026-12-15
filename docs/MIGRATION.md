@@ -54,6 +54,10 @@ composer config repositories.kit vcs https://github.com/ateeducacion/wp-snippet-
 composer require --dev 'ateeducacion/wp-snippet-app-kit:^1.0'
 ```
 
+Mientras el kit no tenga publicada la etiqueta `v1.0.0`, `^1.0` no se puede
+instalar («found … [dev-main] but it does not match the constraint»): pida
+`dev-main`, o la rama que toque, y vuelva a `^1.0` cuando exista la etiqueta.
+
 Composer pregunta a la API de GitHub por las etiquetas, y sin token puede
 llegar al límite de peticiones. `composer config --global github-oauth.github.com <token>`
 lo evita en local; en CI ya va el del job.
