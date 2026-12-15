@@ -197,7 +197,7 @@ final class SkillsTest extends TestCase {
 				'docs/x.md'                   => "x\n",
 			)
 		);
-		$kit = self::kit();
+		$kit  = self::kit();
 		symlink( '../../../docs/x.md', $root . '/.claude/skills/mia/x.md' );
 		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
 		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
