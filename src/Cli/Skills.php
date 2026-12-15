@@ -283,20 +283,13 @@ final class Skills {
 	 * @return array{array<string, string>, list<Diagnostic>} Path relative to it => contents (none if it does not exist), and what cannot be read.
 	 */
 	private static function tree( string $dir, string $place ): array {
-		/**
-		 * With CURRENT_AS_PATHNAME, each file is its path.
-		 *
-		 * @var array<string> $paths
-		 */
-		$paths    = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
-		$count    = count( $paths );
 		$files    = array();
 		$problems = array();
-		for ( $i = 0; $i < $count; $i++ ) {
-			$relative = substr( $paths[ $i ], strlen( $dir ) + 1 );
-			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $paths[ $i ] );
+		foreach ( Files::walk( $dir ) as $relative ) {
+			$path     = $dir . '/' . $relative;
+			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $path );
 			if ( false === $contents ) {
-				$problems[] = new Diagnostic( $place, 1, "no se puede leer {$paths[ $i ]}, o un enlace sale de la skill" );
+				$problems[] = new Diagnostic( $place, 1, "no se puede leer {$path}, o un enlace sale de la skill" );
 				continue;
 			}
 			$files[ $relative ] = $contents;

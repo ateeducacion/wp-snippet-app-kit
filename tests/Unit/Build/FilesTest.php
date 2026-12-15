@@ -71,6 +71,42 @@ final class FilesTest extends TestCase {
 	}
 
 	/**
+	 * Every entry of a directory, hidden ones and directories included,
+	 * sorted by bytes; none for a missing one.
+	 */
+	public function test_entries(): void {
+		$root = TempDir::project(
+			array(
+				'd/.h'    => 'h',
+				'd/b.txt' => 'b',
+				'd/a.txt' => 'a',
+				'd/sub/x' => 'x',
+			)
+		);
+		$this->assertSame( array( '.h', 'a.txt', 'b.txt', 'sub' ), Files::entries( $root . '/d' ) );
+		$this->assertSame( array(), Files::entries( $root . '/missing' ) );
+	}
+
+	/**
+	 * Every file under a directory, relative to it and sorted, hidden ones
+	 * included, and a link to a directory is not followed.
+	 */
+	public function test_walk(): void {
+		$root    = TempDir::project(
+			array(
+				'd/a.txt'       => 'a',
+				'd/.h/b.txt'    => 'b',
+				'd/sub/.hidden' => 'h',
+				'd/sub/c.txt'   => 'c',
+			)
+		);
+		$outside = TempDir::project( array( 'x.txt' => 'x' ) );
+		symlink( $outside, $root . '/d/link' );
+		$this->assertSame( array( '.h/b.txt', 'a.txt', 'link', 'sub/.hidden', 'sub/c.txt' ), Files::walk( $root . '/d' ) );
+		$this->assertSame( array(), Files::walk( $root . '/missing' ) );
+	}
+
+	/**
 	 * One way of writing a relative path; a `..` above the start stays.
 	 */
 	public function test_normal(): void {

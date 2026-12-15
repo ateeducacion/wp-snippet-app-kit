@@ -41,9 +41,12 @@ final class Packer {
 		[ $version, $problems ] = self::version( $root, $changelog );
 		$objects                = Field::objects( $manifest, 'bundles' );
 		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
+		$outputs                = array_column( $bundles, 'output' );
+		$codes                  = array_column( $bundles, 'code' );
+		$bundle_problems        = array_column( $bundles, 'problems' );
 		return array(
-			array_combine( array_column( $bundles, 0 ), array_column( $bundles, 1 ) ),
-			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( $root, array_column( $bundles, 0 ), self::inputs( $manifest, $objects ) ), ...array_column( $bundles, 2 ) ) ),
+			array_combine( $outputs, $codes ),
+			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( $root, $outputs, self::inputs( $manifest, $objects ) ), ...$bundle_problems ) ),
 		);
 	}
 
@@ -166,7 +169,7 @@ final class Packer {
 	 * @param array<mixed> $bundle   One of its `bundles`.
 	 * @param string       $version  Version from the CHANGELOG.
 	 * @param int          $i        Its index in `bundles`.
-	 * @return array{string, string, list<Diagnostic>} Its `output`, the bundle and its problems.
+	 * @return array{output: string, code: string, problems: list<Diagnostic>} Its `output`, the bundle and its problems.
 	 * @throws \RuntimeException If it has no problems and still breaks a
 	 *                           postcondition: only a bundle without problems
 	 *                           gets written.
@@ -187,7 +190,11 @@ final class Packer {
 			? self::src( $root, $manifest, $bundle, $text )
 			: self::html( $root, $bundle, $text, $space, $i );
 		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
-		return array( $output, array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code, $problems );
+		return array(
+			'output'   => $output,
+			'code'     => array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code,
+			'problems' => $problems,
+		);
 	}
 
 	/**
@@ -224,12 +231,15 @@ final class Packer {
 		$paths                = array_map( static fn ( string $unit ): string => $source . '/' . $unit, $order );
 		$contents             = array_combine( $paths, array_map( static fn ( string $path ): string => Files::read( $root . '/' . $path ), $paths ) );
 		$units                = array_map( static fn ( string $path, string $content ): array => UnitReader::read( $path, $content, $namespace ), $paths, $contents );
-		$codes                = array_column( $units, 0 );
-		$unit_problems        = array_merge( ...array_column( $units, 1 ) );
+		$codes                = array();
+		$unit_problems        = array();
 		$parsed               = array();
 		foreach ( $units as $i => $unit ) {
+			[ $code, $problems_of_unit ] = $unit;
+			$codes[]                     = $code;
+			$unit_problems               = array_merge( $unit_problems, $problems_of_unit );
 			// A unit that does not parse has no code, and its problem is enough.
-			if ( '' !== $unit[0] ) {
+			if ( '' !== $code ) {
 				$parsed[ $paths[ $i ] ] = $contents[ $paths[ $i ] ];
 			}
 		}
@@ -376,10 +386,15 @@ final class Packer {
 	 * @return array{array<string, string>, list<Diagnostic>} Contents of each asset by its path under `assets/`, sorted by bytes, and the problems.
 	 */
 	private static function assets( string $root, array $dirs ): array {
-		$listed = array_map( static fn ( string $dir ): array => self::listing( $root, $dir ), $dirs );
-		$assets = array_merge( ...array_column( $listed, 0 ) );
+		$assets   = array();
+		$problems = array();
+		foreach ( $dirs as $dir ) {
+			[ $files, $listed ] = self::listing( $root, $dir );
+			$assets             = array_merge( $assets, $files );
+			$problems           = array_merge( $problems, $listed );
+		}
 		ksort( $assets, SORT_STRING );
-		return array( $assets, array_merge( ...array_column( $listed, 1 ) ) );
+		return array( $assets, $problems );
 	}
 
 	/**
@@ -400,20 +415,21 @@ final class Packer {
 		if ( '' === $base ) {
 			return array( array(), array( new Diagnostic( $relative, 1, 'sale del proyecto con un enlace' ) ) );
 		}
-		$names    = array_values( array_filter( Files::names( $base ), static fn ( string $name ): bool => str_ends_with( $name, '.' . $dir ) ) );
 		$files    = array();
 		$problems = array();
-		$count    = count( $names );
-		for ( $i = 0; $i < $count; $i++ ) {
-			$path = $base . '/' . $names[ $i ];
-			// Only a link can leave: a regular file of a confined directory is in it.
-			$safe = is_link( $path ) ? Files::confined( $base, $names[ $i ] ) : $path;
-			$text = Files::contents( $safe );
-			if ( false === $text ) {
-				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $names[ $i ], 1, '' === $safe ? 'sale de assets/' . $dir . ' con un enlace' : 'no se puede leer' );
+		foreach ( Files::names( $base ) as $name ) {
+			if ( ! str_ends_with( $name, '.' . $dir ) ) {
 				continue;
 			}
-			$files[ $dir . '/' . $names[ $i ] ] = $text;
+			$path = $base . '/' . $name;
+			// Only a link can leave: a regular file of a confined directory is in it.
+			$safe = is_link( $path ) ? Files::confined( $base, $name ) : $path;
+			$text = Files::contents( $safe );
+			if ( false === $text ) {
+				$problems[] = new Diagnostic( 'assets/' . $dir . '/' . $name, 1, '' === $safe ? 'sale de assets/' . $dir . ' con un enlace' : 'no se puede leer' );
+				continue;
+			}
+			$files[ $dir . '/' . $name ] = $text;
 		}
 		return array( $files, $problems );
 	}

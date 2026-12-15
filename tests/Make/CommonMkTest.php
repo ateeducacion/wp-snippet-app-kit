@@ -284,6 +284,17 @@ final class CommonMkTest extends TestCase {
 	}
 
 	/**
+	 * R-8.4: a `#` or a `$` of a manifest value arrives whole, and quoted, to
+	 * the recipe: $(eval) would read them as make syntax.
+	 */
+	public function test_values_with_make_syntax(): void {
+		$root = self::project( self::include_line() );
+		TempDir::write( $root . '/snippet-app.json', '{"wp_env": {"mount": "wp #content/$HOME eje dev", "port": 8798, "tests_port": 8799}, "source": "src/Eje#x$y"}' );
+		$this->assertStringContainsString( '--env-cwd="wp #content/$HOME eje dev"', self::make( $root, array(), '-n', 'test' )[1] );
+		$this->assertStringContainsString( '--coverage-filter "src/Eje#x$y"', self::make( $root, array(), '-n', 'coverage' )[1] );
+	}
+
+	/**
 	 * R-8.1: FILE= runs the class the file declares and FILTER= narrows it.
 	 */
 	public function test_test_filter(): void {

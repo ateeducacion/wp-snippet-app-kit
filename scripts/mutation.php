@@ -171,8 +171,8 @@ const MUTANTS = array(
 		'name'   => 'un directorio de assets que falta tumba el empaquetador',
 		'breaks' => 'R-4.2.6',
 		'file'   => 'src/Build/Files.php',
-		'from'   => 'return is_dir( $dir ) ? array_keys( iterator_to_array( new \\FilesystemIterator( $dir, \\FilesystemIterator::KEY_AS_FILENAME | \\FilesystemIterator::SKIP_DOTS ) ) ) : array();',
-		'to'     => 'return array_keys( iterator_to_array( new \\FilesystemIterator( $dir, \\FilesystemIterator::KEY_AS_FILENAME | \\FilesystemIterator::SKIP_DOTS ) ) );',
+		'from'   => "if ( ! is_dir( \$dir ) ) {\n\t\t\treturn array();\n\t\t}\n\t\t\$names = array_keys(",
+		'to'     => '$names = array_keys(',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\PackerTest::test_assets', 'SnippetAppKit\\Tests\\Unit\\Build\\FilesTest::test_names' ),
 	),
 	array(

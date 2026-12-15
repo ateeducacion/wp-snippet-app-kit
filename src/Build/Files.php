@@ -189,14 +189,44 @@ final class Files {
 	 * @return array<int, string> Their names, in no order, or none if it does not exist.
 	 */
 	public static function names( string $dir ): array {
-		$names = array();
-		foreach ( self::entries( $dir ) as $name ) {
-			if ( self::visible( $dir, $name ) ) {
-				$names[] = $name;
-			}
+		return array_values( array_filter( self::entries( $dir ), static fn ( string $name ): bool => self::visible( $dir, $name ) ) );
+	}
+
+	/**
+	 * The names of every entry of a directory, hidden ones included, sorted
+	 * by bytes: the listing each caller filters its own way.
+	 *
+	 * @param string $dir Its path.
+	 * @return list<string> Their names, or none if it does not exist.
+	 */
+	public static function entries( string $dir ): array {
+		if ( ! is_dir( $dir ) ) {
+			return array();
 		}
+		$names = array_keys( iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::KEY_AS_FILENAME | \FilesystemIterator::SKIP_DOTS ) ) );
 		sort( $names, SORT_STRING );
 		return $names;
+	}
+
+	/**
+	 * Every file under a directory, recursively, relative to it. It does not
+	 * follow a directory link, and hidden files and directories are entries
+	 * like the rest: each caller decides what to leave out.
+	 *
+	 * @param string $dir Its path.
+	 * @return list<string> Their paths relative to it, sorted by bytes, or
+	 *                      none if it does not exist.
+	 */
+	public static function walk( string $dir ): array {
+		if ( ! is_dir( $dir ) ) {
+			return array();
+		}
+		$paths = array_map(
+			static fn ( string $path ): string => substr( $path, strlen( $dir ) + 1 ),
+			array_keys( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) ) )
+		);
+		sort( $paths, SORT_STRING );
+		return $paths;
 	}
 
 	/**
@@ -208,15 +238,5 @@ final class Files {
 	 */
 	private static function visible( string $dir, string $name ): bool {
 		return ! str_starts_with( $name, '.' ) && is_file( $dir . '/' . $name );
-	}
-
-	/**
-	 * The names of every entry of a directory.
-	 *
-	 * @param string $dir Its path.
-	 * @return list<string> Their names, or none if it does not exist.
-	 */
-	private static function entries( string $dir ): array {
-		return is_dir( $dir ) ? array_keys( iterator_to_array( new \FilesystemIterator( $dir, \FilesystemIterator::KEY_AS_FILENAME | \FilesystemIterator::SKIP_DOTS ) ) ) : array();
 	}
 }
