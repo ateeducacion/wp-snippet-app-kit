@@ -259,6 +259,8 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
 - `app-ci.yml` no corre `make check`: las comprobaciones propias de
   `SNIPPET_APP_CHECK`, la subida a Codecov y los tests de JavaScript van en un
   job propio del `ci.yml` del aplicativo.
+- Windows nativo no es un entorno soportado: se desarrolla en macOS o Linux y
+  el CI corre en Ubuntu. En Windows, use WSL (ADR-0019).
 - Playground no lee con `git:directory` el repositorio del kit, que usa
   SHA-256. Un blueprint que cargue el aplicativo desde git trae el kit con el
   zip de su etiqueta, y Dependabot no sube esa referencia.
