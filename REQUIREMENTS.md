@@ -1106,12 +1106,15 @@ con las plantillas.
 | 10 | Skills | §11 y `skills:sync`, `skills:check` (R-7.2) |
 | 11 | Plantillas y guía de migración | §12, §15 e `init` (R-7.5) |
 
-Para proponer `v1.0.0`: `tests/pending-requirements.list` vacío; cobertura de
-líneas, métodos, ramas y caminos al 100 %; Infection al 100 % y todos los
+Para proponer `v1.0.0`: `tests/pending-requirements.list` vacío; los mínimos de
+la ADR-0017 (98 % de líneas y métodos con PCOV, 95 % de ramas con Xdebug, los
+caminos solo informativos, el 100 % de líneas, métodos y ramas de
+`src/Build/` y `src/Manifest/`, MSI 95 % y Covered MSI 98 %) y todos los
 mutantes con nombre muertos; golden de los cuatro aplicativos públicos con cada
-diferencia declarada; integración con Code Snippets en verde; CI en verde en
-PHP 8.3–8.6; `MIGRATION.md` probado en seco; entrada `1.0.0` del CHANGELOG
-preparada y la etiqueta **sin crear**.
+diferencia declarada; integración con Code Snippets en verde con las dos
+versiones; CI en verde en PHP 8.3–8.6, incluida la verificación completa de la
+ADR-0020 sobre el commit exacto que se publica; `MIGRATION.md` probado en seco;
+entrada `1.0.0` del CHANGELOG preparada y la etiqueta **sin crear**.
 
 ---
 
