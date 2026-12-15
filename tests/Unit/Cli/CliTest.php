@@ -273,8 +273,18 @@ final class CliTest extends TestCase {
 		$app   = (string) file_get_contents( $root . '/snippets/eje-app.php' );
 		$help  = (string) file_get_contents( $root . '/snippets/eje-ayuda.php' );
 		$lines = explode( "\n", $app );
+		// The line to change is found by its content, so regenerating the
+		// fixture does not break the test with a missing index.
+		$boot = 0;
+		foreach ( $lines as $i => $line ) {
+			if ( str_contains( $line, 'function boot()' ) ) {
+				$boot = $i;
+				break;
+			}
+		}
+		$this->assertStringContainsString( 'function boot()', $lines[ $boot ], 'la fixture tiene la línea que se cambia' );
 		$cases = array(
-			'a changed line'          => array( implode( "\n", array_replace( $lines, array( 170 => $lines[170] . ' ' ) ) ), $help, 'snippets/eje-app.php:171' ),
+			'a changed line'          => array( implode( "\n", array_replace( $lines, array( $boot => $lines[ $boot ] . ' ' ) ) ), $help, 'snippets/eje-app.php:' . ( $boot + 1 ) ),
 			'a line changed at first' => array( implode( "\n", array_replace( $lines, array( 1 => 'x' . $lines[1] ) ) ), $help, 'snippets/eje-app.php:2' ),
 			'a shorter one'           => array( implode( "\n", array_slice( $lines, 0, 10 ) ) . "\n", $help, 'snippets/eje-app.php:11' ),
 			'a longer one'            => array( $app, $help . "más\n", 'snippets/eje-ayuda.php:' . ( substr_count( $help, "\n" ) + 1 ) ),
@@ -639,7 +649,12 @@ final class CliTest extends TestCase {
 		$mount = ".wp-env.json:/mappings/wp-content~1eje-dev: debe ser \"./\", como wp_env.mount en snippet-app.json\n";
 		$this->assertSame( array( 1, '', $mount . 'snippets/eje-app.php:11' . self::STALE . "\n" ), self::cli( array( 'check' ), $root ) );
 		file_put_contents( $root . '/src/Eje/Helpers.php', "<?php\nnamespace Eje;\n\$x = ;\n" );
-		$this->assertSame( array( 1, '', $mount . self::packer_says( $root ) ), self::cli( array( 'check' ), $root ) );
+		// The expected bundle problem is written here, not computed with the
+		// packer the subcommand runs: the parser's wording is PHP's.
+		[ $code, $out, $err ] = self::cli( array( 'check' ), $root );
+		$this->assertSame( array( 1, '' ), array( $code, $out ) );
+		$this->assertStringStartsWith( $mount, $err );
+		$this->assertStringContainsString( 'src/Eje/Helpers.php:3: no es PHP válido: ', $err );
 	}
 
 	/**
