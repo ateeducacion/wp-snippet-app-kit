@@ -12,111 +12,7 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
-### Añadido
-
-- Cada skill de terceros lleva su `LICENSE` con el aviso de copyright y el
-  texto de su licencia, porque se distribuye y se sincroniza sola, fuera del
-  `LICENSE` del kit. `SkillsTest` lo comprueba.
-
-### Cambiado
-
-- **La cobertura de ramas y caminos de Xdebug sale de cada PR** (ADR-0020).
-  Corre en la verificación completa: en `main`, a mano y al publicar una
-  versión. El PR conserva PCOV (98 % de líneas y métodos, y 100 % de líneas y
-  métodos en `src/Build` y `src/Manifest`), Infection y los mutantes con
-  nombre. Ningún umbral baja; una regresión de ramas se ve al mezclar.
-- **Un snippet con condición ya no se da por inactivo** (R-6.6). El modelo
-  de Code Snippets 4.2.0 llama inactivo a un snippet condicional porque su
-  condición puede no cumplirse ahora; el kit lee la columna `active`, que
-  es el estado que gestiona, y deja de informar un error al activarlo.
-- Las ADR aceptadas figuran como `Aceptada` en su frontmatter y en
-  `docs/adr/registro.md`, comprobadas una a una contra la decisión en vigor:
-  estar implementada no basta, y la guía dice que publicar es el commit en
-  `main`. ADR-0005 sigue `Sustituida`, y ADR-0017 se reconcilia con su
-  aprobación en el PR #41.
-- Las instrucciones repetidas de `README.md`, `docs/MIGRATION.md`,
-  `skills/README.md` y `AGENTS.md` se reducen a una explicación corta y un
-  enlace a su fuente única. Los enlaces de los documentos que van en el
-  paquete apuntan a GitHub, para que funcionen sin `docs/`.
-  `docs/inventario-empaquetadores.md` queda marcado como instantánea del
-  2026-12-08.
-- El empaquetador ya no ejecuta `load-order.php`: lo lee como lista literal,
-  `array( 'A.php', … )` o `[ 'A.php', … ]` (ADR-0018). Un aplicativo cuyo
-  fichero no sea una lista de cadenas deja de construir hasta que lo
-  reescriba; `docs/MIGRATION.md` dice cómo, y su `bootstrap.php` no cambia.
-- `make/common.mk` fija las herramientas de Node: `WP_ENV` es ahora
-  `npx @wordpress/env@11.3.0`, la misma versión que el CI, y `make playground`
-  usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
-  con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
-  usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
-- **`make skills-sync` y `make check-skills` llaman a `snippet-app skills:sync`
-  y `snippet-app skills:check`**: el CLI es la única implementación. `skills:sync`
-  ya no borra `.claude/skills/`; copia las skills del kit en las dos carpetas,
-  iguala la copia de las skills propias del aplicativo con las canónicas de
-  `.agents/skills/` y no borra lo que solo está en `.claude/`. Los valores del
-  manifiesto se leen uno a uno y las recetas los entrecomillan, así que una ruta
-  con espacios funciona; la lista `provision` sigue separándose por espacios
-  (#35).
-- **La sincronización solo salta el validador de Code Snippets cuando el error
-  es del propio validador y `php -l` acepta el código** (R-6.6). Un fallo de la
-  base de datos, de ejecución o de compilación se informa como error y no se
-  activa nada; después se comprueba que el snippet quedó de verdad activo.
-- **`snippet-app` rechaza las rutas del manifiesto que salen del proyecto**, por
-  `..` o por un enlace simbólico, antes de leer o escribir nada: el manifiesto,
-  `.wp-env.json`, `source`, `changelog`, `html`, `images`, `snippets.dir`,
-  `assets` y `bundles[].output` tienen que ser rutas de dentro del aplicativo.
-- **Dos salidas que el sistema de ficheros resuelve al mismo fichero**, o una
-  dentro de otra, son un diagnóstico: antes solo se comparaba el texto.
-- **`bundle`, `init` y `skills:sync` se serializan con `flock()`**, así que dos
-  ejecuciones del kit no escriben a la vez, y `init` sigue sin sobrescribir nada.
-- **`make install` y el CI de un aplicativo usan `npm ci`** cuando hay
-  `package-lock.json`.
-
-### Corregido
-
-- **Un bundle nunca sustituye un directorio existente**: si la salida apunta a
-  un directorio, o el tipo del temporal y el del destino no encajan, no se
-  escribe nada y se conserva todo. La sustitución de un directorio solo se usa
-  para las skills.
-- **Un `rename()` fallido ya no se da por bueno**: cada fichero regular se
-  sustituye con un único `rename()` atómico, conservando lo anterior en un
-  enlace duro hasta que el conjunto termina; si algo falla se deshace lo hecho y
-  se nombra cualquier respaldo que no se haya podido restaurar.
-- **`skills:sync` no pierde una skill si falla el renombrado**, no escribe a
-  través de enlaces (los rechaza) ni fuera del aplicativo, y no borra las
-  carpetas temporales ni de respaldo de otra ejecución.
-- **`init` solo borra los ficheros que escribió**, no los que se encontró en el camino.
-- **Una escritura que falla a medias, como con el disco lleno, borra su
-  temporal**, y si no puede borrarlo lo nombra en el diagnóstico.
-- **Un fichero cuya sustitución falla no deja un `.old` al lado**: el respaldo
-  era otro nombre del mismo fichero, y renombrar uno sobre otro lo dejaba.
-- **Una vuelta atrás que no puede quitar lo nuevo lo dice**, en vez de darse
-  por buena, y conserva el respaldo.
-- **`skills:sync` lee todas las skills del kit antes de escribir**: una que no
-  se puede leer ya no deja directorios temporales en el aplicativo.
-- **`bundle` no deja directorios vacíos** cuando termina con diagnósticos: borra
-  los que creó para escribir.
-- **Sustituir un bundle funciona sin enlaces duros**, en discos que no los
-  admiten o cuando el sistema rechaza uno a un fichero de otro usuario: el
-  respaldo pasa a ser una copia.
-- **Un bundle `html` con `images` en la raíz del proyecto** ya no bloquea
-  todas las salidas.
-- **`skills:check` informa de una skill que no puede leer**, o de un enlace que
-  sale de ella, y sigue con las demás en vez de terminar con un error interno.
-- **Los diagnósticos de `skills:sync` nombran la ruta relativa** al aplicativo,
-  también cuando se ejecuta desde su raíz.
-- **Un directorio que no se puede leer** al deshacer o al limpiar se nombra
-  como resto, en vez de terminar con un error interno.
-
-### Eliminado
-
-- Las skills `security-audit` y `wp-project-triage`: la primera es genérica y
-  ocupaba casi la mitad de `skills/`; la segunda no reconoce un aplicativo de
-  snippets. Quitarlas del kit **no** borra las copias que un aplicativo ya
-  sincronizó en `.agents/skills/` y `.claude/skills/`: las borra el aplicativo
-  si quiere.
-
-## [1.0.0] - 2026-12-09
+## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía
 a mano: el empaquetador, la sincronización con Code Snippets, el `Makefile`,
@@ -233,6 +129,108 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
   una versión, el que instala Composer, no lleva `tests/`, `docs/`,
   `.github/`, `AGENTS.md` ni `CLAUDE.md` (R-15.5).
 
+- Cada skill de terceros lleva su `LICENSE` con el aviso de copyright y el
+  texto de su licencia, porque se distribuye y se sincroniza sola, fuera del
+  `LICENSE` del kit. `SkillsTest` lo comprueba.
+
+### Cambiado
+
+- **La cobertura de ramas y caminos de Xdebug sale de cada PR** (ADR-0020).
+  Corre en la verificación completa: en `main`, a mano y al publicar una
+  versión. El PR conserva PCOV (98 % de líneas y métodos, y 100 % de líneas y
+  métodos en `src/Build` y `src/Manifest`), Infection y los mutantes con
+  nombre. Ningún umbral baja; una regresión de ramas se ve al mezclar.
+- **Un snippet con condición ya no se da por inactivo** (R-6.6). El modelo
+  de Code Snippets 4.2.0 llama inactivo a un snippet condicional porque su
+  condición puede no cumplirse ahora; el kit lee la columna `active`, que
+  es el estado que gestiona, y deja de informar un error al activarlo.
+- Las ADR aceptadas figuran como `Aceptada` en su frontmatter y en
+  `docs/adr/registro.md`, comprobadas una a una contra la decisión en vigor:
+  estar implementada no basta, y la guía dice que publicar es el commit en
+  `main`. ADR-0005 sigue `Sustituida`, y ADR-0017 se reconcilia con su
+  aprobación en el PR #41.
+- Las instrucciones repetidas de `README.md`, `docs/MIGRATION.md`,
+  `skills/README.md` y `AGENTS.md` se reducen a una explicación corta y un
+  enlace a su fuente única. Los enlaces de los documentos que van en el
+  paquete apuntan a GitHub, para que funcionen sin `docs/`.
+  `docs/inventario-empaquetadores.md` queda marcado como instantánea del
+  2026-12-08.
+- El empaquetador ya no ejecuta `load-order.php`: lo lee como lista literal,
+  `array( 'A.php', … )` o `[ 'A.php', … ]` (ADR-0018). Un aplicativo cuyo
+  fichero no sea una lista de cadenas deja de construir hasta que lo
+  reescriba; `docs/MIGRATION.md` dice cómo, y su `bootstrap.php` no cambia.
+- `make/common.mk` fija las herramientas de Node: `WP_ENV` es ahora
+  `npx @wordpress/env@11.3.0`, la misma versión que el CI, y `make playground`
+  usa `@wp-playground/cli@3.1.54` en lugar de `@latest`, la última que funciona
+  con Node 22. Un aplicativo que defina `WP_ENV` antes del include sigue
+  usando la suya. Cómo se actualizan: `docs/dependencias.md` (#40).
+- **`make skills-sync` y `make check-skills` llaman a `snippet-app skills:sync`
+  y `snippet-app skills:check`**: el CLI es la única implementación. `skills:sync`
+  ya no borra `.claude/skills/`; copia las skills del kit en las dos carpetas,
+  iguala la copia de las skills propias del aplicativo con las canónicas de
+  `.agents/skills/` y no borra lo que solo está en `.claude/`. Los valores del
+  manifiesto se leen uno a uno y las recetas los entrecomillan, así que una ruta
+  con espacios funciona; la lista `provision` sigue separándose por espacios
+  (#35).
+- **La sincronización solo salta el validador de Code Snippets cuando el error
+  es del propio validador y `php -l` acepta el código** (R-6.6). Un fallo de la
+  base de datos, de ejecución o de compilación se informa como error y no se
+  activa nada; después se comprueba que el snippet quedó de verdad activo.
+- **`snippet-app` rechaza las rutas del manifiesto que salen del proyecto**, por
+  `..` o por un enlace simbólico, antes de leer o escribir nada: el manifiesto,
+  `.wp-env.json`, `source`, `changelog`, `html`, `images`, `snippets.dir`,
+  `assets` y `bundles[].output` tienen que ser rutas de dentro del aplicativo.
+- **Dos salidas que el sistema de ficheros resuelve al mismo fichero**, o una
+  dentro de otra, son un diagnóstico: antes solo se comparaba el texto.
+- **`bundle`, `init` y `skills:sync` se serializan con `flock()`**, así que dos
+  ejecuciones del kit no escriben a la vez, y `init` sigue sin sobrescribir nada.
+- **`make install` y el CI de un aplicativo usan `npm ci`** cuando hay
+  `package-lock.json`.
+
+### Eliminado
+
+- Las skills `security-audit` y `wp-project-triage`: la primera es genérica y
+  ocupaba casi la mitad de `skills/`; la segunda no reconoce un aplicativo de
+  snippets. Quitarlas del kit **no** borra las copias que un aplicativo ya
+  sincronizó en `.agents/skills/` y `.claude/skills/`: las borra el aplicativo
+  si quiere.
+
+### Corregido
+
+- **Un bundle nunca sustituye un directorio existente**: si la salida apunta a
+  un directorio, o el tipo del temporal y el del destino no encajan, no se
+  escribe nada y se conserva todo. La sustitución de un directorio solo se usa
+  para las skills.
+- **Un `rename()` fallido ya no se da por bueno**: cada fichero regular se
+  sustituye con un único `rename()` atómico, conservando lo anterior en un
+  enlace duro hasta que el conjunto termina; si algo falla se deshace lo hecho y
+  se nombra cualquier respaldo que no se haya podido restaurar.
+- **`skills:sync` no pierde una skill si falla el renombrado**, no escribe a
+  través de enlaces (los rechaza) ni fuera del aplicativo, y no borra las
+  carpetas temporales ni de respaldo de otra ejecución.
+- **`init` solo borra los ficheros que escribió**, no los que se encontró en el camino.
+- **Una escritura que falla a medias, como con el disco lleno, borra su
+  temporal**, y si no puede borrarlo lo nombra en el diagnóstico.
+- **Un fichero cuya sustitución falla no deja un `.old` al lado**: el respaldo
+  era otro nombre del mismo fichero, y renombrar uno sobre otro lo dejaba.
+- **Una vuelta atrás que no puede quitar lo nuevo lo dice**, en vez de darse
+  por buena, y conserva el respaldo.
+- **`skills:sync` lee todas las skills del kit antes de escribir**: una que no
+  se puede leer ya no deja directorios temporales en el aplicativo.
+- **`bundle` no deja directorios vacíos** cuando termina con diagnósticos: borra
+  los que creó para escribir.
+- **Sustituir un bundle funciona sin enlaces duros**, en discos que no los
+  admiten o cuando el sistema rechaza uno a un fichero de otro usuario: el
+  respaldo pasa a ser una copia.
+- **Un bundle `html` con `images` en la raíz del proyecto** ya no bloquea
+  todas las salidas.
+- **`skills:check` informa de una skill que no puede leer**, o de un enlace que
+  sale de ella, y sigue con las demás en vez de terminar con un error interno.
+- **Los diagnósticos de `skills:sync` nombran la ruta relativa** al aplicativo,
+  también cuando se ejecuta desde su raíz.
+- **Un directorio que no se puede leer** al deshacer o al limpiar se nombra
+  como resto, en vez de terminar con un error interno.
+
 ### Limitaciones conocidas
 
 - Una función que el bundle envuelve en `function_exists()` no existe hasta
@@ -261,6 +259,8 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
 - `app-ci.yml` no corre `make check`: las comprobaciones propias de
   `SNIPPET_APP_CHECK`, la subida a Codecov y los tests de JavaScript van en un
   job propio del `ci.yml` del aplicativo.
+- Windows nativo no es un entorno soportado: se desarrolla en macOS o Linux y
+  el CI corre en Ubuntu. En Windows, use WSL (ADR-0019).
 - Playground no lee con `git:directory` el repositorio del kit, que usa
   SHA-256. Un blueprint que cargue el aplicativo desde git trae el kit con el
   zip de su etiqueta, y Dependabot no sube esa referencia.
