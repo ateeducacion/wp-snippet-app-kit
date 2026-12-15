@@ -197,6 +197,10 @@ paso a paso, con `wp-psicologia-educativa` como piloto.
 
 ### Corregido
 
+- **`skills:check` no pide una sincronización que no arregla nada**: una skill
+  que solo está en `.claude/skills/` ya no se informa como «no coincide;
+  ejecute skills:sync»; el diagnóstico dice que la mueva a `.agents/skills/`,
+  la carpeta canónica, o la borre, porque `skills:sync` no la crea.
 - **Un bundle nunca sustituye un directorio existente**: si la salida apunta a
   un directorio, o el tipo del temporal y el del destino no encajan, no se
   escribe nada y se conserva todo. La sustitución de un directorio solo se usa

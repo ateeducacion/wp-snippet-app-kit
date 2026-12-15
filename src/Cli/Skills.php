@@ -221,6 +221,12 @@ final class Skills {
 			}
 		}
 		foreach ( array_keys( $own ) as $skill ) {
+			if ( ! is_dir( "{$root}/" . self::AGENTS . "/{$skill}" ) ) {
+				// A copy without its canonical skill: sync copies the canonical
+				// one into .claude, but it never creates one in .agents.
+				$problems[] = new Diagnostic( self::FOLDERS[1] . "/{$skill}", 1, 'solo está en ' . self::FOLDERS[1] . ', que no es la carpeta canónica: muévala a ' . self::AGENTS . ' o bórrela; skills:sync no la crea' );
+				continue;
+			}
 			$problems = array_merge( $problems, self::differs( "{$root}/" . self::AGENTS . "/{$skill}", "{$root}/" . self::FOLDERS[1] . "/{$skill}", self::FOLDERS[1] . "/{$skill}", 'no coincide con ' . self::AGENTS . "/{$skill}; ejecute snippet-app skills:sync" ) );
 		}
 		return $problems;

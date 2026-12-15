@@ -365,11 +365,31 @@ final class SkillsTest extends TestCase {
 				'.claude/skills/dos/SKILL.md:1: no coincide con la skill dos del kit; ejecute snippet-app skills:sync',
 				'.agents/skills/uno/a.md:1: no coincide con la skill uno del kit; ejecute snippet-app skills:sync',
 				'.claude/skills/propia/SKILL.md:1: no coincide con .agents/skills/propia; ejecute snippet-app skills:sync',
-				'.claude/skills/sola/SKILL.md:1: no coincide con .agents/skills/sola; ejecute snippet-app skills:sync',
+				'.claude/skills/sola:1: solo está en .claude/skills, que no es la carpeta canónica: muévala a .agents/skills o bórrela; skills:sync no la crea',
 			),
 			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) )
 		);
 		$this->assertSame( array(), Skills::check( TempDir::create(), TempDir::create() ) );
+	}
+
+	/**
+	 * R-11.3: a skill that is only in .claude/skills is not fixed by
+	 * skills:sync, so its diagnostic says to move it; moving it and syncing
+	 * does leave the check clean.
+	 */
+	public function test_a_skill_only_in_claude_says_how_to_fix_it(): void {
+		$root = TempDir::project( array( '.claude/skills/sola/SKILL.md' => "sola\n" ) );
+		$kit  = self::kit();
+		$said = static fn (): array => array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) );
+		$sola = '.claude/skills/sola:1: solo está en .claude/skills, que no es la carpeta canónica: muévala a .agents/skills o bórrela; skills:sync no la crea';
+		$this->assertContains( $sola, $said() );
+		// Syncing alone does not fix it, which is what the old message promised.
+		$this->assertSame( array(), Skills::sync( $root, $kit ) );
+		$this->assertContains( $sola, $said() );
+		// The documented resolution: move it to the canonical folder and sync.
+		rename( $root . '/.claude/skills/sola', $root . '/.agents/skills/sola' );
+		$this->assertSame( array(), Skills::sync( $root, $kit ) );
+		$this->assertSame( array(), $said() );
 	}
 
 	/**
