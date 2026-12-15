@@ -197,17 +197,28 @@ final class SkillsTest extends TestCase {
 				'docs/x.md'                   => "x\n",
 			)
 		);
+		$kit = self::kit();
 		symlink( '../../../docs/x.md', $root . '/.claude/skills/mia/x.md' );
-		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
 		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
 		try {
 			if ( is_readable( $root . '/.agents/skills/uno/SKILL.md' ) ) {
 				// Root reads anyway: there is no failure to check.
 				return;
 			}
-			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
 		} finally {
 			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
+		}
+		chmod( $kit . '/uno/references/z.md', 0000 );
+		try {
+			if ( is_readable( $kit . '/uno/references/z.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				return;
+			}
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $kit . '/uno/references/z.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
+		} finally {
+			chmod( $kit . '/uno/references/z.md', 0644 );
 		}
 	}
 
