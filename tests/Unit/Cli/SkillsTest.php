@@ -197,17 +197,28 @@ final class SkillsTest extends TestCase {
 				'docs/x.md'                   => "x\n",
 			)
 		);
+		$kit  = self::kit();
 		symlink( '../../../docs/x.md', $root . '/.claude/skills/mia/x.md' );
-		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+		$this->assertContains( '.claude/skills/mia:1: no se puede leer ' . $root . '/.claude/skills/mia/x.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
 		chmod( $root . '/.agents/skills/uno/SKILL.md', 0000 );
 		try {
 			if ( is_readable( $root . '/.agents/skills/uno/SKILL.md' ) ) {
 				// Root reads anyway: there is no failure to check.
 				return;
 			}
-			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, self::kit() ) ) );
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $root . '/.agents/skills/uno/SKILL.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
 		} finally {
 			chmod( $root . '/.agents/skills/uno/SKILL.md', 0644 );
+		}
+		chmod( $kit . '/uno/references/z.md', 0000 );
+		try {
+			if ( is_readable( $kit . '/uno/references/z.md' ) ) {
+				// Root reads anyway: there is no failure to check.
+				return;
+			}
+			$this->assertContains( '.agents/skills/uno:1: no se puede leer ' . $kit . '/uno/references/z.md, o un enlace sale de la skill', array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Skills::check( $root, $kit ) ) );
+		} finally {
+			chmod( $kit . '/uno/references/z.md', 0644 );
 		}
 	}
 
@@ -242,9 +253,10 @@ final class SkillsTest extends TestCase {
 	}
 
 	/**
-	 * R-11.3, R-2.5.4: a skill of the kit that cannot be read stops the sync
-	 * before anything is written: no temporary directory is left, and the
-	 * skills and files that were there stay as they were.
+	 * R-11.3, R-2.5.2, R-2.5.4: a skill of the kit that cannot be read is a
+	 * diagnostic, as in `skills:check`, and stops the sync before anything is
+	 * written: no temporary directory is left, and the skills and files that
+	 * were there stay as they were.
 	 */
 	public function test_sync_reads_every_skill_before_writing(): void {
 		$root   = TempDir::project(
@@ -262,10 +274,11 @@ final class SkillsTest extends TestCase {
 				$this->assertSame( array(), Skills::sync( $root, $kit ) );
 				return;
 			}
-			Skills::sync( $root, $kit );
-			$this->fail( 'an unreadable skill throws' );
-		} catch ( \RuntimeException $e ) {
-			$this->assertStringContainsString( 'no se puede leer', $e->getMessage() );
+			$problems = Skills::sync( $root, $kit );
+			$this->assertCount( 2, $problems, 'uno en cada carpeta' );
+			foreach ( $problems as $problem ) {
+				$this->assertStringContainsString( 'no se puede leer', $problem->format() );
+			}
 			$this->assertSame( $before, TempDir::files( $root ) );
 		} finally {
 			chmod( $kit . '/uno/references/z.md', 0644 );

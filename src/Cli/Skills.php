@@ -77,8 +77,17 @@ final class Skills {
 			return array_map( static fn ( string $place ): Diagnostic => new Diagnostic( $place, 1, 'sale del proyecto, o no es una ruta relativa' ), $unsafe );
 		}
 		// Every skill is read before anything is written: one that cannot be
-		// read throws while there is nothing to remove.
-		$trees    = array_map( self::tree( ... ), $sources );
+		// read is a diagnostic, as in `skills:check`, while there is nothing
+		// to remove.
+		$trees    = array();
+		$problems = array();
+		foreach ( $sources as $base => $source ) {
+			[ $trees[ $base ], $said ] = self::tree( $source, $targets[ $base ] );
+			$problems                  = array_merge( $problems, $said );
+		}
+		if ( array() !== $problems ) {
+			return $problems;
+		}
 		$stages   = array_map( self::stage( ... ), array_keys( $targets ), $trees );
 		$staged   = array_combine( array_keys( $targets ), array_column( $stages, 0 ) );
 		$written  = array_combine( array_keys( $targets ), array_column( $stages, 1 ) );
@@ -228,11 +237,15 @@ final class Skills {
 	 * @return list<Diagnostic> The problem, if there is one.
 	 */
 	private static function differs( string $expected, string $actual, string $place, string $message ): array {
-		try {
-			return self::compare( self::tree( $expected ), self::tree( $actual ), $place, $message );
-		} catch ( \RuntimeException $e ) {
-			return array( new Diagnostic( $place, 1, $e->getMessage() . ', o un enlace sale de la skill' ) );
+		[ $expected_files, $problems ] = self::tree( $expected, $place );
+		if ( array() !== $problems ) {
+			return $problems;
 		}
+		[ $actual_files, $problems ] = self::tree( $actual, $place );
+		if ( array() !== $problems ) {
+			return $problems;
+		}
+		return self::compare( $expected_files, $actual_files, $place, $message );
 	}
 
 	/**
@@ -265,28 +278,30 @@ final class Skills {
 	/**
 	 * The files of a skill, which must be readable and inside.
 	 *
-	 * @param string $dir The skill.
-	 * @return array<string, string> Path relative to it => contents, none if it does not exist.
-	 * @throws \RuntimeException If a file cannot be read or leaves the skill.
+	 * @param string $dir   The skill.
+	 * @param string $place Where it goes, relative to the app, for the diagnostics.
+	 * @return array{array<string, string>, list<Diagnostic>} Path relative to it => contents (none if it does not exist), and what cannot be read.
 	 */
-	private static function tree( string $dir ): array {
+	private static function tree( string $dir, string $place ): array {
 		/**
 		 * With CURRENT_AS_PATHNAME, each file is its path.
 		 *
 		 * @var array<string> $paths
 		 */
-		$paths = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
-		$count = count( $paths );
-		$files = array();
+		$paths    = is_dir( $dir ) ? array_values( iterator_to_array( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME ) ) ) ) : array();
+		$count    = count( $paths );
+		$files    = array();
+		$problems = array();
 		for ( $i = 0; $i < $count; $i++ ) {
 			$relative = substr( $paths[ $i ], strlen( $dir ) + 1 );
 			$contents = '' === Files::confined( $dir, $relative ) ? false : Files::contents( $paths[ $i ] );
 			if ( false === $contents ) {
-				throw new \RuntimeException( "no se puede leer {$paths[ $i ]}" );
+				$problems[] = new Diagnostic( $place, 1, "no se puede leer {$paths[ $i ]}, o un enlace sale de la skill" );
+				continue;
 			}
 			$files[ $relative ] = $contents;
 		}
-		return $files;
+		return array( $files, $problems );
 	}
 
 	/**

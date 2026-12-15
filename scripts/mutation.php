@@ -30,8 +30,9 @@ namespace SnippetAppKit\Scripts\Mutation;
  * Files of src/ without logic to mutate, with the reason.
  */
 const EXEMPT = array(
-	'src/Dev/Plugin.php' => 'Una interfaz: no tiene código que mutar.',
-	'src/Dev/load.php'   => 'Carga los demás ficheros de src/Dev y devuelve el adaptador; LoadTest comprueba que los declara todos, y la CLI dentro de WordPress, que devuelve Code Snippets.',
+	'src/Build/InternalFailure.php' => 'Una excepción sin cuerpo: no tiene código que mutar.',
+	'src/Dev/Plugin.php'            => 'Una interfaz: no tiene código que mutar.',
+	'src/Dev/load.php'              => 'Carga los demás ficheros de src/Dev y devuelve el adaptador; LoadTest comprueba que los declara todos, y la CLI dentro de WordPress, que devuelve Code Snippets.',
 );
 
 /**
