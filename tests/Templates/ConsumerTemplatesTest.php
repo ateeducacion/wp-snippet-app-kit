@@ -127,6 +127,7 @@ final class ConsumerTemplatesTest extends TestCase {
 		$yaml = (string) file_get_contents( self::app() . '/.github/workflows/ci.yml' );
 		$this->assertSame( 1, substr_count( $yaml, 'uses:' ) );
 		$this->assertStringContainsString( "\n  ci:\n    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v" . Init::VERSION . "\n    permissions:\n      contents: read\n", $yaml );
+		$this->assertStringContainsString( "\n  summary:\n    name: summary\n    if: always()\n    needs: [ci]\n", $yaml, 'la regla de la rama exige el resumen, y agregar no puede dar verde si un job falla' );
 		$this->assertStringContainsString( "\npermissions: {}\n", $yaml );
 		$this->assertStringNotContainsString( 'secrets', $yaml );
 

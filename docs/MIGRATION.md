@@ -15,6 +15,11 @@ es el bundle, y el paso 4 enseña a revisar sus diferencias.
 - Parta de `main` con `make check` en verde, para poder comparar después.
 - Guarde los bundles versionados de hoy, por ejemplo con
   `cp -r snippets /tmp/snippets-antes`.
+- Anote cómo está protegida la rama antes de tocar nada:
+  `gh api repos/<org>/<repo>/branches/main --jq .protected` y
+  `gh api repos/<org>/<repo>/rulesets`. Lo que la documentación diga puede no
+  ser lo que hay: en el primer consumidor decía que exigía `lint` y `test` y no
+  había ninguna protección. El paso 10 lo deja configurado.
 - Necesita Composer 2 y PHP 8.3, 8.4 u 8.5. Con PHP 8.6, PHPMD 3.0.0 falla
   por un aviso de pdepend («Corrupt worker stream»). En ese caso, corra
   `make phpmd` en un contenedor con PHP 8.3; el CI ya usa 8.3.
@@ -121,12 +126,17 @@ El bundle del kit no es byte a byte el de un empaquetador propio. Revise el
 `git diff` de `snippets/`. Las diferencias que el kit espera en cada
 aplicativo público están en `tests/fixtures/consumers/<aplicativo>/expected.diff`,
 en el repositorio del kit, y cualquier otra hay
-que entenderla antes de seguir. En el piloto, con la misma cabecera,
-cambiaron tres líneas, las dos diferencias de su `expected.diff`: sobra una
-línea en blanco antes de la guarda de doble carga, y un espacio al final de
-una línea. Al actualizar la descripción cambió una línea más. En Code
-Snippets solo cambió el código del bundle; el nombre, el ámbito, la
-prioridad, las etiquetas y el estado quedaron igual.
+que entenderla antes de seguir. El `expected.diff` es una referencia, no una
+prueba: el de formación preveía sus espacios finales y su línea en blanco, pero
+no la línea de la descripción, que cambia al decir `make bundle`; y en
+psicología educativa aparecieron exactamente las tres líneas previstas. En Code
+Snippets solo cambia el código del bundle; el nombre, el ámbito, la prioridad,
+las etiquetas y el estado tienen que quedar igual.
+
+Con varios bundles, compárelos todos. El de la ayuda HTML de formación
+(`assets/help/ayuda.html` con sus capturas) quedó **idéntico byte a byte** con
+el empaquetador del kit; si el suyo cambia, entienda cada diferencia antes de
+seguir.
 
 Si `bundle` falla, cada diagnóstico dice fichero, línea y qué hacer. Lo más
 habitual es algo que el empaquetador propio dejaba pasar sin avisar (R-4.1.3).
@@ -220,15 +230,44 @@ junto al job `ci`. En el piloto eran los tests de JavaScript,
 aplicativo elige runner con una variable, pásela:
 `with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`.
 
+**El check obligatorio: `summary`.** La regla de la rama no debería nombrar
+cada job: con un único check, `summary`, que los agrega, basta. No puede dar
+verde si uno de los obligatorios falla o se queda sin ejecutar: `if: always()`
+lo corre aunque una dependencia falle, y `needs.<job>.result` vale `success`
+solo si el job terminó bien; `skipped`, `failure` o `cancelled` lo tumban.
+Añada a `needs` y al bucle los jobs propios. La plantilla de `ci.yml` ya trae
+uno mínimo.
+
+**Codecov es informativo.** Si la subida de cobertura puede tumbar un job
+obligatorio, una caída de Codecov impide mezclar un PR válido: use
+`fail_ci_if_error: false` y `continue-on-error: true`. Lo que sigue siendo
+obligatorio es correr los tests, generar la cobertura y guardar el artefacto.
+
+**Runner propio y puertos fijos.** wp-env usa los puertos de
+`snippet-app.json`, y dos jobs o dos ejecuciones a la vez en la misma máquina
+se pisan. En los runners de GitHub cada job tiene su máquina; en uno propio,
+no. Dentro de una ejecución, haga que el segundo job de wp-env dependa del
+primero (`needs`). Entre ejecuciones distintas, el grupo de concurrencia por
+PR no las serializa: si el runner es uno solo, use un grupo común o no lance
+dos PR a la vez.
+
 Un workflow aparte para PHPMD sobra, porque `app-ci.yml` corre `make phpmd`.
-Se pierde su informe SARIF para code scanning, si lo subía.
+Se pierde su informe SARIF para code scanning, si lo subía: los avisos se ven
+en el log del job.
 
 **Dependabot.** `dependabot.yml` se fusiona con el del aplicativo, no lo
 sustituye. De la plantilla salen las entradas de Composer y de las acciones,
 con la espera de siete días que no se aplica al kit. Del aplicativo se quedan
 las suyas, como npm con sus grupos y sus `ignore` en el piloto.
 `dependabot-auto-merge.yml` se copia tal cual: mezcla sola una versión de
-parche del kit cuando su CI pasa.
+parche del kit cuando su CI pasa. El kit llega en tres sitios que tienen que
+ir juntos: el paquete de Composer, la etiqueta de `app-ci.yml` y la etiqueta
+del zip en `blueprint.json`, que Dependabot no sube. `app-ci.yml` comprueba
+que el kit instalado no es anterior al workflow, así que subir antes el
+workflow deja el PR en rojo hasta que suba el paquete; al revés, no. Tras
+subir el kit hay que correr `make skills-sync` y `make bundle` y confirmar el
+resultado: `check-skills` y `bundle --check` dejan el PR en rojo si no. El
+auto-merge espera a los checks obligatorios, así que no salta la puerta.
 
 **zizmor.** `.github/zizmor.yml` admite la etiqueta solo para `app-ci.yml`
 del kit.
@@ -287,6 +326,11 @@ que el aplicativo decida borrarlas. Las skills propias, como `changelog` en el
 piloto, se quedan como estaban. Revise también el `README.md` de las skills,
 si nombra el workflow que se borra.
 
+Las que vienen del kit **no** se actualizan con `gh skill update`: se actualizan
+subiendo el kit con Composer y ejecutando `make skills-sync`. Las de terceros
+que el aplicativo mantiene por su cuenta se actualizan una a una desde su
+origen. Cada una conserva su `LICENSE`; no reformatee las de terceros.
+
 ## 9. Comprobar
 
 ```sh
@@ -301,3 +345,72 @@ actualizó el bundle, dejó igual el otro snippet y ejecutó los dos scripts de
 `provision`. Para cerrar, añada la entrada al `CHANGELOG.md` del aplicativo:
 cambia cómo se desarrolla, no lo que llega a producción, salvo las
 diferencias del bundle del paso 4.
+
+Antes de dar el PR por listo, además:
+
+- `make check-snippets`, con el entorno arrancado: los snippets cargan y
+  sobreviven al guardado de Code Snippets.
+- Plugin Check, si el aplicativo lo tiene.
+- `make capturas`, si el aplicativo genera capturas: el flujo tiene que
+  funcionar también cuando la ayuda nombra una captura nueva que aún no
+  existe. Si `bundle` empaqueta todos los bundles y falla por eso, vea la
+  issue de la selección de bundles.
+- Los dos blueprints con `npx @wp-playground/cli run-blueprint`: el local con
+  sus montajes, y el remoto con la rama del PR (el workflow de vista previa la
+  sustituye en el JSON).
+- La regla de la rama (paso 10) apuntando a un check que de verdad existe.
+
+**Reversión.** Revertir el PR devuelve los empaquetadores y los scripts; los
+snippets de producción no cambian hasta que se despliegue el bundle nuevo, y
+su comportamiento es el mismo.
+
+## 10. La protección de la rama
+
+`main` tiene que exigir PR y el check `summary`, sin borrado ni reescritura.
+Con un solo mantenedor, el modelo práctico del kit es **cero aprobaciones
+obligatorias**. El ruleset del kit, que sirve de plantilla:
+
+```json
+{
+  "name": "main: pull request, summary y sin reescritura",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
+  "rules": [
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": true,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["merge", "squash", "rebase"]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "required_status_checks": [ { "context": "summary" } ]
+      }
+    },
+    { "type": "non_fast_forward" },
+    { "type": "deletion" }
+  ]
+}
+```
+
+Se crea con `gh api -X POST repos/<org>/<repo>/rulesets --input ruleset.json`
+y se comprueba con:
+
+```sh
+gh api repos/<org>/<repo>/branches/main --jq .protected   # true
+gh api repos/<org>/<repo>/rulesets                        # el ruleset activo
+gh api repos/<org>/<repo>/branches/main/protection         # si había regla clásica
+```
+
+No desactive la protección para que pase un PR, ni siquiera uno de reversión:
+si el check obligatorio no existe, es que el workflow del PR no lo genera. En
+ese caso, el PR que revierte deja un `summary` que agregue los jobs que quedan.
