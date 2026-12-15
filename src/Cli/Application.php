@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace SnippetAppKit\Cli;
 
 use SnippetAppKit\Build\Files;
+use SnippetAppKit\Build\InternalFailure;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Dev\Check;
 use SnippetAppKit\Dev\Plugin;
@@ -129,9 +130,13 @@ final class Application {
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
 				default => self::other( $args, $root ),
 			};
-		} catch ( \RuntimeException $broken ) {
+		} catch ( InternalFailure $broken ) {
 			// Every input has its diagnostic, so this is a bug of the kit (R-4.5.4).
 			return array( 3, '', 'snippet-app: error interno del kit: ' . $broken->getMessage() . "\n" );
+		} catch ( \RuntimeException $broken ) {
+			// Not a postcondition: an environment failure with an actionable
+			// message, such as a lock that cannot be taken (R-2.5.2).
+			return array( 1, '', 'snippet-app: ' . $broken->getMessage() . "\n" );
 		} finally {
 			if ( null !== $lock ) {
 				Lock::release( $lock );

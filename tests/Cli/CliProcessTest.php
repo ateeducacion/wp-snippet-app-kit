@@ -12,6 +12,7 @@ namespace SnippetAppKit\Tests\Cli;
 use PHPUnit\Framework\TestCase;
 use SnippetAppKit\Cli\Application;
 use SnippetAppKit\Cli\Init;
+use SnippetAppKit\Cli\Lock;
 use SnippetAppKit\Tests\Support\Process;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -82,6 +83,27 @@ final class CliProcessTest extends TestCase {
 				array( 2, '', "snippet-app: {$command} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$command}.\n" ),
 				self::cli( (string) realpath( self::EJE ), $command )
 			);
+		}
+	}
+
+	/**
+	 * R-2.5.2: a lock that cannot be opened is an operational failure (1) with
+	 * an actionable message, not an internal error, and nothing is written. A
+	 * directory where the lock file goes fails for every user, root included.
+	 */
+	public function test_a_lock_that_cannot_be_opened(): void {
+		$root = TempDir::copy( (string) realpath( self::EJE ) );
+		$path = Lock::path( $root );
+		mkdir( $path );
+		try {
+			$before               = self::files( $root );
+			[ $code, $out, $err ] = self::cli( $root, 'bundle' );
+			$this->assertSame( array( 1, '' ), array( $code, $out ) );
+			$this->assertStringContainsString( 'no se puede abrir el bloqueo ' . $path, $err );
+			$this->assertStringNotContainsString( 'error interno', $err );
+			$this->assertSame( $before, self::files( $root ) );
+		} finally {
+			rmdir( $path );
 		}
 	}
 

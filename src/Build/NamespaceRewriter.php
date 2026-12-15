@@ -183,7 +183,7 @@ final class NamespaceRewriter {
 	 * @param string $text   The literal, quotes included.
 	 * @param string $target What replaces `SnippetAppKit`.
 	 * @return string|null The new literal, or null for any other.
-	 * @throws \RuntimeException If PCRE fails on it, which must not pass for
+	 * @throws InternalFailure If PCRE fails on it, which must not pass for
 	 *                           a string that does not name the kit.
 	 */
 	private static function literal( string $text, string $target ): ?string {
@@ -195,7 +195,7 @@ final class NamespaceRewriter {
 			$pattern,
 			static fn ( array $found ): string => self::moved( $found, $quote, $target ),
 			$text
-		) ?? throw new \RuntimeException( 'no se pudo comprobar si una cadena nombra el kit: ' . preg_last_error_msg() );
+		) ?? throw new InternalFailure( 'no se pudo comprobar si una cadena nombra el kit: ' . preg_last_error_msg() );
 		return $moved === $text ? null : $moved;
 	}
 

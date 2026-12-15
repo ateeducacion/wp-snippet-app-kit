@@ -20,8 +20,10 @@ use SnippetAppKit\Tests\Support\TempDir;
  * directory is never deleted to make room for a file, and a removal never
  * follows a link.
  *
- * The tests that need a failure of the disk make a directory read-only: as
- * root that does not stop a write, so they check what root does instead.
+ * A failure of a write, a rename or an unlink is forced with FaultyStream.
+ * The ones that go through rmdir() or readdir(), which a stream wrapper
+ * cannot intercept, make a directory read-only instead: as root that stops
+ * nothing, so they say so and check what root does.
  */
 final class DiskTest extends TestCase {
 
@@ -41,14 +43,14 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/dir/x', 'x' );
 		$this->assertSame( 'no se pudo escribir', Disk::put( $root . '/dir', 'a file cannot go over a directory' ) );
 		$this->assertSame( array( 'x' ), self::names( $root . '/dir' ) );
-		mkdir( $root . '/readonly' );
-		chmod( $root . '/readonly', 0555 );
+		FaultyStream::on();
 		try {
-			if ( ! is_writable( $root . '/readonly' ) ) {
-				$this->assertSame( 'no se pudo escribir', Disk::put( $root . '/readonly/a.txt', 'a' ) );
-			}
+			FaultyStream::$short_write = true;
+			$this->assertSame( 'no se pudo escribir', Disk::put( "faulty://{$root}/a.txt", 'a' ), 'a write that stops halfway is a diagnostic' );
+			$this->assertSame( array(), self::entries( $root, '.', '.tmp' ), 'the temporary of a failed write is removed' );
 		} finally {
-			chmod( $root . '/readonly', 0755 );
+			FaultyStream::$short_write = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -80,17 +82,15 @@ final class DiskTest extends TestCase {
 		file_put_contents( $root . '/blocked', 'x' );
 		$this->assertSame( '', Disk::stage( $root . '/blocked/app.php', 'bundle' )[0] );
 
-		mkdir( $root . '/readonly' );
-		chmod( $root . '/readonly', 0555 );
+		$before = self::names( $root . '/snippets' );
+		FaultyStream::on();
 		try {
-			if ( is_writable( $root . '/readonly' ) ) {
-				$this->assertNotSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' )[0] );
-			} else {
-				$this->assertSame( '', Disk::stage( $root . '/readonly/app.php', 'bundle' )[0] );
-				$this->assertSame( array(), self::names( $root . '/readonly' ), 'the temporary of a failed write is removed' );
-			}
+			FaultyStream::$short_write = true;
+			$this->assertSame( '', Disk::stage( "faulty://{$root}/snippets/app.php", 'bundle' )[0] );
+			$this->assertSame( $before, self::names( $root . '/snippets' ), 'the temporary of a failed write is removed' );
 		} finally {
-			chmod( $root . '/readonly', 0755 );
+			FaultyStream::$short_write = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -141,23 +141,23 @@ final class DiskTest extends TestCase {
 		$temp = $root . '/staged';
 		mkdir( $temp );
 		file_put_contents( $temp . '/new.txt', 'new' );
-		$staged = array(
-			$root . '/x'       => $temp,
-			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' )[0],
-		);
-		chmod( $root . '/y', 0555 );
+		FaultyStream::on();
 		try {
-			$problems = Place::all( $staged );
-			if ( is_writable( $root . '/y' ) ) {
-				$this->assertSame( array(), $problems );
-				return;
-			}
-			$this->assertSame( $root . '/y/y.txt', $problems[0][0] );
+			$staged = array(
+				$root . '/x'               => $temp,
+				"faulty://{$root}/y/y.txt" => Disk::stage( "faulty://{$root}/y/y.txt", 'new y' )[0],
+			);
+			// The backup of y is a copy, which stops halfway.
+			FaultyStream::$short_write = true;
+			$problems                  = Place::all( $staged );
+			$this->assertSame( "faulty://{$root}/y/y.txt", $problems[0][0] );
+			$this->assertSame( 'no se pudo guardar una copia de lo anterior', $problems[0][1] );
 			$this->assertSame( 'old x', (string) file_get_contents( $root . '/x/SKILL.md' ) );
 			$this->assertSame( array( 'SKILL.md' ), self::names( $root . '/x' ) );
 			$this->assertSame( 'old y', (string) file_get_contents( $root . '/y/y.txt' ) );
 		} finally {
-			chmod( $root . '/y', 0755 );
+			FaultyStream::$short_write = false;
+			stream_wrapper_unregister( 'faulty' );
 			array_map( 'unlink', self::entries( $root . '/y', '.', '.tmp' ) );
 		}
 	}
@@ -243,25 +243,27 @@ final class DiskTest extends TestCase {
 	 * old contents come back.
 	 */
 	public function test_commit_undoes_the_rest(): void {
-		$root   = TempDir::project(
+		$root = TempDir::project(
 			array(
 				'a/a.txt' => 'old a',
 				'b/b.txt' => 'old b',
 			)
 		);
-		$staged = array(
-			$root . '/a/a.txt' => Disk::stage( $root . '/a/a.txt', 'new a' )[0],
-			$root . '/b/b.txt' => Disk::stage( $root . '/b/b.txt', 'new b' )[0],
-		);
-		chmod( $root . '/b', 0555 );
+		FaultyStream::on();
 		try {
-			$problems = Place::all( $staged );
-			$this->assertSame( array( $root . '/b/b.txt', 'no se pudo guardar una copia de lo anterior' ), $problems[0] );
+			$staged                    = array(
+				$root . '/a/a.txt'         => Disk::stage( $root . '/a/a.txt', 'new a' )[0],
+				"faulty://{$root}/b/b.txt" => Disk::stage( "faulty://{$root}/b/b.txt", 'new b' )[0],
+			);
+			FaultyStream::$short_write = true;
+			$problems                  = Place::all( $staged );
+			$this->assertSame( array( "faulty://{$root}/b/b.txt", 'no se pudo guardar una copia de lo anterior' ), $problems[0] );
 			$this->assertSame( 'old a', (string) file_get_contents( $root . '/a/a.txt' ) );
 			$this->assertSame( 'old b', (string) file_get_contents( $root . '/b/b.txt' ) );
 			$this->assertSame( array( 'a.txt' ), self::names( $root . '/a' ), 'no backup is left' );
 		} finally {
-			chmod( $root . '/b', 0755 );
+			FaultyStream::$short_write = false;
+			stream_wrapper_unregister( 'faulty' );
 			array_map( 'unlink', self::entries( $root . '/b', '.', '.tmp' ) );
 		}
 	}
@@ -271,19 +273,22 @@ final class DiskTest extends TestCase {
 	 * was nothing to put back.
 	 */
 	public function test_commit_removes_a_new_file(): void {
-		$root   = TempDir::create();
-		$staged = array(
-			$root . '/nuevo.txt'  => Disk::stage( $root . '/nuevo.txt', 'nuevo' )[0],
-			$root . '/b/otro.txt' => Disk::stage( $root . '/b/otro.txt', 'otro' )[0],
-		);
-		chmod( $root . '/b', 0555 );
+		$root = TempDir::create();
+		mkdir( $root . '/b' );
+		FaultyStream::on();
 		try {
-			$problems = Place::all( $staged );
-			$this->assertSame( $root . '/b/otro.txt', $problems[0][0] );
+			$staged                    = array(
+				$root . '/nuevo.txt'          => Disk::stage( $root . '/nuevo.txt', 'nuevo' )[0],
+				"faulty://{$root}/b/otro.txt" => Disk::stage( "faulty://{$root}/b/otro.txt", 'otro' )[0],
+			);
+			FaultyStream::$fail_rename = true;
+			$problems                  = Place::all( $staged );
+			$this->assertSame( "faulty://{$root}/b/otro.txt", $problems[0][0] );
+			$this->assertSame( 'no se pudo poner', $problems[0][1] );
 			$this->assertFileDoesNotExist( $root . '/nuevo.txt' );
 		} finally {
-			chmod( $root . '/b', 0755 );
-			array_map( 'unlink', self::entries( $root . '/b', '.', '.tmp' ) );
+			FaultyStream::$fail_rename = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -299,29 +304,29 @@ final class DiskTest extends TestCase {
 			)
 		);
 		$temp = $root . '/staged';
-		mkdir( $temp . '/locked', 0777, true );
+		mkdir( $temp );
 		file_put_contents( $temp . '/new.txt', 'new' );
-		file_put_contents( $temp . '/locked/inside.txt', 'inside' );
-		$staged = array(
-			$root . '/x'       => $temp,
-			$root . '/y/y.txt' => Disk::stage( $root . '/y/y.txt', 'new y' )[0],
-		);
-		chmod( $root . '/y', 0555 );
-		chmod( $temp . '/locked', 0555 );
+		FaultyStream::on();
 		try {
-			$problems = Place::all( $staged );
-			$restore  = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'que sigue en' ) ) );
+			$staged = array(
+				"faulty://{$root}/x"       => "faulty://{$root}/staged",
+				"faulty://{$root}/y/y.txt" => Disk::stage( "faulty://{$root}/y/y.txt", 'new y' )[0],
+			);
+			// The copy of y stops halfway, and then the new x cannot be
+			// removed through the wrapper: its backup cannot be put back.
+			FaultyStream::$short_write = true;
+			$problems                  = Place::all( $staged );
+			$restore                   = array_values( array_filter( $problems, static fn ( array $problem ): bool => str_contains( $problem[1], 'que sigue en' ) ) );
 			$this->assertCount( 1, $restore );
-			$this->assertSame( $root . '/x', $restore[0][0] );
+			$this->assertSame( "faulty://{$root}/x", $restore[0][0] );
 			$this->assertSame( 1, preg_match( '/^no se pudo quitar lo nuevo para restaurar lo anterior, que sigue en (.+)$/', $restore[0][1], $matches ) );
 			$backup = $matches[1] ?? '';
 			$this->assertNotSame( '', $backup );
 			$this->assertDirectoryExists( $backup );
 			$this->assertSame( 'old x', (string) file_get_contents( $backup . '/SKILL.md' ) );
 		} finally {
-			chmod( $root . '/y', 0755 );
-			chmod( $root . '/x/locked', 0755 );
-			array_map( 'unlink', self::entries( $root . '/y', '.', '.tmp' ) );
+			FaultyStream::$short_write = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -331,27 +336,22 @@ final class DiskTest extends TestCase {
 	 */
 	public function test_a_failed_cleanup_is_reported(): void {
 		$root = TempDir::project( array( 'x/SKILL.md' => 'old x' ) );
-		chmod( $root . '/x', 0555 );
 		$temp = $root . '/staged';
 		mkdir( $temp );
 		file_put_contents( $temp . '/new.txt', 'new' );
+		FaultyStream::on();
 		try {
-			$problems = Place::all( array( $root . '/x' => $temp ) );
+			$problems = Place::all( array( "faulty://{$root}/x" => "faulty://{$root}/staged" ) );
 			$this->assertCount( 1, $problems );
-			$this->assertSame( $root . '/x', $problems[0][0] );
+			$this->assertSame( "faulty://{$root}/x", $problems[0][0] );
 			$this->assertStringContainsString( 'no se pudo borrar el respaldo', $problems[0][1] );
 			$this->assertSame( 'new', (string) file_get_contents( $root . '/x/new.txt' ) );
 			$backups = self::entries( $root, '.x.', '.old' );
 			$this->assertCount( 1, $backups );
 			$this->assertSame( 'old x', (string) file_get_contents( $backups[0] . '/SKILL.md' ) );
 		} finally {
-			array_map(
-				static function ( string $path ): bool {
-					chmod( $path, 0755 );
-					return Disk::remove( $path );
-				},
-				self::entries( $root, '.x.', '.old' )
-			);
+			stream_wrapper_unregister( 'faulty' );
+			array_map( array( Disk::class, 'remove' ), self::entries( $root, '.x.', '.old' ) );
 		}
 	}
 
@@ -421,17 +421,14 @@ final class DiskTest extends TestCase {
 		$temp = $root . '/staged';
 		mkdir( $temp );
 		file_put_contents( $temp . '/new.txt', 'new' );
-		chmod( $root . '/ro', 0555 );
+		FaultyStream::on();
 		try {
-			if ( is_writable( $root . '/ro' ) ) {
-				// Root moves it anyway: there is no failure to check.
-				$this->assertSame( array(), Place::all( array( $root . '/ro/x' => $temp ) ) );
-				return;
-			}
-			$this->assertSame( array( array( $root . '/ro/x', 'no se pudo apartar lo anterior' ) ), Place::all( array( $root . '/ro/x' => $temp ) ) );
+			FaultyStream::$fail_rename = true;
+			$this->assertSame( array( array( "faulty://{$root}/ro/x", 'no se pudo apartar lo anterior' ) ), Place::all( array( "faulty://{$root}/ro/x" => $temp ) ) );
 			$this->assertSame( array( 'ro', 'ro/x', 'ro/x/SKILL.md' ), self::names( $root ) );
 		} finally {
-			chmod( $root . '/ro', 0755 );
+			FaultyStream::$fail_rename = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
 	}
 
@@ -453,7 +450,8 @@ final class DiskTest extends TestCase {
 		chmod( $temp . '/locked', 0555 );
 		try {
 			if ( is_writable( $root . '/b' ) ) {
-				// Root writes anyway: there is no failure to check.
+				// Root removes anyway, and rmdir() has no stream wrapper: the
+				// permission does not exercise the failure, only the happy path.
 				$this->assertSame( array(), Place::all( $staged ) );
 				return;
 			}
@@ -474,21 +472,23 @@ final class DiskTest extends TestCase {
 	 * ones it cannot remove.
 	 */
 	public function test_discard(): void {
-		$root   = TempDir::create();
-		$staged = array(
-			$root . '/a.txt' => Disk::stage( $root . '/a.txt', 'a' )[0],
-			$root . '/b.txt' => '',
-		);
+		$root = TempDir::create();
 		file_put_contents( $root . '/otro.tmp', 'another process' );
-		chmod( $root, 0555 );
+		FaultyStream::on();
 		try {
-			$left = is_writable( $root ) ? array() : $staged;
-			$this->assertSame( array_values( array_filter( $left ) ), Disk::discard( $staged ) );
+			$staged                    = array(
+				$root . '/a.txt' => Disk::stage( "faulty://{$root}/a.txt", 'a' )[0],
+				$root . '/b.txt' => '',
+			);
+			FaultyStream::$fail_unlink = true;
+			$this->assertSame( array_values( array_filter( $staged ) ), Disk::discard( $staged ) );
+			FaultyStream::$fail_unlink = false;
+			Disk::discard( $staged );
+			$this->assertSame( array( 'otro.tmp' ), self::names( $root ) );
 		} finally {
-			chmod( $root, 0755 );
+			FaultyStream::$fail_unlink = false;
+			stream_wrapper_unregister( 'faulty' );
 		}
-		Disk::discard( $staged );
-		$this->assertSame( array( 'otro.tmp' ), self::names( $root ) );
 	}
 
 	/**
@@ -523,7 +523,8 @@ final class DiskTest extends TestCase {
 		chmod( $root . '/d/priv', 0000 );
 		try {
 			if ( is_readable( $root . '/d/priv' ) ) {
-				// Root reads anyway: there is no failure to check.
+				// Root reads anyway, and readdir() has no stream wrapper: the
+				// permission does not exercise the failure, only the happy path.
 				$this->assertTrue( Disk::remove( $root . '/d' ) );
 				return;
 			}
@@ -590,7 +591,8 @@ final class DiskTest extends TestCase {
 		chmod( $root . '/d', 0555 );
 		try {
 			if ( is_writable( $root . '/d' ) ) {
-				// Root removes anyway: there is no failure to check.
+				// Root removes anyway, and rmdir() has no stream wrapper: the
+				// permission does not exercise the failure, only the happy path.
 				$this->assertTrue( Disk::remove( $root . '/d' ) );
 				return;
 			}

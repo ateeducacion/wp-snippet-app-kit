@@ -37,10 +37,11 @@ final class FilesTest extends TestCase {
 		$this->assertFalse( Files::contents( $root ) );
 		chmod( $root . '/u.txt', 0000 );
 		try {
-			if ( ! is_readable( $root . '/u.txt' ) ) {
-				$this->assertFalse( Files::contents( $root . '/u.txt' ) );
-				$this->assertSame( '', Files::read( $root . '/u.txt' ) );
-			}
+			// A stream wrapper cannot take the read permission away, so as
+			// root the failure is not exercised: the file is read instead.
+			$readable = is_readable( $root . '/u.txt' );
+			$this->assertSame( $readable ? 'u' : false, Files::contents( $root . '/u.txt' ), $readable ? 'root reads anyway: the permission does not exercise the failure' : 'a file that cannot be read has no contents' );
+			$this->assertSame( $readable ? 'u' : '', Files::read( $root . '/u.txt' ) );
 		} finally {
 			chmod( $root . '/u.txt', 0644 );
 		}

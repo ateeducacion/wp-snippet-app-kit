@@ -11,9 +11,11 @@ namespace SnippetAppKit\Tests\Unit\Cli;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\InternalFailure;
 use SnippetAppKit\Build\Packer;
 use SnippetAppKit\Cli\Application;
 use SnippetAppKit\Cli\Disk;
+use SnippetAppKit\Cli\Lock;
 use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\ManifestValidator;
 use SnippetAppKit\Tests\Support\FakePlugin;
@@ -105,10 +107,10 @@ final class CliTest extends TestCase {
 	 * A packer whose bundle breaks a postcondition, which no input reaches
 	 * (R-4.5.4).
 	 *
-	 * @throws \RuntimeException Always, as Postconditions::enforce() does.
+	 * @throws InternalFailure Always, as Postconditions::enforce() does.
 	 */
 	private static function broken(): never {
-		throw new \RuntimeException( 'snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)' );
+		throw new InternalFailure( 'snippets/eje-app.php: nombra código de desarrollo del kit (R-2.3.2)' );
 	}
 
 	/**
@@ -541,6 +543,24 @@ final class CliTest extends TestCase {
 			self::cli( array( 'bundle' ), $root )
 		);
 		$this->assertSame( $before, self::files( $root ) );
+	}
+
+	/**
+	 * R-2.5.2: a lock that cannot be opened is an operational failure (1) with
+	 * its message, not an internal error, and the project is not touched. A
+	 * directory where the lock file goes fails for every user, root included.
+	 */
+	public function test_a_lock_that_cannot_be_opened(): void {
+		$root   = self::eje();
+		$before = self::files( $root );
+		$path   = Lock::path( $root );
+		mkdir( $path );
+		try {
+			$this->assertSame( array( 1, '', 'snippet-app: no se puede abrir el bloqueo ' . $path . "; si no hay otro comando en marcha, borre ese fichero\n" ), self::cli( array( 'bundle' ), $root ) );
+			$this->assertSame( $before, self::files( $root ) );
+		} finally {
+			rmdir( $path );
+		}
 	}
 
 	/**
