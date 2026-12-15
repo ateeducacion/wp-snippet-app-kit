@@ -1054,9 +1054,13 @@ descripción **DEBE** citar los `R-…` que cumple y el test o mutante que lo
 demuestra.
 *Prueba:* revisión del PR.
 
-**R-16.2** `main` **DEBE** estar protegida por una regla de rama sin
-excepciones: pull request, una aprobación y CI en verde, como la ADR-0034 de
-los aplicativos. La regla vive fuera de git (pregunta abierta 8).
+**R-16.2** `main` **DEBE** estar protegida por una regla de rama o un ruleset:
+todo cambio entra por pull request, los checks obligatorios (`summary`, que
+agrega todos los jobs de `ci.yml`) pasan antes de mezclar, y no se permiten
+push directo, force push ni borrado de la rama. La aprobación de otra persona
+se recomienda, pero con un solo mantenedor no es obligatoria. Las etiquetas
+`v*` solo las crea, mueve o borra quien mantiene el repositorio. La regla vive
+fuera de git (pregunta abierta 8).
 *Prueba:* revisión: la regla vive fuera de git y la comprueba quien administra
 el repositorio.
 
@@ -1150,11 +1154,13 @@ entrada `1.0.0` del CHANGELOG preparada y la etiqueta **sin crear**.
    workflow reutilizable (§10) puede correr la comprobación.
 7. **Bundle de una librería de terceros (D-07).** Propuesta: fuera de 1.x. El
    aplicativo que lo necesita conserva su script y redefine su objetivo.
-8. **Regla de rama del kit y nombres de los checks.** `main` del kit no tiene
-   protección. Al pasar a `app-ci.yml`, los checks obligatorios de cada
-   aplicativo cambian de nombre (`lint` pasa a `ci / lint`) y hay que
-   actualizar su regla. Las dos cosas son de quien administra los
-   repositorios.
+8. **Regla de rama del kit y nombres de los checks.** *Resuelta:* `main` tiene
+   un ruleset con pull request obligatorio, el check `summary` y sin push
+   directo, force push ni borrado; las etiquetas `v*` quedan restringidas a
+   quien mantiene el repositorio (R-16.2). Al pasar a `app-ci.yml`, los checks
+   obligatorios de cada aplicativo cambian de nombre (`lint` pasa a
+   `ci / lint`) y hay que actualizar su regla: eso es de quien administra cada
+   repositorio.
 9. **Aplicativo privado en el job `consumers`.** Hace falta un token de solo
    lectura (una GitHub App o un token de grano fino) guardado como secreto del
    kit. ¿Se crea?
