@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace SnippetAppKit\Tests\Unit\Cli;
 
 use PHPUnit\Framework\TestCase;
+use SnippetAppKit\Build\Packer;
+use SnippetAppKit\Cli\Application;
 use SnippetAppKit\Cli\Lock;
 use SnippetAppKit\Tests\Support\TempDir;
 
@@ -57,6 +59,27 @@ final class LockTest extends TestCase {
 		$this->assertSame( 0, proc_close( $process ) );
 		$this->assertNotSame( 'viejo', (string) file_get_contents( $root . '/snippets/eje-app.php' ) );
 		fclose( $other );
+	}
+
+	/**
+	 * R-2.5.2: the CLI answers a lock that cannot be opened with 1 and its
+	 * message, not with the internal-error code, and writes nothing. A
+	 * directory where the lock file goes fails for every user, root included.
+	 */
+	public function test_the_cli_reports_a_lock_that_cannot_be_opened(): void {
+		$root   = TempDir::copy( (string) realpath( self::EJE ) );
+		$before = TempDir::files( $root );
+		$path   = Lock::path( $root );
+		mkdir( $path );
+		try {
+			$this->assertSame(
+				array( 1, '', 'snippet-app: no se puede abrir el bloqueo ' . $path . "; si no hay otro comando en marcha, borre ese fichero\n" ),
+				Application::run( array( 'bundle' ), false, $root, '', Packer::pack( ... ), TempDir::create() )
+			);
+			$this->assertSame( $before, TempDir::files( $root ) );
+		} finally {
+			rmdir( $path );
+		}
 	}
 
 	/**
