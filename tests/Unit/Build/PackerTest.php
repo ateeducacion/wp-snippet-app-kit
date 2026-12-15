@@ -186,9 +186,16 @@ final class PackerTest extends TestCase {
 		);
 		chmod( $root . '/assets/css/a.css', 0000 );
 		try {
-			$problems = array_map( static fn ( Diagnostic $problem ): string => $problem->format(), Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) )[1] );
-			// Root reads anyway: there is no failure to check.
-			$this->assertSame( is_readable( $root . '/assets/css/a.css' ) ? array() : array( 'assets/css/a.css:1: no se puede leer' ), $problems );
+			// A stream wrapper cannot take the read permission away, so as
+			// root the failure is not exercised: the asset is packed instead.
+			$readable               = is_readable( $root . '/assets/css/a.css' );
+			[ $bundles, $problems ] = Packer::pack( $root, self::manifest( array( 'assets' => array( 'setter' => 'Evt\\Front::set' ) ) ) );
+			$this->assertSame(
+				$readable ? array() : array( 'assets/css/a.css:1: no se puede leer' ),
+				array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $problems ),
+				$readable ? 'root reads anyway: the permission does not exercise the failure' : 'an asset that cannot be read is a diagnostic'
+			);
+			$this->assertSame( $readable ? 1 : 0, substr_count( $bundles['snippets/evt.php'], "'css/a.css' => 'a'" ) );
 		} finally {
 			chmod( $root . '/assets/css/a.css', 0644 );
 		}

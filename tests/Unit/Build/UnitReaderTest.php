@@ -72,8 +72,6 @@ final class UnitReaderTest extends TestCase {
 			'the kit aliased as itself'              => array( "<?php\nnamespace Evt;\nuse SnippetAppKit as SnippetAppKit;\n\$x = new SnippetAppKit\\Runtime\\Foo();\n", $p . '4: escribe `SnippetAppKit\\Runtime\\Foo` sin `\\` delante, y PHP lo resuelve contra el namespace de la unidad, así que en el bundle apuntaría a otro nombre; escriba `\\SnippetAppKit\\Runtime\\Foo`' ),
 			'a qualified name of development code'   => array( "<?php\nnamespace Evt;\nSnippetAppKit\\Build\\Packer::pack();\n", $p . '3: nombra el código de desarrollo del kit (`SnippetAppKit\\Build`, `Dev`, `Manifest` o `Cli`, también bajo `<Ns>\\Kit`), que no llega a producción' ),
 			'R-5.8 below it, any case'               => array( "<?php\nnamespace evt\\KIT\\Util;\n", $p . '2: declara `evt\\KIT\\Util`, y `Evt\\Kit` y lo que cuelga de él están reservados para el kit' ),
-			'R-4.1.2 not PHP'                        => array( "<?php\nnamespace Evt;\n\$a = ;\n", $p . '3: no es PHP válido: syntax error, unexpected token ";"' ),
-			'R-4.1.2 a compile error'                => array( "<?php\nnamespace Evt;\nfinal final class A {}\n", $p . '3: no es PHP válido: Multiple final modifiers are not allowed' ),
 			'group use function (G-09)'              => array( "<?php\nnamespace Evt;\nuse Evt\\Helpers\\{Shape, function bold};\n", $p . '3: usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			'R-2.4.3 CRLF'                           => array( "<?php\nnamespace Evt;\r\n\$a = 1;\r\n", $p . '2: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF' ),
 			'R-2.4.3 CRLF from the start'            => array( "<?php\r\nnamespace Evt;\r\n", $p . '1: tiene finales de línea CRLF o CR, y el bundle solo lleva LF; guárdelo con LF' ),
@@ -91,6 +89,36 @@ final class UnitReaderTest extends TestCase {
 	#[DataProvider( 'rejected' )]
 	public function test_rejected( string $code, string $diagnostic ): void {
 		$this->assertSame( array( $diagnostic ), self::read( $code )[1] );
+	}
+
+	/**
+	 * Units that PHP does not parse, and the line of the parser's error.
+	 *
+	 * @return array<string, array{string, int}> Row => unit and line.
+	 */
+	public static function rejected_by_php(): array {
+		return array(
+			'R-4.1.2 not PHP'         => array( "<?php\nnamespace Evt;\n\$a = ;\n", 3 ),
+			'R-4.1.2 a compile error' => array( "<?php\nnamespace Evt;\nfinal final class A {}\n", 3 ),
+		);
+	}
+
+	/**
+	 * R-2.5.1, R-4.1.2: the kit gives the path and the parser's line, and the
+	 * text after the prefix is PHP's, which another version may word
+	 * differently.
+	 *
+	 * @param string $code Unit.
+	 * @param int    $line Expected line.
+	 */
+	#[DataProvider( 'rejected_by_php' )]
+	public function test_rejected_by_php( string $code, int $line ): void {
+		$diagnostics = UnitReader::read( 'src/Evt/Unit.php', $code, 'Evt' )[1];
+		$this->assertCount( 1, $diagnostics );
+		$this->assertSame( 'src/Evt/Unit.php', $diagnostics[0]->path );
+		$this->assertSame( $line, $diagnostics[0]->location );
+		$this->assertStringStartsWith( 'no es PHP válido: ', $diagnostics[0]->message );
+		$this->assertNotSame( 'no es PHP válido: ', $diagnostics[0]->message, 'lleva el texto del analizador' );
 	}
 
 	/**
