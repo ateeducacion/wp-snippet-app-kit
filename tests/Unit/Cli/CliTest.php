@@ -274,7 +274,7 @@ final class CliTest extends TestCase {
 		$lines = explode( "\n", $app );
 		// The line to change is found by its content, so regenerating the
 		// fixture does not break the test with a missing index.
-		$boot = (int) array_key_first( preg_grep( '/function boot\(\)/', $lines ) );
+		$boot = substr_count( substr( $app, 0, (int) strpos( $app, 'function boot()' ) ), "\n" );
 		$this->assertStringContainsString( 'function boot()', $lines[ $boot ], 'la fixture tiene la línea que se cambia' );
 		$cases = array(
 			'a changed line'          => array( implode( "\n", array_replace( $lines, array( $boot => $lines[ $boot ] . ' ' ) ) ), $help, 'snippets/eje-app.php:' . ( $boot + 1 ) ),
