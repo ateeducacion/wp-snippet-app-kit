@@ -49,7 +49,11 @@ sobrescribe nada: si alguno existe, no escribe ninguno y los nombra. `ci.yml`
 llama al workflow común por la etiqueta de esta versión del kit. Falta escribir
 `.wp-env.json`, que monte el
 repositorio donde dice `wp_env.mount` con los dos puertos del manifiesto, y
-copiar las skills con `vendor/bin/snippet-app skills:sync`.
+copiar las skills con `vendor/bin/snippet-app skills:sync`. Falta también el
+código del aplicativo en `source`, con un `load-order.php` que sea la lista
+literal de los ficheros en orden
+([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
+y su `CHANGELOG.md`: `bundle` falla si faltan.
 
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
