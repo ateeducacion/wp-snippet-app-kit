@@ -206,7 +206,7 @@ check-bundles: ## Comprueba el manifiesto, que los bundles están al día y .wp-
 endif
 
 ifeq ($(filter check,$(SNIPPET_APP_OVERRIDES)),)
-check: lint phpmd check-bundles check-skills $(SNIPPET_APP_CHECK) test ## Ejecuta lint, phpmd, check-bundles, check-skills, las comprobaciones del aplicativo y los tests
+check: lint phpmd check-bundles $(SNIPPET_APP_CHECK) test ## Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests
 endif
 
 # ─── WordPress Playground (local, sin Docker) ─────────────────────────────────
@@ -226,7 +226,8 @@ endif
 # not a link: links do not work on Windows without enabling them, and
 # `gh skill` copies too. The CLI does the work: it copies the kit's skills into
 # both folders and makes the .claude copy of the app's own equal to .agents,
-# without deleting anything. `make check` checks that the copies match.
+# without deleting anything. `make check` checks the copies through
+# `snippet-app check`; `check-skills` runs that check alone.
 
 ifeq ($(filter skills-sync,$(SNIPPET_APP_OVERRIDES)),)
 skills-sync: ## Sincroniza las skills del kit y las canónicas del aplicativo
