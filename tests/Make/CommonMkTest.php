@@ -98,7 +98,7 @@ final class CommonMkTest extends TestCase {
 		'fix'                  => 'Corrige automáticamente el estilo del código con PHPCBF',
 		'phpmd'                => 'Ejecuta PHP Mess Detector con las reglas de phpmd.xml',
 		'check-bundles'        => 'Comprueba el manifiesto, que los bundles están al día y .wp-env.json',
-		'check'                => 'Ejecuta lint, phpmd, check-bundles, check-skills, las comprobaciones del aplicativo y los tests',
+		'check'                => 'Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests',
 		'playground'           => 'Arranca WordPress Playground local (sin Docker) con el repo montado',
 		'skills-sync'          => 'Sincroniza las skills del kit y las canónicas del aplicativo',
 		'check-skills'         => 'Comprueba que las copias de las skills son las canónicas',
@@ -325,11 +325,13 @@ final class CommonMkTest extends TestCase {
 	public function test_check(): void {
 		$root   = self::project( "SNIPPET_APP_CHECK = check-public\n" . self::include_line() . "check-public:\n\tnode scripts/check-public.mjs\n" );
 		$out    = self::make( $root, array(), '-n', 'check' )[1];
-		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'vendor/bin/snippet-app skills:check', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' run tests-cli' ) );
+		$places = array_map( static fn ( string $line ): int|false => strpos( $out, $line ), array( './vendor/bin/phpcs', './vendor/bin/phpmd', 'vendor/bin/snippet-app check', 'node scripts/check-public.mjs', 'docker version', 'npx @wordpress/env@' . Pinned::version( 'WP_ENV_VERSION' ) . ' run tests-cli' ) );
 		$sorted = $places;
 		sort( $sorted );
 		$this->assertNotContains( false, $places );
 		$this->assertSame( $sorted, $places );
+		// `snippet-app check` already checks the skills: check-skills runs once.
+		$this->assertStringNotContainsString( 'skills:check', $out );
 	}
 
 	/**
