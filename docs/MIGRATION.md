@@ -228,7 +228,10 @@ Lo que el CI antiguo hacía de más va en un job propio del mismo `ci.yml`,
 junto al job `ci`. En el piloto eran los tests de JavaScript,
 `check-provision`, Plugin Check y los dos informes a Codecov. Si el
 aplicativo elige runner con una variable, pásela:
-`with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`.
+`with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`. Antes de borrar un
+workflow propio, mire qué comprobaba: `playground-preview.yml`, `capturas.yml`
+o `phpmd.yml` pueden seguir haciendo falta, y la comprobación que leía su
+fichero (paso 5) se va con él.
 
 **El check obligatorio: `summary`.** La regla de la rama no debería nombrar
 cada job: con un único check, `summary`, que los agrega, basta. No puede dar
@@ -248,12 +251,29 @@ obligatorio es correr los tests, generar la cobertura y guardar el artefacto.
 se pisan. En los runners de GitHub cada job tiene su máquina; en uno propio,
 no. Dentro de una ejecución, haga que el segundo job de wp-env dependa del
 primero (`needs`). Entre ejecuciones distintas, el grupo de concurrencia por
-PR no las serializa: si el runner es uno solo, use un grupo común o no lance
-dos PR a la vez.
+PR no las serializa. Una estrategia que sirve en los dos casos es compartir el
+grupo solo cuando hay runner propio y dejar uno único por ejecución cuando no:
+
+```yaml
+concurrency:
+  group: ${{ vars.PSE_RUNNER != '' && format('wp-env-{0}', github.repository) || format('wp-env-{0}-{1}', github.repository, github.run_id) }}
+  cancel-in-progress: false
+```
+
+`concurrency` como clave de un job que llama a un workflow reutilizable lo acepta GitHub. Dos avisos: con `cancel-in-progress: false` GitHub conserva **un solo job pendiente por grupo**, así que con muchos PR a la vez alguno puede quedar cancelado (su resumen sale en rojo y hay que relanzarlo); y los pasos con `if: always()` limpian el entorno tras un fallo, pero una cancelación forzada puede no llegar a ejecutarlos.
 
 Un workflow aparte para PHPMD sobra, porque `app-ci.yml` corre `make phpmd`.
 Se pierde su informe SARIF para code scanning, si lo subía: los avisos se ven
 en el log del job.
+
+Los workflows de capturas (`capturas.yml`, `make capturas`) también necesitan
+`composer install` en el host: corren la CLI del kit o un empaquetador selectivo
+que lee `vendor/autoload.php`. En CI, instale las dependencias de Composer antes
+de ellos, como en cualquier otro job. Si la captura nueva aún no existe,
+`bundle` falla antes de arrancar Playground; empaquete solo el bundle del
+aplicativo para el primer arranque y deje la validación de la ayuda para el
+final (es lo que hace formación con `build/pack-app.php`, a la espera de la
+selección de bundles, ateeducacion/wp-snippet-app-kit#72).
 
 **Dependabot.** `dependabot.yml` se fusiona con el del aplicativo, no lo
 sustituye. De la plantilla salen las entradas de Composer y de las acciones,
