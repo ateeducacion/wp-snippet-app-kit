@@ -103,7 +103,9 @@ Después, rellénelo con lo que hoy hace el empaquetador propio:
 - `provision`, los scripts que `make provision` ejecuta en orden con
   `wp eval-file`, después de sincronizar los snippets.
 - `check`, lo que tiene que existir tras cargar los snippets: clases,
-  funciones, constantes, tipos de contenido o taxonomías.
+  funciones, constantes, tipos de contenido o taxonomías. No es un catálogo de
+  todo: un shortcode, una ruta REST o un hook no caben ahí y se comprueban con
+  un test del aplicativo (ateeducacion/wp-snippet-app-kit#77).
 
 El repositorio del kit guarda un manifiesto de cada aplicativo público en
 `tests/fixtures/consumers/<aplicativo>/snippet-app.json` (el del piloto, en
@@ -234,7 +236,11 @@ o `phpmd.yml` pueden seguir haciendo falta, y la comprobación que leía su
 fichero (paso 5) se va con él.
 
 **El check obligatorio: `summary`.** La regla de la rama no debería nombrar
-cada job: con un único check, `summary`, que los agrega, basta. No puede dar
+cada job: con un único check, `summary`, que los agrega, basta. Pero el resumen
+solo agrega los jobs de **su** workflow: un check obligatorio que vive en otro
+—el enlace de Playground, las capturas, un escaneo de seguridad— no entra. Si
+tiene que ser obligatorio, la regla lo nombra aparte o se unifica en el mismo
+workflow; no suponga que un `summary` verde lo cubre todo. No puede dar
 verde si uno de los obligatorios falla o se queda sin ejecutar: `if: always()`
 lo corre aunque una dependencia falle, y `needs.<job>.result` vale `success`
 solo si el job terminó bien; `skipped`, `failure` o `cancelled` lo tumban.
@@ -269,7 +275,12 @@ en el log del job.
 Los workflows de capturas (`capturas.yml`, `make capturas`) también necesitan
 `composer install` en el host: corren la CLI del kit o un empaquetador selectivo
 que lee `vendor/autoload.php`. En CI, instale las dependencias de Composer antes
-de ellos, como en cualquier otro job. Si la captura nueva aún no existe,
+de ellos, como en cualquier otro job. Y dos cosas más: un workflow de capturas
+puede llevar **pruebas de autorización de verdad** (que una asesoría no vea lo
+de otra), no solo fotos, y entonces sus comprobaciones cuentan; y la
+**publicación de la galería va separada de la ejecución**, para que lo que corre
+en un PR no confiable no publique nada (se publica desde una ejecución de
+confianza: rama principal o aprobación). Si la captura nueva aún no existe,
 `bundle` falla antes de arrancar Playground; empaquete solo el bundle del
 aplicativo para el primer arranque y deje la validación de la ayuda para el
 final (es lo que hace formación con `build/pack-app.php`, a la espera de la
