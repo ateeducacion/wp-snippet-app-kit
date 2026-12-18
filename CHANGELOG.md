@@ -12,6 +12,13 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- Con `PLUGIN_CHECK_SLUG` antes del `include`, `make check-plugin` instala
+  Plugin Check en wp-env, analiza los PHP de los snippets y retira el
+  envoltorio temporal. Un error de ejecución, un informe desconocido o
+  un hallazgo hacen fallar el objetivo (#76, R-8.5).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía
