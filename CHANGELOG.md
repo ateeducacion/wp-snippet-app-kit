@@ -12,6 +12,11 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- La lista opcional `check.shortcodes` del manifiesto exige que WordPress
+  haya registrado esos nombres al cargar los snippets (#77, R-3.5 y R-6.9).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía
