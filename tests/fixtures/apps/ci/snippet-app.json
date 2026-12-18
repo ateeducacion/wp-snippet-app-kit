@@ -33,6 +33,9 @@
 	"check": {
 		"classes": [
 			"Aci\\App"
+		],
+		"shortcodes": [
+			"aci_saludo"
 		]
 	}
 }

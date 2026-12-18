@@ -15,9 +15,10 @@ jobs:
   consumer:
     permissions:
       contents: read
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@5bbc9d61d7a3da99d76ba7b36a1da5de1c6a2015f5cb1e3c6e70211d3746d0de
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b
     with:
       path: tests/fixtures/apps/ci
+      wp-env-checks: true
 
   archive:
     runs-on: ubuntu-24.04
@@ -37,14 +38,17 @@ jobs:
         working-directory: tests/fixtures/apps/ci
         env:
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
-          REVISION: '5bbc9d61d7a3da99d76ba7b36a1da5de1c6a2015f5cb1e3c6e70211d3746d0de'
+          REVISION: 'd31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b'
         run: |
           composer validate --no-check-publish --check-lock
           composer install --prefer-dist --no-progress --no-interaction
           php -r 'require "vendor/autoload.php"; exit( getenv("REVISION") === Composer\InstalledVersions::getReference("ateeducacion/wp-snippet-app-kit") ? 0 : 1 );'
-          curl -fsSL "https://github.com/ateeducacion/wp-snippet-app-kit/archive/$REVISION.zip" -o "$RUNNER_TEMP/kit.zip"
+          archive=$(php -r 'echo json_decode(file_get_contents("blueprint.json"), true, flags: JSON_THROW_ON_ERROR)["steps"][0]["zipFile"]["url"];')
+          test "$archive" = "https://github.com/ateeducacion/wp-snippet-app-kit/archive/$REVISION.zip"
+          curl -fsSL "$archive" -o "$RUNNER_TEMP/kit.zip"
           unzip -q "$RUNNER_TEMP/kit.zip" -d "$RUNNER_TEMP/kit"
-          for file in make/common.mk src/Dev/load.php src/Build/Packer.php; do
-            cmp "vendor/ateeducacion/wp-snippet-app-kit/$file" "$RUNNER_TEMP/kit/wp-snippet-app-kit-$REVISION/$file"
-          done
-          vendor/bin/snippet-app bundle --check
+          diff -rq vendor/ateeducacion/wp-snippet-app-kit "$RUNNER_TEMP/kit/wp-snippet-app-kit-$REVISION"
+          mkdir -p .github/workflows
+          cp "$GITHUB_WORKSPACE/.github/workflows/verify-immutable.yml" .github/workflows/ci.yml
+          make skills-sync
+          make check-kit
