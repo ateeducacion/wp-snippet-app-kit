@@ -45,6 +45,9 @@ conviene saber antes de actualizar.
 
 ### Corregido
 
+- `make check-plugin` admite identificadores cortos como `aci`. El nombre del
+  envoltorio temporal cumple el mínimo de cinco letras o cifras que exige
+  Plugin Check 2.2.0 (#76, R-8.5).
 - El empaquetador detecta si una salida usaría como directorio un fichero
   declarado, ocuparía un directorio necesario para otra entrada o
   sobrescribiría un script de provisión, incluso con `--only` (#72).
