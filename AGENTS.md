@@ -51,6 +51,7 @@ bin/snippet-app       Carga el autoload y llama a Application::main(); nada más
 schema/               El esquema público del manifiesto (R-3.1).
 make/common.mk        El Makefile que incluye cada aplicativo; lee el montaje y los puertos del
                       manifiesto y cede los objetivos de SNIPPET_APP_OVERRIDES (R-8, ADR-0011).
+make/check-plugin.sh  Ejecuta Plugin Check en el contenedor CLI de wp-env y limpia el envoltorio (R-8.5).
 config/               Presets de PHPCS y PHPMD, la plantilla de phpunit.xml.dist y su bootstrap (R-9).
 skills/               Skills de terceros compartidas, verbatim, con su origen y su licencia en
                       skills/README.md; update-skills.yml las actualiza cada semana (R-11, ADR-0013).
@@ -82,6 +83,8 @@ tests/pending-requirements.list  Requisitos aún sin cumplir, con su hito (R-16.
 scripts/              Las puertas: coverage-gate.php, mutation.php y check-public.php;
                       coverage-rebase.php, que lleva el informe de wp-env a las rutas del checkout,
                       y release.php, lo que comprueba release.yml antes de publicar (R-15.2).
+                      check-plugin-report.php valida el informe de Plugin Check (R-8.5) y
+                      check-kit.php contrasta las referencias del kit en el aplicativo (R-8.6).
 .github/              ci.yml, dependency-review.yml y Dependabot (§14); app-ci.yml, el CI
                       que llama cada aplicativo (R-10, ADR-0012), y release.yml, que publica
                       una etiqueta tras pasar ci.yml sobre ella (R-15, ADR-0015).

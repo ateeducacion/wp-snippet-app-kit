@@ -11,10 +11,10 @@
 Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
-> **Estado: 1.0.0 preparada, sin publicar.** Están los once hitos de
-> [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos), y la entrada `1.0.0` del
-> [CHANGELOG](CHANGELOG.md) dice qué trae. Falta que quien mantiene el kit
-> cree la etiqueta `v1.0.0`; hasta entonces, `^1.0` no se puede instalar.
+> La [versión 1.0.0](https://github.com/ateeducacion/wp-snippet-app-kit/releases/tag/v1.0.0) está publicada.
+> Para usar las [novedades de 1.1.0](CHANGELOG.md), compruebe primero si
+> ya existe la etiqueta. La [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md)
+> explica cómo probar un commit integrado mientras se prepara la publicación.
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -46,20 +46,23 @@ vendor/bin/snippet-app init --name="Mi aplicativo" --slug=mi-aplicativo --prefix
 Escribe `snippet-app.json`, el `Makefile`, `.github/dependabot.yml`,
 `.github/zizmor.yml` y los workflows `ci.yml` y `dependabot-auto-merge.yml`. No
 sobrescribe nada: si alguno existe, no escribe ninguno y los nombra. `ci.yml`
-llama al workflow común por la etiqueta de esta versión del kit. Falta escribir
-`.wp-env.json`, que monte el
-repositorio donde dice `wp_env.mount` con los dos puertos del manifiesto, y
-copiar las skills con `vendor/bin/snippet-app skills:sync`. Falta también el
+llama al workflow común por la etiqueta de esta versión del kit. Si está
+probando un commit anterior a la publicación, sustituya esa etiqueta en el
+borrador por el SHA verificado según la [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md#2-instalar-el-kit).
+
+Falta escribir `.wp-env.json`, que monte el repositorio donde dice
+`wp_env.mount` con los dos puertos del manifiesto, y copiar las skills con
+`vendor/bin/snippet-app skills:sync`. Falta también el
 código del aplicativo en `source`, con un `load-order.php` que sea la lista
 literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
 y su `CHANGELOG.md`: `bundle` falla si faltan.
 
-Para generar la aplicación antes de capturar las imágenes de la ayuda, usa
+Para generar la aplicación antes de capturar las imágenes de la ayuda, use
 el valor literal de `bundles[].output` del manifiesto. Por ejemplo, en el
 aplicativo de prueba se puede ejecutar
 `vendor/bin/snippet-app bundle --only=snippets/eje-app.php`.
-Con `--check` solo compara esas salidas, sin escribir. Puedes repetir
+Con `--check` solo compara esas salidas, sin escribir. Puede repetir
 `--only=RUTA` y cada salida se procesa una vez en el orden del manifiesto.
 Una salida desconocida, una ruta fuera del proyecto o un conflicto con otro
 bundle impiden escribir. Sin `--only`, tanto `bundle` como `bundle --check`
@@ -69,7 +72,7 @@ Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 `init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
 
 En `snippet-app.json`, `"check": { "shortcodes": ["eje_page"] }` exige que
-WordPress reconozca ese nombre con `shortcode_exists()`. Escribe el nombre
+WordPress reconozca ese nombre con `shortcode_exists()`. Escriba el nombre
 sin corchetes. `make sync-snippets` ejecuta `check-snippets` en una petición
 nueva tras sincronizar y antes de los scripts de `provision`. El shortcode
 tiene que registrarse también en ese contexto de WP-CLI. El control de
@@ -91,9 +94,8 @@ Después ejecute `make skills-sync`, `make bundle` y `make check-kit`.
 Revise el diff, incluidos los paquetes resueltos, las licencias y los bundles.
 
 Con las dependencias instaladas, `make check-kit` comprueba los ficheros sin
-regenerarlos. Ejecuta `snippet-app check` para el
-manifiesto, las skills y los bundles, y `composer validate` para la restricción
-y el lock. Compara el lock con el registro de instalación de Composer, la
+regenerarlos. Ejecuta `snippet-app check` para el manifiesto, las skills y
+los bundles, y `composer validate` para la restricción y el lock. Compara el lock con el registro de instalación de Composer, la
 llamada literal al workflow y el ZIP. Busca la línea `uses:` del job a
 cuatro espacios, como en la plantilla, para excluir ejemplos de los pasos
 `run:`. No consulta GitHub ni comprueba si el commit se ha integrado.
@@ -108,8 +110,10 @@ actualización parcial.
 ## CI de un aplicativo
 
 `.github/workflows/app-ci.yml` es el CI que llama cada aplicativo. Tiene dos
-jobs, `lint` y `test`, y sus nombres son contrato: el aplicativo los marca como
-comprobaciones obligatorias, y cambiarlos sería una versión mayor.
+jobs, `lint` y `test`, cuyos nombres se conservan por compatibilidad. La
+plantilla reúne el resultado de ambos en `summary`. Exija ese resumen en
+la regla de la rama después de verificar que incluye los demás controles
+obligatorios del aplicativo.
 
 - `lint`: `composer validate`, `make lint`, `make phpmd`, `php -l` sobre el
   código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
@@ -117,16 +121,19 @@ comprobaciones obligatorias, y cambiarlos sería una versión mayor.
 - `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
   comprueba que `coverage.xml` tiene contenido y lo guarda como artefacto `coverage`.
 
-Los dos empiezan comprobando que el kit que instaló Composer es al menos la
-versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los
-objetivos de `make`, así que un objetivo que el aplicativo redefine en
-`SNIPPET_APP_OVERRIDES` también se redefine aquí. El workflow no necesita
-secretos, y la concurrencia la pone el workflow que lo llama.
+Con una versión publicada, ambos jobs comprueban que el kit instalado por
+Composer sea al menos tan reciente como el workflow. Usan los objetivos de
+`make`, incluidas las redefiniciones de `SNIPPET_APP_OVERRIDES`. El workflow
+no necesita secretos. El aplicativo controla la concurrencia.
 
-Se llama por la etiqueta de una versión del kit, no por SHA. El repositorio del
-kit usa SHA-256, y ni zizmor ni Dependabot reconocen todavía un commit de 64
-caracteres. `.github/zizmor.yml` del aplicativo admite la etiqueta solo para
-este workflow:
+Use una etiqueta del kit en `uses:`. El repositorio emplea SHA-256 y algunas
+herramientas esperan identificadores de 40 caracteres. La plantilla de
+`.github/zizmor.yml` admite una etiqueta solo para este workflow. Para ensayar
+un commit integrado en un borrador, siga [R-10.4](REQUIREMENTS.md) y ejecute
+`make check-kit`. En ese caso Composer indica `dev-main` y los jobs omiten
+la comparación de versiones. El ejemplo usa la versión publicada `v1.0.0`.
+Para activar `wp-env-checks`, elija primero una revisión que incluya esa
+entrada, incorporada en el código de `1.1.0`.
 
 ```yaml
 jobs:
@@ -193,13 +200,10 @@ o desconocida falla. Los diagnósticos de stderr se muestran por separado.
 ## Skills de agentes
 
 `skills/` lleva las skills de terceros que comparten los aplicativos, con su
-origen y su licencia en [`skills/README.md`](skills/README.md). `snippet-app
-skills:sync` las copia en `.agents/skills/` y `.claude/skills/` sin tocar las
-del aplicativo, y `skills:check` (también en `snippet-app check`) comprueba las
-copias. `make skills-sync` y `make check-skills` son otra pareja, la de las
-skills propias: iguala `.claude/skills/` con las canónicas de
-`.agents/skills/`. `skills/README.md` explica las dos hasta que el issue #35
-las unifique.
+origen y su licencia en [`skills/README.md`](skills/README.md). `make skills-sync` llama a
+`snippet-app skills:sync`. Sustituye las copias del kit en `.agents/skills/`
+y `.claude/skills/` y copia las skills locales de la primera carpeta a la
+segunda. `make check-skills` y `snippet-app check` comprueban las copias.
 
 ## Documentación
 

@@ -1,31 +1,47 @@
 # Migrar un aplicativo al kit
 
-Esta guía lleva al kit un aplicativo que ya existe, con su propio
-empaquetador, su `Makefile` y su CI. Un aplicativo nuevo no la necesita:
-empieza con `snippet-app init`, como cuenta el README. El piloto fue
-`wp-psicologia-educativa`, y cada paso dice qué pasó en él. Se probó en seco
-en una rama local del piloto, sin empujarla, con `make check` y `make up` en
-verde al final.
+El objetivo es sustituir las herramientas de desarrollo de un aplicativo
+existente y conservar lo que ejecuta WordPress. Haga la migración en un PR
+del aplicativo. Producción sigue recibiendo los snippets, incluidos los
+sueltos, sin Composer ni `vendor/`. Para empezar un aplicativo nuevo,
+vea [el README](../README.md).
 
-La migración es un solo PR en el aplicativo. Lo único que llega a producción
-es el bundle, y el paso 4 enseña a revisar sus diferencias.
+El piloto fue [Psicología educativa](https://github.com/ateeducacion/wp-psicologia-educativa/pull/37).
+La primera prueba en seco terminó con `make check` y `make up` en verde en
+una rama local sin publicar. Los ejemplos siguientes incorporan también
+lo aprendido en los otros cinco consumidores.
 
-## 0. Antes de empezar
+> **Elija la referencia antes de empezar.** La etiqueta `v1.0.0` permite
+> migrar el empaquetado y la sincronización. La selección de salidas, los
+> shortcodes del manifiesto, `wp-env-checks`, `check-plugin` y `check-kit`
+> se incorporan en el código de `1.1.0`. Verifique que la etiqueta existe
+> antes de usarla. El paso 2 explica cómo ensayar una revisión integrada
+> mientras falta su etiqueta.
 
-- Parta de `main` con `make check` en verde, para poder comparar después.
-- Guarde los bundles versionados de hoy, por ejemplo con
-  `cp -r snippets /tmp/snippets-antes`.
-- Necesita Composer 2 y PHP 8.3, 8.4 u 8.5. Con PHP 8.6, PHPMD 3.0.0 falla
-  por un aviso de pdepend («Corrupt worker stream»). En ese caso, corra
-  `make phpmd` en un contenedor con PHP 8.3; el CI ya usa 8.3.
+## 0. Registrar el punto de partida
+
+1. Reserve un entorno de datos sintéticos. Un worktree no reserva ni los
+   puertos ni la base de datos. Verifique la URL y el propietario de los
+   contenedores antes de provisionar. Intercepte el correo. Deje al margen
+   las credenciales, los datos de despliegue y las órdenes de publicación.
+2. Anote el SHA de la rama principal, las versiones de PHP, Composer, Node,
+   wp-env, WordPress y Code Snippets, y el resultado de `make check`. Si hay
+   fallos, reprodúzcalos en esa revisión con el mismo analizador. Guarde la
+   salida para distinguirlos de las regresiones.
+3. En un checkout limpio, regenere los bundles con el empaquetador anterior.
+   Compare los ficheros versionados y guarde una copia de **todo** `snippets/`
+   fuera del proyecto. Anote las cabeceras, el orden de carga y qué código
+   comprueba cada registro de WordPress.
+4. Inventaríe las recetas, los tests, las skills con sus licencias, las tareas
+   periódicas y los controles obligatorios de GitHub (paso 10). Compruebe
+   también los PR abiertos que cambian las mismas salidas.
 
 ## 1. PHP 8.3 en cinco sitios
 
-El kit exige PHP 8.3, y en los runners de GitHub `app-ci.yml` pasa `php -l`
-a cada bundle con el `php` del manifiesto (ADR-0006). Hay que alinear cinco valores, para que todos digan lo
-mismo que producción. Con `config.platform.php` en 8.1, Composer no instala el
-kit; el esquema del manifiesto no admite un `php` anterior a 8.3; y un
-blueprint en 8.1 no podría ejecutar un bundle que use sintaxis de 8.2 u 8.3.
+Use Composer 2 y PHP 8.3 para comparar los dos entornos. El kit requiere al
+menos esa versión (ADR-0006). Alinee los siguientes valores con el mínimo de
+producción y revise también el `phpVersion` de `.wp-env.json`. En los runners
+de GitHub, `app-ci.yml` comprueba cada bundle con el PHP del manifiesto.
 
 | Dónde | Clave | Valor |
 |---|---|---|
@@ -54,30 +70,49 @@ composer config repositories.kit vcs https://github.com/ateeducacion/wp-snippet-
 composer require --dev 'ateeducacion/wp-snippet-app-kit:^1.0'
 ```
 
-Mientras el kit no tenga publicada la etiqueta `v1.0.0`, `^1.0` no se puede
-instalar («found … [dev-main] but it does not match the constraint»): pida
-`dev-main`, o la rama que toque, y vuelva a `^1.0` cuando exista la etiqueta.
+Conserve las herramientas propias y las entradas de `repositories` y
+`allow-plugins` que necesiten. Versione `composer.lock`. Compruebe qué versión
+resolvió Composer con `composer show ateeducacion/wp-snippet-app-kit`.
+En los jobs que instalan las dependencias, limite `COMPOSER_AUTH` al paso que
+lo necesita, con el token de lectura del job. Así se evitan los límites de
+la API anónima. No guarde credenciales en el repositorio.
 
-Composer pregunta a la API de GitHub por las etiquetas, y sin token puede
-llegar al límite de peticiones. `composer config --global github-oauth.github.com <token>`
-lo evita en local; en CI ya va el del job.
+### Mientras se prepara una versión
 
-Ponga las herramientas en las versiones del fragmento: el piloto las tenía en
-`*`, y `app-ci.yml` se prueba con las del fragmento. Las que el fragmento no
-trae y el aplicativo usa, como `wp-phpunit/wp-phpunit` en el piloto, pueden
-quedarse.
+La política normal es usar etiquetas. La excepción de
+[R-10.4 y R-15.1](../REQUIREMENTS.md) se limita a probar una migración en
+borrador. Antes de usarla, verifique en una instalación limpia y en CI
+que las tres fuentes permiten fijar el **mismo commit ya integrado** en
+`main` del kit. Use su SHA-256 completo, de 64 caracteres.
+
+| Referencia | Versión publicada | Ensayo de un borrador |
+|---|---|---|
+| `require-dev` | `^1.0` con el lock actualizado | `dev-main#<SHA>` |
+| `composer.lock` e instalación | versión resuelta y sus referencias | `dev-main` con ese SHA en `source` y `dist` |
+| `app-ci.yml` | `@vX.Y.Z` compatible | `@<SHA>` literal |
+| ZIP de Playground, si existe | `/archive/refs/tags/vX.Y.Z.zip` del lock | `/archive/<SHA>.zip` |
+
+Si ha copiado el workflow de `init`, sustituya la etiqueta que escribe por
+el SHA verificado. Compruebe la descarga del ZIP y el SHA del workflow que
+registró la ejecución. Un `dev-main` sin commit, una rama de trabajo y un
+repositorio Composer de tipo `path` dejan la prueba sin una referencia
+reproducible.
+Si falla alguna de las tres vías, conserve el código local y detalle qué
+versión hace falta. Al publicarse la versión, vuelva a las etiquetas
+siguiendo el paso 8.
 
 ## 3. El manifiesto, `snippet-app.json`
 
-Todo lo que el kit sabe del aplicativo sale de aquí (§3 de `REQUIREMENTS.md`).
-Hay dos formas de empezarlo:
+El manifiesto es el contrato del aplicativo (§3 de `REQUIREMENTS.md`).
+Puede generarlo con `init` o prepararlo a mano.
 
-- Con `init` en un directorio vacío, que valida el resultado contra el
-  esquema, y copiando de ahí `snippet-app.json`:
+- Para aprovechar la plantilla, ejecute `init` en un directorio vacío y copie
+  el `snippet-app.json` que valide contra el esquema.
 
   ```sh
-  mkdir /tmp/plantilla && cd /tmp/plantilla
-  /ruta/al/aplicativo/vendor/bin/snippet-app init --name='Mi aplicativo' --slug=mi-aplicativo --prefix=mia --namespace=Mia
+  cli="$PWD/vendor/bin/snippet-app"
+  plantilla=$(mktemp -d)
+  (cd "$plantilla" && "$cli" init --name='Mi aplicativo' --slug=mi-aplicativo --prefix=mia --namespace=Mia)
   ```
 
   En el propio aplicativo, `init` se niega si ya existe alguno de sus
@@ -86,26 +121,47 @@ Hay dos formas de empezarlo:
 - A mano, con `"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json"`
   para que el editor lo valide.
 
-Después, rellénelo con lo que hoy hace el empaquetador propio:
+Revise las claves con el empaquetador y la provisión actuales a la vista.
 
 - `source`, la carpeta de `src/` con el código, y `bundles`, uno por cada
-  fichero que genera. Cada bundle lleva la cabecera de Code Snippets
-  (`header`), el arranque (`boot`), lo que no entra (`ignore`) y los assets.
+  fichero que genera. Conserve la cabecera de Code Snippets (`header`).
+  Para el código revise `boot`, `ignore` y los assets. Para la ayuda HTML
+  revise `html`, `images` y `function`.
 - `snippets`, la carpeta de los snippets sueltos y su etiqueta en Code
   Snippets.
 - `wp_env`, el montaje del repositorio en wp-env y sus dos puertos. Tienen que
   ser los de `.wp-env.json`, y `snippet-app check` lo comprueba.
 - `provision`, los scripts que `make provision` ejecuta en orden con
   `wp eval-file`, después de sincronizar los snippets.
-- `check`, lo que tiene que existir tras cargar los snippets: clases,
-  funciones, constantes, tipos de contenido o taxonomías.
+- `check`, las clases, funciones, constantes, tipos de contenido, taxonomías
+  y shortcodes que deben existir tras la carga. Use solo nombres. Las rutas
+  REST, los hooks y las decisiones de autorización se prueban en el aplicativo.
 
-El repositorio del kit guarda un manifiesto de cada aplicativo público en
+En Formación, el sincronizador anterior comprobaba `fmc_scope` además de
+`fmc_design` y `fmc_register_roles`. Una prueba de la clase principal por sí
+sola habría perdido ese control. En Dotaciones, la verificación de
+`Dot\PublicFront\Page` y del shortcode se declara así dentro de `check`,
+junto a los demás registros.
+
+```json
+{
+  "classes": ["Dot\\App", "Dot\\PublicFront\\Page"],
+  "functions": ["dot_register_roles"],
+  "shortcodes": ["dot_allocations"]
+}
+```
+
+`make sync-snippets` guarda los snippets y ejecuta `check-snippets` en otra
+petición de WordPress. Así se comprueba lo que se acaba de activar, después
+de `init`, antes de ejecutar los scripts de `provision`. Un registro ausente
+debe detener la cadena.
+
+Los manifiestos de prueba de los aplicativos públicos están en
 `tests/fixtures/consumers/<aplicativo>/snippet-app.json` (el del piloto, en
 `psicologia-educativa/`). No están en `vendor/`, porque el zip de una versión
-no lleva `tests/`. Sirven de punto de partida, pero se hicieron solo para
-generar el bundle: llevan `provision`
-vacío y la descripción antigua del bundle. En el piloto, `provision` quedó con
+no lleva `tests/`. Sirven de punto de partida para generar los bundles.
+Tienen `provision` vacío y conservan la descripción de la revisión original.
+En el piloto, `provision` quedó con
 `scripts/provision-roles.php` y `scripts/seed-demo.php`, los dos pasos que su
 `make provision` hacía después de los snippets. La descripción dejó de pedir
 `php build/pack-snippet.php` y pasó a decir `make bundle`.
@@ -117,35 +173,61 @@ vendor/bin/snippet-app bundle
 git diff --stat snippets/
 ```
 
-El bundle del kit no es byte a byte el de un empaquetador propio. Revise el
-`git diff` de `snippets/`. Las diferencias que el kit espera en cada
-aplicativo público están en `tests/fixtures/consumers/<aplicativo>/expected.diff`,
-en el repositorio del kit, y cualquier otra hay
-que entenderla antes de seguir. En el piloto, con la misma cabecera,
-cambiaron tres líneas, las dos diferencias de su `expected.diff`: sobra una
-línea en blanco antes de la guarda de doble carga, y un espacio al final de
-una línea. Al actualizar la descripción cambió una línea más. En Code
-Snippets solo cambió el código del bundle; el nombre, el ámbito, la
-prioridad, las etiquetas y el estado quedaron igual.
+Compare, fichero por fichero, con las copias del paso 0. Inspeccione la
+cabecera de Code Snippets, las guardas de carga, los recursos incrustados,
+el orden del código, los tipos de fin de línea y los ficheros que ya no se
+generan. Compruebe por separado los snippets sueltos. Si compara tokens de
+PHP, conserve las cadenas y el contenido de los comentarios relevantes.
+Un diff de espacios no demuestra por sí solo el comportamiento.
+
+Los `expected.diff` de `tests/fixtures/consumers/` corresponden a revisiones
+concretas. En el piloto la descripción pasó a indicar `make bundle` y hubo
+dos cambios de espacios. En [Formación](https://github.com/ateeducacion/wp-formacion/pull/136)
+la ayuda HTML con sus imágenes coincidió byte a byte. La [comparación de
+Dotaciones](../tests/fixtures/consumers/dotaciones/expected.diff) conserva
+la descripción del commit de origen y declara siete espacios finales y una
+línea en blanco eliminados. Si cambia la descripción para explicar el nuevo
+proceso de generación, compruebe esa diferencia aparte. Pruebe también la
+activación, el guardado y una segunda sincronización.
+
+Genere dos veces, compare las sumas de cada salida y ejecute
+`vendor/bin/snippet-app bundle --check`. Si el aplicativo prepara sus propias
+capturas, pruebe también el caso de una imagen nueva que aún falta.
+
+```sh
+vendor/bin/snippet-app bundle --only=snippets/fmc-formacion-app.bundle.php
+vendor/bin/snippet-app bundle --check --only=snippets/fmc-formacion-app.bundle.php
+# Arranque Playground, tome las capturas y después regenere todo.
+make bundle
+vendor/bin/snippet-app bundle --check
+```
+
+`--only` se puede repetir. Indica una ruta de salida exacta del manifiesto.
+Con `--check` solo se comparan las salidas elegidas y nunca se escribe.
+Una ruta desconocida falla. Se conservan las comprobaciones estructurales y
+de colisiones de todo el manifiesto. La ayuda sin seleccionar puede carecer
+de imágenes y queda intacta. El último paso completo sí exige cada imagen.
 
 Si `bundle` falla, cada diagnóstico dice fichero, línea y qué hacer. Lo más
 habitual es algo que el empaquetador propio dejaba pasar sin avisar (R-4.1.3).
 
-`load-order.php` no se ejecuta: el kit lo lee como lista literal (ADR-0018).
+El kit lee `load-order.php` como lista literal (ADR-0018).
 Si el diagnóstico dice `tiene que ser una lista literal; aquí hay …`,
 escríbalo como una lista de cadenas, `return array( 'A.php', 'B.php' );` o
-`return [ 'A.php', 'B.php' ];`, en el mismo orden; su `bootstrap.php` no cambia
-y lo sigue cargando.
+`return [ 'A.php', 'B.php' ];`, en el mismo orden. El `bootstrap.php` lo sigue
+cargando.
 
-Cuando los bundles cuadren, borre el empaquetador propio (en el piloto,
-`build/pack-snippet.php`) y busque quién lo nombra (`git grep -n pack-snippet`):
-en el piloto quedaban comentarios en `src/`, una ADR y `AGENTS.md`.
+Localice los usos del empaquetador anterior con `git grep -n pack-snippet`.
+Sustituya los que sigan ejecutándolo, incluidos los de las capturas y los
+blueprints. Retire los scripts locales una vez probados los sustitutos.
+Actualice las instrucciones y documente la decisión con una adenda si la
+ADR anterior ya está aceptada.
 
 ## 5. El `Makefile`
 
 Los objetivos comunes vienen del kit. El `Makefile` del aplicativo empieza
-como `templates/consumer/Makefile` y conserva después del `include` solo lo
-que es suyo:
+como `templates/consumer/Makefile` y conserva después del `include` solo
+las recetas específicas del aplicativo.
 
 ```make
 SNIPPET_APP_OVERRIDES =
@@ -154,10 +236,9 @@ SNIPPET_APP_CHECK = check-public check-provision test-js
 include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 ```
 
-- Un objetivo que el kit ya tiene y el aplicativo hace igual se borra:
-  `help`, `install`, `bundle`, `up`, `down`, `provision`, `sync-snippets`,
-  `check-snippets`, `test`, `coverage`, `lint`, `fix`, `phpmd`,
-  `check-bundles`, `check`, `playground`, `skills-sync` y `check-skills`.
+- Compruebe `make help` y retire las recetas que el kit ya ejecuta por el
+  aplicativo, por ejemplo `bundle`, `provision`, `sync-snippets`,
+  `check-snippets`, `test` y `coverage`.
 - Uno que el aplicativo hace distinto se nombra en `SNIPPET_APP_OVERRIDES` y
   se escribe después del `include`.
 - Las comprobaciones propias que `make check` debe correr antes de los tests
@@ -167,137 +248,305 @@ include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 - `APP_URL` sustituye a la variable propia de la dirección de un subsitio, que
   en el piloto era `PSE_URL`.
 
-En el piloto quedaron como propios `clean`, `destroy`, `logs`, `shell`,
-`seed-demo`, `release`, `test-js`, `check-public`, `check-provision` y
-`check-plugin`. Su `snippet-check` es ahora el `check-snippets` del kit, y
-hubo que cambiar ese nombre en la documentación.
+En Formación, `start-if-not-running` abre el almacén local para que wp-env
+pueda copiar los ficheros de prueba. `test` y `coverage` añaden ese mismo
+prerrequisito sin copiar la receta del kit. El generador de un PDF, sus
+fuentes, licencias y orden de carga también pueden pertenecer al aplicativo.
+Conserve sus objetivos y pruebas específicas.
 
-Los scripts que ahora hace la CLI del kit se borran, después de buscar quién
-más los usa. En el piloto, `scripts/snippet-check.php` solo lo usaba el
-`Makefile`. `scripts/sync-snippets.php` lo usaban también los dos blueprints
-de Playground, que cambian como dice el paso 7. Con él se fueron
-`scripts/lib/snippet-sync.php`, su test y sus dos entradas en
-`phpmd.baseline.xml`.
+### Plugin Check y pruebas sobre el entorno provisionado
 
-Las comprobaciones propias que leen lo que esta migración cambia también hay
-que repasarlas. En el piloto, `check-provision.mjs` seguía pasando con el
-`provision` del kit, que respeta el orden y se para en el primer fallo. Pero
-leía `.github/workflows/phpmd.yml` y exigía un bloque `script: |` en los
-workflows, y los dos desaparecen en el paso 7: hubo que quitar esas dos
-comprobaciones.
+Para un aplicativo que ya pasa Plugin Check, asigne un identificador
+exclusivo antes del `include` y defina el objetivo que llama el CI después.
 
-## 6. PHPCS, PHPMD y PHPUnit
+```make
+PLUGIN_CHECK_SLUG = mia-snippets
+include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 
-- **`.phpcs.xml.dist`** conserva sus `<file>` y sus capacidades, y en lugar
-  de las reglas de WordPress y de PHPCompatibility referencia
-  `vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml`. Las capacidades
-  propias van con `extend="true"`, como muestra el comentario de ese fichero.
-- **`phpmd.xml`** conserva sus `exclude-pattern` y referencia
-  `vendor/ateeducacion/wp-snippet-app-kit/config/phpmd.xml`. Una
-  `phpmd.baseline.xml` sigue valiendo: en el piloto, sin ella salían sus tres
-  avisos de siempre.
-- **`phpunit.xml.dist`** es una copia de `config/phpunit.xml.dist` del kit,
-  porque PHPUnit no hereda configuraciones. Su `bootstrap` es el del kit, que
-  carga el código y los snippets sueltos que dice el manifiesto. Si el
-  bootstrap del aplicativo no hacía más que eso, como en el piloto, se borra;
-  si hacía algo más, requiere primero el del kit. En el piloto, los tests
-  dieron lo mismo antes y después: 113, con uno omitido.
-
-## 7. CI, Dependabot, zizmor y Playground
-
-**CI.** El `ci.yml` de la plantilla llama a `app-ci.yml` del kit por la
-etiqueta de su versión, `@vX.Y.Z` (R-10.4, ADR-0014), que no puede ser
-posterior a la que instala Composer (R-10.5). Cópielo del directorio del
-paso 3 o cambie `{{kit_version}}` por esa etiqueta.
-
-`app-ci.yml` corre `composer validate`, PHPCS, PHPMD, `php -l`,
-`snippet-app bundle --check` y los tests con cobertura en wp-env (R-10.2);
-el [README](../README.md#ci-de-un-aplicativo) detalla cada paso y las
-entradas del workflow. No corre `make check` ni nada de `SNIPPET_APP_CHECK`.
-Lo que el CI antiguo hacía de más va en un job propio del mismo `ci.yml`,
-junto al job `ci`. En el piloto eran los tests de JavaScript,
-`check-provision`, Plugin Check y los dos informes a Codecov. Si el
-aplicativo elige runner con una variable, pásela:
-`with: runner: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}`.
-
-Un workflow aparte para PHPMD sobra, porque `app-ci.yml` corre `make phpmd`.
-Se pierde su informe SARIF para code scanning, si lo subía.
-
-**Dependabot.** `dependabot.yml` se fusiona con el del aplicativo, no lo
-sustituye. De la plantilla salen las entradas de Composer y de las acciones,
-con la espera de siete días que no se aplica al kit. Del aplicativo se quedan
-las suyas, como npm con sus grupos y sus `ignore` en el piloto.
-`dependabot-auto-merge.yml` se copia tal cual: mezcla sola una versión de
-parche del kit cuando su CI pasa.
-
-**zizmor.** `.github/zizmor.yml` admite la etiqueta solo para `app-ci.yml`
-del kit.
-
-**Playground.** Un blueprint que sincronizaba los snippets con el script
-propio pasa a usar el del kit, `src/Dev/load.php`, que se carga con un solo
-`require` y sin Composer (R-6.1). Lo que cambia es de dónde sale el kit:
-
-- En `blueprint-local.json`, el de `make playground`, el repositorio está
-  montado, y el kit es el de `vendor/`, en la versión que fija `composer.lock`:
-
-  ```php
-  <?php require_once '/wordpress/wp-load.php';
-  $plugin = require '/wordpress/wp-content/pse-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';
-  [ $lines, $failed ] = \SnippetAppKit\Dev\Report::of( \SnippetAppKit\Dev\Sync::run( $plugin, '/wordpress/wp-content/pse-dev/snippets', 'pse' ) );
-  if ( $failed ) { throw new Exception( implode( "\n", $lines ) ); }
-  ```
-
-- En `blueprint.json`, el de la vista previa, el aplicativo llega desde git,
-  sin `vendor/`. El kit hay que traerlo con un paso `unzip` del zip de su
-  etiqueta, y el `require` de arriba pasa a ser
-  `require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];`:
-
-  ```json
-  {
-    "step": "unzip",
-    "zipFile": { "resource": "url", "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip" },
-    "extractToPath": "/wordpress/wp-content/snippet-app-kit"
-  }
-  ```
-
-  `git:directory` no sirve aquí, porque Playground no lee un repositorio con
-  SHA-256 como el del kit («Git ref not found»). Dependabot no sube esta
-  etiqueta: hay que subirla a mano con la de `ci.yml`.
-
-Los dos se probaron en el piloto con `npx @wp-playground/cli run-blueprint`,
-con un paso final que comprueba que los snippets del aplicativo quedan
-activos. Los workflows que no tienen que ver con el kit, como
-`cancelar-al-cerrar.yml` y `playground-preview.yml` en el piloto, se quedan.
-
-## 8. Skills
-
-```sh
-vendor/bin/snippet-app skills:sync
+.PHONY: check-wp-env
+check-wp-env: check-plugin
 ```
 
-Copia las skills de terceros que trae el kit en `.agents/skills/` y
-`.claude/skills/` (R-11); el [`README` de las skills](../skills/README.md)
-explica el detalle, las licencias y en qué se diferencian de `make
-skills-sync`. Necesita el manifiesto, como los demás subcomandos salvo `init`
-y `help`. Si el aplicativo tenía su propio workflow para actualizar skills,
-como `update-agent-skills.yml` en el piloto, sobra para las que trae el kit.
-Una de terceros que el kit no trae deja de actualizarse sola, y una que el kit
-quite no se borra del aplicativo: las copias ya sincronizadas siguen ahí hasta
-que el aplicativo decida borrarlas. Las skills propias, como `changelog` en el
-piloto, se quedan como estaban. Revise también el `README.md` de las skills,
-si nombra el workflow que se borra.
+El kit instala o activa Plugin Check, prepara un envoltorio temporal y
+comprueba la salida estándar de una sola ejecución. Un error de la orden,
+un informe vacío, incoherente o desconocido, o hallazgos de error o aviso
+hacen fallar el objetivo. Solo si la política existente ya omite avisos,
+`PLUGIN_CHECK_IGNORE_WARNINGS = 1` pasa `--ignore-warnings` a WP-CLI.
+Revise las exclusiones y la matriz de pruebas de `tests/Make/` antes de
+retirar el antiguo analizador.
 
-## 9. Comprobar
+Añada a `check-wp-env` las pruebas de ámbito o navegador obligatorias.
+Declare el orden si comparten estado. En una prueba de provisión, sustituya
+`WP_ENV` y `SNIPPET_APP` por dobles y permita que el `make` recursivo se
+ejecute. Fallar `check-snippets` debe impedir que se creen datos de muestra.
+Compruebe el orden de los dos blueprints por separado.
 
-```sh
-vendor/bin/snippet-app check   # manifiesto, bundles al día, .wp-env.json y skills
-make check                     # lint, phpmd, check-bundles, check-skills, lo propio y los tests
-make up                        # el sitio local, con los snippets sincronizados
+## 6. Presets de calidad
+
+- En `.phpcs.xml.dist` conserve las rutas de código y las capacidades
+  propias con `extend="true"`. Referencie
+  `vendor/ateeducacion/wp-snippet-app-kit/config/phpcs.xml`. Quite una ruta
+  solo cuando se haya retirado el último fichero que analizaba.
+- En `phpmd.xml` mantenga las exclusiones propias y referencie
+  `vendor/ateeducacion/wp-snippet-app-kit/config/phpmd.xml`. Justifique
+  cualquier entrada de `phpmd.baseline.xml` con el mismo aviso sobre el
+  código anterior, la misma versión del analizador y las mismas reglas.
+  Elimine las de los scripts que hayan desaparecido.
+- Copie `config/phpunit.xml.dist` y conserve las suites del aplicativo. Si el
+  bootstrap local solo cargaba el código y los snippets sueltos, puede usar
+  el del kit. Si preparaba datos o dobles, requiera el del kit primero y
+  conserve esa preparación. Compare las pruebas ejecutadas y las omitidas.
+  Para retirar una prueba indique qué caso del kit asume su responsabilidad
+  y qué prueba de integración queda en el aplicativo.
+
+## 7. CI y Playground
+
+### Qué se ejecuta en cada job
+
+Use el `ci.yml` generado por `init` como referencia. El workflow común corre
+`composer validate`, PHPCS, PHPMD, `php -l`, `bundle --check` y PHPUnit con
+cobertura en wp-env. Las entradas y sus valores por defecto están en el
+[README](../README.md#ci-de-un-aplicativo). Los objetivos añadidos localmente
+a `SNIPPET_APP_CHECK` necesitan también una llamada explícita en CI.
+
+| Tarea | Dónde ejecutarla |
+|---|---|
+| `make check-kit`, privacidad, orden de provisión, JSON y JavaScript | Job propio tras instalar dependencias |
+| Plugin Check y pruebas de acceso con datos de demostración | `make check-wp-env`, con `wp-env-checks: true` en la llamada común |
+| PHPUnit y cobertura PHP | Job `test` del workflow común |
+| Informe SARIF y comparación con `main` | Conservar el informe, la categoría de Code Scanning y la ejecución periódica si existían |
+| Vista previa y publicación de capturas | Workflows separados, con los permisos mínimos de cada operación |
+
+Al compartir el job, PHPUnit y Plugin Check necesitan una sola provisión.
+`make coverage` puede volver a llamar a `wp-env start` para activar Xdebug.
+El sitio con la demostración y la base de pruebas de `tests-cli` son distintos.
+Una captura independiente puede seguir necesitando su propio entorno.
+
+### Un resumen que falle cuando debe
+
+El `summary` de la plantilla se ejecuta con `if: always()` y solo pasa si
+el workflow común termina en `success`. Añada los jobs propios obligatorios
+a `needs` y `env` y compruebe cada resultado en `run`. Este ejemplo recorre
+los resultados de dos jobs obligatorios, `ci` y `checks`.
+
+```yaml
+  summary:
+    name: summary
+    if: always()
+    needs: [ci, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Comprobar resultados
+        env:
+          CI: ${{ needs.ci.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          for result in "$CI" "$CHECKS"; do
+            [ "$result" = success ] || exit 1
+          done
 ```
 
-En el piloto, `snippet-app check` dijo «Todo en orden: el manifiesto, los
-bundles, .wp-env.json y las skills», `make check` pasó entero, y `make up`
-actualizó el bundle, dejó igual el otro snippet y ejecutó los dos scripts de
-`provision`. Para cerrar, añada la entrada al `CHANGELOG.md` del aplicativo:
-cambia cómo se desarrolla, no lo que llega a producción, salvo las
-diferencias del bundle del paso 4.
+Pruebe `failure`, `cancelled` y `skipped` de cada dependencia. Un job con
+`if` que lo omite en borradores o un filtro de rutas puede dejar sin prueba
+el PR. Si una comprobación es obligatoria, debe ejecutarse también ahí. El
+resumen solo ve las dependencias de su propio workflow.
+
+**Cobertura.** Exija que las pruebas pasen, que los informes sean válidos
+y tengan contenido, y que se guarden los artefactos con
+`if-no-files-found: error`. Si la publicación en Codecov es informativa,
+limite `continue-on-error` y `fail_ci_if_error: false` al envío. Mantenga los
+umbrales y las entregas obligatorias que ya tenga el aplicativo. Un estado
+externo como `codecov/patch` tiene su propia política, fuera del resumen.
+
+### Runners y limpieza
+
+En los runners de GitHub cada job tiene su máquina. En una máquina propia,
+coordine todos los jobs que compartan puertos, incluido el de capturas.
+El grupo por número de PR solo evita solapamientos del mismo PR. Si la
+etiqueta propia incluye `self-hosted`, esta llamada a nivel de job reserva
+el grupo para todo el repositorio. Repita el mismo grupo en las capturas.
+
+```yaml
+  ci:
+    concurrency:
+      group: ${{ contains(vars.PSE_RUNNER || '', 'self-hosted') && !github.event.pull_request.head.repo.fork && format('wp-env-{0}', github.repository) || format('wp-env-{0}-{1}', github.repository, github.run_id) }}
+      cancel-in-progress: false
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@vX.Y.Z
+    permissions:
+      contents: read
+    with:
+      runner: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.PSE_RUNNER || 'ubuntu-latest' }}
+      wp-env-checks: true
+```
+
+Sustituya `vX.Y.Z` por una revisión con esa entrada. Si usa otra etiqueta
+para una máquina propia, adapte la condición. Una variable configurada
+también puede señalar a `ubuntu-latest`. Los PR externos deben ejecutarse
+en máquinas aisladas, incluidos los jobs propios. En un runner persistente
+evite también la cancelación automática a nivel de workflow. Si dos jobs
+de una ejecución comparten entorno, use `needs` para ordenar su trabajo.
+
+El grupo admite una ejecución pendiente por defecto. Si se reemplaza una
+pendiente, relance el control del commit afectado. El workflow intenta
+`make down` si llegó a intentar el arranque. Una cancelación forzada puede
+impedirlo. Compruebe entonces a qué ejecución pertenece cada contenedor
+antes de intervenir. Los grupos de repositorios distintos no coordinan
+los mismos puertos entre sí.
+
+### Capturas y vistas previas
+
+En [Dotaciones](https://github.com/ateeducacion/wp-dotaciones/pull/18),
+`make check-scope` comprueba que cada perfil solo ve sus centros, también
+por URL directa. Esa comprobación es obligatoria aunque no se publiquen
+imágenes. Instale antes las dependencias, incluido Chromium cuando proceda.
+
+Capture el código del PR con permiso de lectura. Para publicar y retirar la
+galería, use código de confianza de la rama principal y un runner aislado
+que no haya ejecutado el PR. Trate el ZIP como datos. Valide los nombres,
+los tipos y tamaños, la lista de imágenes permitidas y el formato real.
+Comprobar estructura y CRC de un PNG no equivale a decodificar sus píxeles.
+Compruebe el PR y el SHA de la captura antes de escribir, conserve el texto
+ajeno a la galería y enlace la ejecución que **tomó** las imágenes. Descarte
+resultados antiguos y retire la galería al cerrar. Un workflow de publicación
+nuevo con `workflow_run` necesita estar en la rama predeterminada. Pruebe el
+procesamiento localmente y deje pendiente la verificación remota hasta
+que se active.
+
+### Dos peticiones de Playground
+
+En `blueprint-local.json` monte el aplicativo con `vendor/`. En `blueprint.json`
+descargue los directorios y `snippet-app.json` del mismo commit del PR.
+Obtenga el kit mediante `unzip` del ZIP del lock en
+`/wordpress/wp-content/snippet-app-kit`. Para el piloto, este primer paso
+`runPHP` local sincroniza el contenido.
+
+```php
+<?php
+require_once '/wordpress/wp-load.php';
+$root = '/wordpress/wp-content/pse-dev';
+$plugin = require $root . '/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';
+$manifest = json_decode( file_get_contents( $root . '/snippet-app.json' ), true, 512, JSON_THROW_ON_ERROR );
+[ $lines, $failed ] = \SnippetAppKit\Dev\Report::of(
+    \SnippetAppKit\Dev\Sync::run( $plugin, $root . '/' . $manifest['snippets']['dir'], $manifest['snippets']['tag'] )
+);
+if ( $failed ) {
+    throw new Exception( implode( "\n", $lines ) );
+}
+```
+
+En otra petición `runPHP` vuelva a cargar WordPress, el adaptador y el
+manifiesto con las mismas cuatro líneas. Reemplace la llamada anterior por
+la siguiente y conserve el mismo control de `$failed`.
+
+```php
+[ $lines, $failed ] = \SnippetAppKit\Dev\Check::run( $plugin, $manifest['check'], $manifest['prefix'] );
+```
+
+En el blueprint remoto el cargador se obtiene en los **dos** pasos con
+`require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0]`.
+Ejecute después cada script de `provision`, en orden y en su propia petición.
+Compruebe tanto la primera instalación como la actualización de snippets
+activos.
+
+## 8. Mantener el kit y las skills
+
+1. Revise las notas de la versión y los cambios de `composer.json`. Ejecute
+   `composer update ateeducacion/wp-snippet-app-kit`. Inspeccione el lock y
+   compruebe que una instalación limpia reproduce la versión.
+2. En `.github/workflows/ci.yml` deje la llamada literal a `app-ci.yml` con
+   `uses:` a cuatro espacios, como en la plantilla. Puede usar la etiqueta
+   instalada o una anterior de la misma versión mayor. Si necesita una
+   entrada nueva, el workflow elegido tiene que incluirla. En
+   `.github/zizmor.yml` la excepción de etiqueta solo corresponde a esa ruta.
+3. Si existe `blueprint.json`, el `unzip` del kit debe usar la etiqueta exacta
+   del lock. Para `v1.0.0` sería
+   `https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip`.
+   La actualización de Composer o GitHub Actions de Dependabot no modifica
+   esa URL. Conserve las entradas, los grupos y las exclusiones propios del
+   aplicativo al incorporar `dependabot.yml`.
+4. Revise los nombres y licencias antes de sincronizar. `make skills-sync`
+   copia las skills del kit y sincroniza las propias desde `.agents/skills/`
+   con `.claude/skills/`. Las del kit se sustituyen. Si alguna deja de venir,
+   revise su uso antes de retirarla. Mantenga cada licencia, el origen y la
+   autoría de las locales. Actualice las de terceros ajenas al kit una a una.
+   Evite `gh skill update --all` sobre las copias gestionadas.
+5. Ejecute `make bundle` y `make check-kit`, revise el diff y confirme juntos
+   los cambios. `check-kit` valida Composer, la instalación, las referencias,
+   el manifiesto, los bundles, wp-env y las skills sin regenerarlos. No
+   consulta GitHub para decidir si un SHA está integrado. Ese dato se
+   comprueba aparte en el paso 2.
+
+## 9. Validación y reversión
+
+En un entorno reservado, con las dependencias instaladas, ejecute los
+objetivos aplicables. Conserve el resultado junto al SHA del PR.
+
+```sh
+make check-kit
+make up
+make check-snippets
+make check-wp-env
+make check
+make coverage
+make provision
+make check-snippets
+make down
+```
+
+- Compare en ambas pasadas los IDs de los snippets, su estado, las etiquetas,
+  el ámbito, la prioridad y los registros. Compruebe que la segunda
+  sincronización no vuelve a escribir y que los datos sintéticos no crecen.
+- Pruebe los dos blueprints con la CLI de Playground y el navegador con las
+  cuentas de ejemplo. En [Eventos](https://github.com/ateeducacion/wp-eventos/pull/173)
+  compruebe inscripción, confirmación y permisos con correo interceptado.
+  En [Procedimientos](https://github.com/ateeducacion/wp-procedimientos/pull/150)
+  cubra el ámbito organizativo, los plazos, la validación y los adjuntos.
+- Mantenga las pruebas específicas, por ejemplo las de documentos privados
+  en Formación y la última instantánea válida ante fallos de sincronización
+  en Dotaciones. Si hay artefactos especializados compruebe sus licencias,
+  sus cálculos, las integraciones heredadas y el orden de carga.
+- Actualice `AGENTS.md`, los README de las skills, las decisiones de
+  arquitectura y `CHANGELOG.md`. Enumere en el PR lo que se retiró y las
+  pruebas que lo sustituyen. Revertir el PR restaura las herramientas de
+  desarrollo. Un cambio en un sitio desplegado exige su propio procedimiento.
+
+## 10. Revisar la regla de la rama
+
+Compruebe el estado real al empezar y al cerrar el PR. Estas consultas son
+de lectura. Sustituya `ORG/REPO` y `main` por el repositorio y su rama.
+
+```sh
+gh api repos/ORG/REPO/branches/main --jq .protected
+gh api repos/ORG/REPO/rules/branches/main
+gh api repos/ORG/REPO/rulesets
+```
+
+El kit exige `summary` en la rama principal. Compare las reglas del
+aplicativo con los nombres que devuelve el último commit. Al llamar al
+workflow del kit, `lint` y `test` pueden figurar como `ci / lint` y
+`ci / test`. Si la regla sigue exigiendo los nombres antiguos, proponga
+sustituirlos por `summary` una vez verificado el resumen. Si no hay regla,
+proponga exigir PR, `summary` y protección frente a borrados y envíos
+forzados. Conserve las revisiones exigidas y los controles independientes
+que sigan siendo obligatorios. Un error de permisos al leer la regla deja
+el estado sin confirmar.
+
+Anote en el PR el ajuste propuesto y quién puede aplicarlo. Una plantilla
+de CI no cambia la protección del repositorio.
+
+### Qué comprueba después el kit
+
+En el repositorio del kit, revise el job `consumers` de
+[`ci.yml`](../.github/workflows/ci.yml) y su resumen (R-14.3). El job lee
+el `main` de cada aplicativo. Mientras el manifiesto solo exista en el PR,
+la prueba del kit usa el de reserva si lo hay y el resultado es informativo.
+Cuando `snippet-app.json` llegue a `main`, el job detectará la migración y
+exigirá que se puedan generar los bundles con el kit del checkout. Una
+diferencia de bytes se informa por separado. El PR del aplicativo debe seguir
+comprobando sus propios bundles con la versión instalada.
+
+Si un consumidor requiere acceso privado, la falta del token de lectura se
+refleja en el resumen. Una ejecución sin ese acceso no demuestra que se haya
+probado el aplicativo. Mantenga el código y los datos en su repositorio.

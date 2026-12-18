@@ -1,9 +1,9 @@
 # Skills de agentes
 
-Las skills de terceros que hoy tienen idénticas los cuatro aplicativos
-públicos, copiadas tal cual. Cada `SKILL.md` conserva en su frontmatter de
-dónde sale (`metadata.github-repo`, `github-path` y `github-tree-sha`), y por
-eso se puede actualizar con `gh skill update`.
+El kit distribuye las skills de terceros que comparten los aplicativos.
+Cada `SKILL.md` conserva los datos de su origen en el frontmatter
+(`metadata.github-repo`, `github-path` y `github-tree-sha`). El kit usa
+`gh skill update` para proponer las actualizaciones en un PR independiente.
 
 Aquí solo hay skills de terceros. Las propias de un aplicativo se quedan en él,
 aunque otro tenga una parecida, porque traen dentro su dominio: `changelog` y
@@ -16,10 +16,12 @@ Con el kit. Al actualizarlo, el aplicativo recibe las versiones nuevas en
 skills:sync` las copia en `.agents/skills/` y `.claude/skills/`, y
 `skills:check` falla si alguna copia difiere (R-11.3).
 
-Hasta que el issue #35 unifique los dos caminos, `make skills-sync` y `make
-check-skills` hacen otra cosa: igualan la copia de `.claude/skills/` con las
-skills propias del aplicativo, que son las canónicas de `.agents/skills/`.
-`skills:sync` y `skills:check` son las del kit. No se sustituyen entre sí.
+En el aplicativo, `make skills-sync` llama a `skills:sync` y `make check-skills`
+a `skills:check`. Las skills propias se editan en `.agents/skills/` y la
+sincronización actualiza su copia en `.claude/skills/`. Las que aporta el kit
+se sustituyen en ambas carpetas. Revise las coincidencias de nombres antes
+de sincronizar. Si el kit deja de traer una skill, el aplicativo decide si
+conservarla y quién se hará cargo de actualizarla.
 
 ## Cómo se actualizan
 

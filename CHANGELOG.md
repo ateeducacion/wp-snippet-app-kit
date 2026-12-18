@@ -12,8 +12,14 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
 ### Añadido
 
+- La plantilla de CI que escribe `init` incorpora un job `summary` que exige
+  el éxito del workflow común. La guía de migración explica cómo incluir
+  los controles propios, comprobar los artefactos, actualizar el kit y
+  configurar la regla de la rama (#71, R-12.3).
 - `make check-kit` comprueba la dependencia de Composer, el lock, la
   instalación, la llamada a `app-ci.yml`, el ZIP del blueprint, las skills
   y los bundles antes de aceptar una actualización (#75, R-8.6).

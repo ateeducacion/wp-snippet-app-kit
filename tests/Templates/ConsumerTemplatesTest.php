@@ -127,11 +127,33 @@ final class ConsumerTemplatesTest extends TestCase {
 		$yaml = (string) file_get_contents( self::app() . '/.github/workflows/ci.yml' );
 		$this->assertSame( 1, substr_count( $yaml, 'uses:' ) );
 		$this->assertStringContainsString( "\n  ci:\n    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v" . Init::VERSION . "\n    permissions:\n      contents: read\n", $yaml );
+		$this->assertStringContainsString( "\n  summary:\n    name: summary\n    if: always()\n    needs: [ci]\n", $yaml, 'la regla de la rama exige el resumen, y agregar no puede dar verde si un job falla' );
 		$this->assertStringContainsString( "\npermissions: {}\n", $yaml );
 		$this->assertStringNotContainsString( 'secrets', $yaml );
 
 		$zizmor = (string) file_get_contents( Init::TEMPLATES . '/.github/zizmor.yml' );
 		$this->assertStringEndsWith( "\nrules:\n  unpinned-uses:\n    config:\n      policies:\n        ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml: ref-pin\n", $zizmor );
+	}
+
+	/**
+	 * R-12.3: run the generated gate for every possible result of the called workflow.
+	 */
+	public function test_summary_requires_success(): void {
+		$root = self::app();
+		$yaml = (string) file_get_contents( $root . '/.github/workflows/ci.yml' );
+		$this->assertStringContainsString( 'CI: ${{ needs.ci.result }}', $yaml );
+		$this->assertSame( 1, preg_match( '/^        run: \|\n((?:          [^\n]+\n)+)/m', $yaml, $script ) );
+		foreach ( array( 'success', 'failure', 'cancelled', 'skipped', '' ) as $result ) {
+			$run = Process::run(
+				array( 'bash', '-e', '-c', $script[1] ?? '' ),
+				$root,
+				array(
+					'CI'                  => $result,
+					'GITHUB_STEP_SUMMARY' => $root . '/summary.md',
+				)
+			);
+			$this->assertSame( 'success' === $result ? 0 : 1, $run['code'], $result . $run['stderr'] );
+		}
 	}
 
 	/**
