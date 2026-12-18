@@ -28,7 +28,7 @@ final class PluginCheckTest extends TestCase {
 		*"plugin install "*|*"plugin activate "*) echo "Success: activated" ;;
 		*"plugin check "*)
 			dir=wp-content/plugins/eje
-			grep -q 'Plugin [N]ame: eje' "$dir/eje.php" || exit 6
+			grep -q 'Plugin [N]ame: Snippets - eje$' "$dir/eje.php" || exit 6
 			cmp "$dir/code.php" "my app/my snippets/code.php" || exit 7
 			cmp "$dir/roles.php" "my app/my snippets/roles.php" || exit 8
 			echo "${RESULT:-}"

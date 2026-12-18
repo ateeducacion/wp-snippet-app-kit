@@ -65,7 +65,7 @@ done
 cat > "$wrapper/$slug.php" <<PHP
 <?php
 /**
- * Plugin Name: $slug
+ * Plugin Name: Snippets - $slug
  * Description: Temporary wrapper for checking snippets in wp-env.
  * Version: 0.0.0
  * Requires at least: 6.5
