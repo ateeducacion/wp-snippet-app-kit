@@ -109,6 +109,10 @@ final class PluginReportTest extends TestCase {
 		$root = TempDir::project( array( 'report' => $report ) );
 		$run  = Process::run( array( PHP_BINARY, self::SCRIPT, $status, 'report' ), $root );
 		$this->assertSame( $expected, $run['code'], $run['stdout'] . $run['stderr'] );
+		if ( 0 === $expected ) {
+			// A consumer may have asked WP-CLI to omit warnings.
+			$this->assertSame( "Plugin Check: el informe no contiene hallazgos.\n", $run['stdout'] );
+		}
 	}
 
 	/**

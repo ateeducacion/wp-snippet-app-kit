@@ -128,7 +128,7 @@ if ( str_contains( $text, "\0" ) || 1 !== preg_match( '//u', $text ) || '' === t
 // Only the prefix of WP_CLI::success() is fixed. The message is translated.
 $line = (string) preg_replace( '/\x1b\[[0-9;]*[mK]/', '', $text );
 if ( 1 === preg_match( '/\ASuccess: [^\s\p{C}][^\p{C}\x{2028}\x{2029}]*(?:\r?\n)?\z/u', $line ) ) {
-	echo "Plugin Check: sin errores ni avisos.\n";
+	echo "Plugin Check: el informe no contiene hallazgos.\n";
 	exit( 0 );
 }
 findings( $text );
