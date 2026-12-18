@@ -84,6 +84,15 @@ final class PackerTest extends TestCase {
 		$help = 'snippets/eje-ayuda.php';
 		$this->assertSame( Packer::pack( $root, $manifest ), Packer::pack( $root, $manifest, array( $help, $app, $help ) ) );
 		$this->assertSame( array( array( $help => file_get_contents( $root . '/' . $help ) ), array() ), Packer::pack( $root, $manifest, array( $help ) ) );
+		[ $bundles, $problems ] = Packer::pack( $root, $manifest, array( 'z.php', 'a.php', 'z.php' ) );
+		$this->assertSame( array(), $bundles );
+		$this->assertSame(
+			array(
+				'snippet-app.json:/bundles: no hay un bundle con salida «z.php»',
+				'snippet-app.json:/bundles: no hay un bundle con salida «a.php»',
+			),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $problems )
+		);
 	}
 
 	/**
