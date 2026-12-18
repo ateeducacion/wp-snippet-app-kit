@@ -12,6 +12,18 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- Con `wp-env-checks: true`, `app-ci.yml` ejecuta `make check-wp-env`
+  después de provisionar y antes de medir la cobertura. La opción viene
+  desactivada (#74, R-10.6).
+
+### Cambiado
+
+- En PR de forks, ambos jobs del workflow común se ejecutan en GitHub.
+  La limpieza se intenta solo cuando se ha intentado arrancar wp-env
+  y avisa si falla (#74).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía

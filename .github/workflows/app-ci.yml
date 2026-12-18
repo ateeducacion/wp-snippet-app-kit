@@ -32,6 +32,10 @@ on:
         description: Directorio del aplicativo dentro del repositorio.
         type: string
         default: '.'
+      wp-env-checks:
+        description: Ejecuta make check-wp-env tras la provisión, en el entorno del job test.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -46,7 +50,7 @@ env:
 jobs:
   lint:
     name: lint
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || inputs.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -125,7 +129,7 @@ jobs:
 
   test:
     name: test
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || inputs.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -180,7 +184,13 @@ jobs:
       # Starts wp-env and provisions: the bundles, the snippets synced and
       # checked in a request of their own, and the manifest's scripts.
       - name: make up
+        id: up
         run: make up
+      - name: make check-wp-env
+        if: inputs.wp-env-checks
+        run: |
+          test ! -e check-wp-env || { echo "::error::Hay un archivo o directorio llamado check-wp-env. Reserve ese nombre para el objetivo de make."; exit 1; }
+          make check-wp-env
       # CI is set, so coverage does not restart wp-env without Xdebug.
       - name: make coverage
         run: make coverage
@@ -190,7 +200,7 @@ jobs:
           path: ${{ inputs.path }}/coverage.xml
           if-no-files-found: error
           retention-days: 14
-      # A self-hosted runner keeps its containers between runs.
+      # Only a job that attempted startup can own this environment.
       - name: make down
-        if: always()
-        run: make down || true
+        if: always() && (steps.up.outcome == 'success' || steps.up.outcome == 'failure' || steps.up.outcome == 'cancelled')
+        run: make down || echo '::warning::No se ha podido parar wp-env. Revise el entorno del runner.'
