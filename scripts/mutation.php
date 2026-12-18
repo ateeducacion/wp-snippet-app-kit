@@ -291,8 +291,8 @@ const MUTANTS = array(
 		'name'   => 'un manifiesto inválido no detiene bundle',
 		'breaks' => 'R-3.2',
 		'file'   => 'src/Cli/Application.php',
-		'from'   => "return array() === \$problems ? self::packed( \$root, \$pack( \$root, \$manifest ), \$check ) : self::outcome( \$problems, '' );",
-		'to'     => 'return self::packed( $root, $pack( $root, $manifest ), $check );',
+		'from'   => "return array() === \$problems ? self::packed( \$root, \$pack( \$root, \$manifest, \$only ), \$check ) : self::outcome( \$problems, '' );",
+		'to'     => 'return self::packed( $root, $pack( $root, $manifest, $only ), $check );',
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_manifest_first' ),
 	),
 	array(

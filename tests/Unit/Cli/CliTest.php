@@ -157,6 +157,8 @@ final class CliTest extends TestCase {
 			'unknown subcommand'  => array( array( 'bundel' ), 'no se entiende «bundel».' ),
 			'unknown option'      => array( array( 'bundle', '--chek' ), 'no se entiende «bundle --chek».' ),
 			'option twice'        => array( array( 'bundle', '--check', '--check' ), 'no se entiende «bundle --check --check».' ),
+			'empty selection'     => array( array( 'bundle', '--only=' ), 'no se entiende «bundle --only=».' ),
+			'wrong subcommand'    => array( array( 'check', '--only=x' ), 'no se entiende «check --only=x».' ),
 			'option of another'   => array( array( 'check', '--check' ), 'no se entiende «check --check».' ),
 			'help with more'      => array( array( 'help', 'bundle' ), 'no se entiende «help bundle».' ),
 			'help as an option'   => array( array( '--help' ), 'no se entiende «--help».' ),
@@ -202,6 +204,7 @@ final class CliTest extends TestCase {
 		return array(
 			'bundle'         => array( array( 'bundle' ), false ),
 			'bundle --check' => array( array( 'bundle', '--check' ), false ),
+			'bundle --only'  => array( array( 'bundle', '--only=x' ), false ),
 			'check'          => array( array( 'check' ), false ),
 			'sync-snippets'  => array( array( 'sync-snippets' ), true ),
 			'check-snippets' => array( array( 'check-snippets' ), true ),
@@ -260,6 +263,24 @@ final class CliTest extends TestCase {
 			self::cli( array( 'bundle' ), $root )
 		);
 		$this->assertSame( self::files( (string) realpath( self::EJE . '/snippets' ) ), self::files( $root . '/snippets' ) );
+	}
+
+	/**
+	 * R-4.5.5: only exact, declared outputs are selectable. Nothing is
+	 * written on a mixed selection or while comparing.
+	 */
+	public function test_only(): void {
+		$root = self::eje();
+		$only = '--only=snippets/eje-app.php';
+		unlink( $root . '/snippets/eje-app.php' );
+		unlink( $root . '/assets/help/img/portada.png' );
+		$before = self::files( $root );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles: no hay un bundle con salida «./snippets/eje-app.php»\n" ), self::cli( array( 'bundle', $only, '--only=./snippets/eje-app.php' ), $root ) );
+		$this->assertSame( array( 1, '', 'snippets/eje-app.php:1' . self::STALE . "\n" ), self::cli( array( 'bundle', $only, '--check' ), $root ) );
+		$this->assertSame( $before, self::files( $root ) );
+		$this->assertSame( array( 0, "Bundle generado: snippets/eje-app.php\n", '' ), self::cli( array( 'bundle', $only, $only ), $root ) );
+		$this->assertSame( array( 0, "Los bundles están al día.\n", '' ), self::cli( array( 'bundle', '--check', $only ), $root ) );
+		$this->assertSame( 1, self::cli( array( 'bundle', '--check' ), $root )[0] );
 	}
 
 	/**
@@ -364,6 +385,7 @@ final class CliTest extends TestCase {
 		symlink( $outside, $root . '/assets/css' );
 		$before = self::files( $root );
 		$this->assertSame( array( 1, '', "assets/css:1: sale del proyecto con un enlace\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0: nombra un fichero que sale del proyecto\n" ), self::cli( array( 'bundle', '--only=snippets/eje-ayuda.php' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
 
 		$root = self::eje();
@@ -399,6 +421,7 @@ final class CliTest extends TestCase {
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"html": "assets/help/index.html"', '"html": "../' . basename( $outside ) . '"', $manifest ) );
 		$before = self::files( $root );
 		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1: nombra un fichero que sale del proyecto\n" ), self::cli( array( 'bundle' ), $root ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/1: nombra un fichero que sale del proyecto\n" ), self::cli( array( 'bundle', '--only=snippets/eje-app.php' ), $root ) );
 		$this->assertSame( $before, self::files( $root ) );
 		foreach ( self::files( $root ) as $content ) {
 			$this->assertStringNotContainsString( 'secreto', $content );
@@ -459,6 +482,7 @@ final class CliTest extends TestCase {
 		$says = self::with_outputs( $root, array( 'snippets/a.php', 'snippets/a.php', 'snippets/a.php' ) );
 		$this->assertStringContainsString( 'snippet-app.json:/bundles/1/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
 		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: repite la salida de /bundles/0/output, y un bundle taparía al otro', $says );
+		$this->assertSame( array( 1, '', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/b.php' ) ) ), self::cli( array( 'bundle', '--only=snippets/a.php' ), $root ) );
 		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: está dentro de la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d', 'snippets/d/x.php' ) ) );
 		$this->assertStringContainsString( 'snippet-app.json:/bundles/2/output: contiene la salida de /bundles/1/output, y no son dos ficheros', self::with_outputs( $root, array( 'snippets/a.php', 'snippets/d/x.php', 'snippets/d' ) ) );
 		$this->assertStringNotContainsString( 'que no es el de los bundles', self::with_outputs( $root, array( 'assets2/a.php' ) ), 'a name that only starts like a directory is not in it' );
@@ -474,6 +498,7 @@ final class CliTest extends TestCase {
 		$manifest = str_replace( '"images": "assets/help/img"', '"images": "docs/img"', $manifest );
 		file_put_contents( $root . '/snippet-app.json', str_replace( '"output": "snippets/eje-app.php"', '"output": "docs/img/x.php"', $manifest ) );
 		$this->assertStringContainsString( "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n", self::packer_says( $root ) );
+		$this->assertSame( array( 1, '', "snippet-app.json:/bundles/0/output: está dentro de un directorio del proyecto que no es el de los bundles\n" ), self::cli( array( 'bundle', '--only=docs/img/x.php' ), $root ) );
 	}
 
 	/**

@@ -74,6 +74,34 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-4.5.5: the manifest, not the selection, determines output order.
+	 */
+	public function test_only(): void {
+		$root     = (string) realpath( self::EJE );
+		$manifest = json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true, flags: JSON_THROW_ON_ERROR );
+		$this->assertIsArray( $manifest );
+		$app  = 'snippets/eje-app.php';
+		$help = 'snippets/eje-ayuda.php';
+		$this->assertSame( Packer::pack( $root, $manifest ), Packer::pack( $root, $manifest, array( $help, $app, $help ) ) );
+		$this->assertSame( array( array( $help => file_get_contents( $root . '/' . $help ) ), array() ), Packer::pack( $root, $manifest, array( $help ) ) );
+	}
+
+	/**
+	 * R-4.5.5: even an unselected output must be safe and distinct.
+	 */
+	public function test_unselected_outputs(): void {
+		$root = (string) realpath( self::EJE );
+		$json = (string) file_get_contents( $root . '/snippet-app.json' );
+		foreach ( array( 'snippets/./eje-app.php', 'snippets/eje-app.php/other', '../other.php', 'src/Eje/App.php' ) as $output ) {
+			$manifest = json_decode( str_replace( 'snippets/eje-ayuda.php', $output, $json ), true, flags: JSON_THROW_ON_ERROR );
+			$this->assertIsArray( $manifest );
+			[ , $problems ] = Packer::pack( $root, $manifest, array( 'snippets/eje-app.php' ) );
+			$this->assertCount( 1, $problems, $output );
+			$this->assertSame( '/bundles/1/output', $problems[0]->location );
+		}
+	}
+
+	/**
 	 * R-4.5.3: with diagnostics the bundle still comes back whole, and the
 	 * diagnostics of every step come together, sorted.
 	 */
