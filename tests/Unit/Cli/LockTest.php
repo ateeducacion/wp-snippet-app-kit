@@ -76,6 +76,10 @@ final class LockTest extends TestCase {
 				array( 1, '', 'snippet-app: no se puede abrir el bloqueo ' . $path . "; si no hay otro comando en marcha, borre ese fichero\n" ),
 				Application::run( array( 'bundle' ), false, $root, '', Packer::pack( ... ), TempDir::create() )
 			);
+			$this->assertSame(
+				array( 1, '', 'snippet-app: no se puede abrir el bloqueo ' . $path . "; si no hay otro comando en marcha, borre ese fichero\n" ),
+				Application::run( array( 'bundle', '--only=snippets/eje-app.php' ), false, $root, '', Packer::pack( ... ), TempDir::create() )
+			);
 			$this->assertSame( $before, TempDir::files( $root ) );
 		} finally {
 			rmdir( $path );

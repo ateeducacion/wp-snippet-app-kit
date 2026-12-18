@@ -12,6 +12,18 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- `snippet-app bundle --only=RUTA` genera solo la salida indicada. Se puede
+  repetir y combinar con `--check`. Así se prepara el aplicativo aunque
+  falten capturas de la ayuda (#72, R-4.5.5).
+
+### Corregido
+
+- El empaquetador detecta si una salida usaría como directorio un fichero
+  declarado, ocuparía un directorio necesario para otra entrada o
+  sobrescribiría un script de provisión, incluso con `--only` (#72).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía

@@ -27,7 +27,7 @@ use SnippetAppKit\Manifest\WpEnvCoherence;
  * main() prints it.
  *
  * @phpstan-type Outcome array{int, string, string}
- * @phpstan-type Pack callable(string, array<mixed>): array{array<string, string>, list<Diagnostic>}
+ * @phpstan-type Pack callable(string, array<mixed>, list<string>): array{array<string, string>, list<Diagnostic>}
  */
 final class Application {
 
@@ -39,6 +39,8 @@ final class Application {
 
 	  bundle           Genera los bundles de snippet-app.json.
 	  bundle --check   Comprueba, sin escribir, que los bundles versionados están al día.
+	                   En ambos casos, --only=RUTA limita la operación a una salida
+	                   del manifiesto. Se puede repetir para elegir varias.
 	  check            Comprueba el manifiesto, los bundles, .wp-env.json y las skills.
 	  sync-snippets    Sincroniza los snippets con Code Snippets.
 	  check-snippets   Comprueba que los snippets cargan y sobreviven al guardado.
@@ -120,11 +122,13 @@ final class Application {
 	public static function run( array $args, bool $wordpress, string $root, string $loader, callable $pack, string $skills ): array {
 		$lock = null;
 		try {
-			$lock = self::locks( $args ) ? Lock::acquire( $root ) : null;
+			$lock   = Lock::for_command( $root, $args );
+			$bundle = BundleOptions::parse( $args );
+			if ( null !== $bundle ) {
+				return self::bundle( $root, $pack, ...$bundle );
+			}
 			return match ( $args ) {
 				array( 'help' ) => array( 0, self::USAGE, '' ),
-				array( 'bundle' ) => self::bundle( $root, $pack, false ),
-				array( 'bundle', '--check' ) => self::bundle( $root, $pack, true ),
 				array( 'check' ) => self::check( $root, $pack, $skills ),
 				array( 'skills:sync' ), array( 'skills:check' ) => self::skills( $args[0], $root, $skills ),
 				array( 'sync-snippets' ), array( 'check-snippets' ) => $wordpress ? self::snippets( $args[0], $root, $loader ) : array( 2, '', "snippet-app: {$args[0]} corre dentro de WordPress; ejecútelo con wp eval-file vendor/bin/snippet-app {$args[0]}.\n" ),
@@ -142,17 +146,6 @@ final class Application {
 				Lock::release( $lock );
 			}
 		}
-	}
-
-	/**
-	 * Whether a subcommand changes files of the project, and so takes its
-	 * lock (R-2.5.4).
-	 *
-	 * @param list<string> $args The arguments.
-	 * @return bool Whether it does.
-	 */
-	private static function locks( array $args ): bool {
-		return in_array( $args[0] ?? '', array( 'bundle', 'init', 'skills:sync' ), true );
 	}
 
 	/**
@@ -176,14 +169,15 @@ final class Application {
 	/**
 	 * `bundle` and `bundle --check` (R-4.5).
 	 *
-	 * @param string $root  The project.
-	 * @param Pack   $pack  The packer.
-	 * @param bool   $check Whether to compare instead of writing.
+	 * @param string       $root  The project.
+	 * @param Pack         $pack  The packer.
+	 * @param bool         $check Whether to compare instead of writing.
+	 * @param list<string> $only  Exact outputs to build, or none for all.
 	 * @return Outcome What happened.
 	 */
-	private static function bundle( string $root, callable $pack, bool $check ): array {
+	private static function bundle( string $root, callable $pack, bool $check, array $only ): array {
 		[ $manifest, $problems ] = self::manifest( $root );
-		return array() === $problems ? self::packed( $root, $pack( $root, $manifest ), $check ) : self::outcome( $problems, '' );
+		return array() === $problems ? self::packed( $root, $pack( $root, $manifest, $only ), $check ) : self::outcome( $problems, '' );
 	}
 
 	/**
@@ -354,7 +348,7 @@ final class Application {
 	 * @return list<Diagnostic> The problems.
 	 */
 	private static function checked( string $root, array $manifest, callable $pack ): array {
-		[ $bundles, $problems ] = $pack( $root, $manifest );
+		[ $bundles, $problems ] = $pack( $root, $manifest, array() );
 		$wp_env                 = Field::object( $manifest, 'wp_env' );
 		return array_merge(
 			array() === $problems ? self::differences( $root, $bundles ) : $problems,
