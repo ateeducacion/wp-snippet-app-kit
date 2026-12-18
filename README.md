@@ -11,10 +11,10 @@
 Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
-> **Estado: 1.0.0 preparada, sin publicar.** Están los once hitos de
-> [`REQUIREMENTS.md`](REQUIREMENTS.md#17-hitos), y la entrada `1.0.0` del
-> [CHANGELOG](CHANGELOG.md) dice qué trae. Falta que quien mantiene el kit
-> cree la etiqueta `v1.0.0`; hasta entonces, `^1.0` no se puede instalar.
+> La [versión 1.0.0](https://github.com/ateeducacion/wp-snippet-app-kit/releases/tag/v1.0.0) está publicada.
+> Consulte el [CHANGELOG](CHANGELOG.md) y elija una versión que incluya las
+> funciones que necesite. La [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) explica
+> cómo probar un commit integrado mientras se prepara una nueva etiqueta.
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -65,8 +65,10 @@ Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 ## CI de un aplicativo
 
 `.github/workflows/app-ci.yml` es el CI que llama cada aplicativo. Tiene dos
-jobs, `lint` y `test`, y sus nombres son contrato: el aplicativo los marca como
-comprobaciones obligatorias, y cambiarlos sería una versión mayor.
+jobs, `lint` y `test`, cuyos nombres se conservan por compatibilidad. La
+plantilla reúne el resultado de ambos en `summary`. Exija ese resumen en
+la regla de la rama después de verificar que incluye los demás controles
+obligatorios del aplicativo.
 
 - `lint`: `composer validate`, `make lint`, `make phpmd`, `php -l` sobre el
   código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
@@ -74,16 +76,17 @@ comprobaciones obligatorias, y cambiarlos sería una versión mayor.
 - `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
   deja `coverage.xml` como artefacto `coverage`.
 
-Los dos empiezan comprobando que el kit que instaló Composer es al menos la
-versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los
-objetivos de `make`, así que un objetivo que el aplicativo redefine en
-`SNIPPET_APP_OVERRIDES` también se redefine aquí. El workflow no necesita
-secretos, y la concurrencia la pone el workflow que lo llama.
+Con una versión publicada, ambos jobs comprueban que el kit instalado por
+Composer sea al menos tan reciente como el workflow. Usan los objetivos de
+`make`, incluidas las redefiniciones de `SNIPPET_APP_OVERRIDES`. El workflow
+no necesita secretos. El aplicativo controla la concurrencia.
 
-Se llama por la etiqueta de una versión del kit, no por SHA. El repositorio del
-kit usa SHA-256, y ni zizmor ni Dependabot reconocen todavía un commit de 64
-caracteres. `.github/zizmor.yml` del aplicativo admite la etiqueta solo para
-este workflow:
+Use una etiqueta del kit en `uses:`. El repositorio emplea SHA-256 y algunas
+herramientas esperan identificadores de 40 caracteres. La plantilla de
+`.github/zizmor.yml` admite una etiqueta solo para este workflow. Para ensayar
+un commit integrado en un borrador, siga [R-10.4](REQUIREMENTS.md) y ejecute
+`make check-kit`. En ese caso Composer indica `dev-main` y los jobs omiten
+la comparación de versiones. El siguiente ejemplo usa la versión publicada.
 
 ```yaml
 jobs:
@@ -102,13 +105,10 @@ jobs:
 ## Skills de agentes
 
 `skills/` lleva las skills de terceros que comparten los aplicativos, con su
-origen y su licencia en [`skills/README.md`](skills/README.md). `snippet-app
-skills:sync` las copia en `.agents/skills/` y `.claude/skills/` sin tocar las
-del aplicativo, y `skills:check` (también en `snippet-app check`) comprueba las
-copias. `make skills-sync` y `make check-skills` son otra pareja, la de las
-skills propias: iguala `.claude/skills/` con las canónicas de
-`.agents/skills/`. `skills/README.md` explica las dos hasta que el issue #35
-las unifique.
+origen y su licencia en [`skills/README.md`](skills/README.md). `make skills-sync` llama a
+`snippet-app skills:sync`. Sustituye las copias del kit en `.agents/skills/`
+y `.claude/skills/` y copia las skills locales de la primera carpeta a la
+segunda. `make check-skills` y `snippet-app check` comprueban las copias.
 
 ## Documentación
 

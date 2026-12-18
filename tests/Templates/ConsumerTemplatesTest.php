@@ -136,6 +136,27 @@ final class ConsumerTemplatesTest extends TestCase {
 	}
 
 	/**
+	 * R-12.3: run the generated gate for every possible result of the called workflow.
+	 */
+	public function test_summary_requires_success(): void {
+		$root = self::app();
+		$yaml = (string) file_get_contents( $root . '/.github/workflows/ci.yml' );
+		$this->assertStringContainsString( 'CI: ${{ needs.ci.result }}', $yaml );
+		$this->assertSame( 1, preg_match( '/^        run: \|\n((?:          [^\n]+\n)+)/m', $yaml, $script ) );
+		foreach ( array( 'success', 'failure', 'cancelled', 'skipped', '' ) as $result ) {
+			$run = Process::run(
+				array( 'bash', '-e', '-c', $script[1] ?? '' ),
+				$root,
+				array(
+					'CI'                  => $result,
+					'GITHUB_STEP_SUMMARY' => $root . '/summary.md',
+				)
+			);
+			$this->assertSame( 'success' === $result ? 0 : 1, $run['code'], $result . $run['stderr'] );
+		}
+	}
+
+	/**
 	 * R-12.2: Dependabot looks at Composer and the actions every day, and the
 	 * kit does not wait the cooldown of the rest.
 	 */

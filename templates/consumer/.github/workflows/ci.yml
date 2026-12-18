@@ -1,12 +1,6 @@
-# CI del aplicativo: el workflow común del kit, que lanza los mismos objetivos
-# de make que se ejecutan a mano (R-10), más el resumen que exige la regla de la
-# rama.
-#
-# Se referencia por la etiqueta de una versión del kit, no por SHA (R-10.4):
-# el repositorio del kit usa SHA-256, y ni zizmor ni Dependabot reconocen
-# todavía un commit de 64 caracteres. .github/zizmor.yml lo admite solo para
-# este workflow. La versión no puede ser posterior a la que instala Composer
-# (R-10.5), y Dependabot sube las dos.
+# El kit ejecuta lint y test. El resumen comprueba el resultado de ambos.
+# Use la etiqueta del kit instalado (R-10.4). Tras actualizar la dependencia,
+# compruebe el workflow, el ZIP de Playground y los ficheros con make check-kit.
 name: CI
 
 on:
@@ -27,10 +21,8 @@ jobs:
     permissions:
       contents: read
 
-  # El único check que tiene que exigir la regla de la rama: agrega los jobs
-  # obligatorios, así la regla no los nombra uno a uno y no puede dar verde si
-  # uno falla o se queda sin ejecutar. Añada aquí los jobs propios del
-  # aplicativo, en `needs` y en el bucle.
+  # Añada cada job obligatorio a needs y env y compruebe su resultado en run.
+  # Los controles de otros workflows se exigen por separado.
   summary:
     name: summary
     if: always()
@@ -48,5 +40,4 @@ jobs:
             echo '|---|---|'
             echo "| ci | $CI |"
           } >> "$GITHUB_STEP_SUMMARY"
-          # Con más jobs, un término por cada uno: for result in "$CI" "$CHECKS"; do
           [ "$CI" = success ] || exit 1
