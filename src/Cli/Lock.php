@@ -18,6 +18,17 @@ namespace SnippetAppKit\Cli;
 final class Lock {
 
 	/**
+	 * Serializes every command that can write project files (R-2.5.4).
+	 *
+	 * @param string       $root The project.
+	 * @param list<string> $args The command and its options.
+	 * @return resource|null The lock, or null for a read-only command.
+	 */
+	public static function for_command( string $root, array $args ) {
+		return in_array( $args[0] ?? '', array( 'bundle', 'init', 'skills:sync' ), true ) ? self::acquire( $root ) : null;
+	}
+
+	/**
 	 * Takes the lock of a project, waiting for another process to release it.
 	 *
 	 * The lock is a file in the temporary directory, named after the real path

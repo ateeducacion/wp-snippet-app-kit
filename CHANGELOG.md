@@ -16,6 +16,15 @@ conviene saber antes de actualizar.
 
 - La lista opcional `check.shortcodes` del manifiesto exige que WordPress
   haya registrado esos nombres al cargar los snippets (#77, R-3.5 y R-6.9).
+- `snippet-app bundle --only=RUTA` genera solo la salida indicada. Se puede
+  repetir y combinar con `--check`. Así se prepara el aplicativo aunque
+  falten capturas de la ayuda (#72, R-4.5.5).
+
+### Corregido
+
+- El empaquetador detecta si una salida usaría como directorio un fichero
+  declarado, ocuparía un directorio necesario para otra entrada o
+  sobrescribiría un script de provisión, incluso con `--only` (#72).
 
 ## [1.0.0] - 2026-12-15
 

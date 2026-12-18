@@ -55,6 +55,16 @@ literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
 y su `CHANGELOG.md`: `bundle` falla si faltan.
 
+Para generar la aplicación antes de capturar las imágenes de la ayuda, usa
+el valor literal de `bundles[].output` del manifiesto. Por ejemplo, en el
+aplicativo de prueba se puede ejecutar
+`vendor/bin/snippet-app bundle --only=snippets/eje-app.php`.
+Con `--check` solo compara esas salidas, sin escribir. Puedes repetir
+`--only=RUTA` y cada salida se procesa una vez en el orden del manifiesto.
+Una salida desconocida, una ruta fuera del proyecto o un conflicto con otro
+bundle impiden escribir. Sin `--only`, tanto `bundle` como `bundle --check`
+procesan todas las salidas. `snippet-app check` siempre comprueba el conjunto.
+
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
