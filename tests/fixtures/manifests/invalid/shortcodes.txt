@@ -1,0 +1,11 @@
+snippet-app.json:/check/shortcodes: debe ser una lista sin repetidos
+snippet-app.json:/check/shortcodes/0: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/1: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/11: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/2: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/3: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/4: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/5: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/6: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/7: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$
+snippet-app.json:/check/shortcodes/8: debe ser una cadena que cumpla ^[^<>&/\[\]\x00-\x20=]+$

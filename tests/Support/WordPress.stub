@@ -362,6 +362,14 @@ namespace {
 	function taxonomy_exists( string $taxonomy ): bool {}
 
 	/**
+	 * Whether a shortcode is registered.
+	 *
+	 * @param string $tag Shortcode name.
+	 * @return bool Whether it is.
+	 */
+	function shortcode_exists( string $tag ): bool {}
+
+	/**
 	 * Translates a text.
 	 *
 	 * @param string $text   Text.

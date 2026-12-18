@@ -55,12 +55,29 @@ literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
 y su `CHANGELOG.md`: `bundle` falla si faltan.
 
+Para generar la aplicación antes de capturar las imágenes de la ayuda, usa
+el valor literal de `bundles[].output` del manifiesto. Por ejemplo, en el
+aplicativo de prueba se puede ejecutar
+`vendor/bin/snippet-app bundle --only=snippets/eje-app.php`.
+Con `--check` solo compara esas salidas, sin escribir. Puedes repetir
+`--only=RUTA` y cada salida se procesa una vez en el orden del manifiesto.
+Una salida desconocida, una ruta fuera del proyecto o un conflicto con otro
+bundle impiden escribir. Sin `--only`, tanto `bundle` como `bundle --check`
+procesan todas las salidas. `snippet-app check` siempre comprueba el conjunto.
+
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
 
 Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 `init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
+
+En `snippet-app.json`, `"check": { "shortcodes": ["eje_page"] }` exige que
+WordPress reconozca ese nombre con `shortcode_exists()`. Escribe el nombre
+sin corchetes. `make sync-snippets` ejecuta `check-snippets` en una petición
+nueva tras sincronizar y antes de los scripts de `provision`. El shortcode
+tiene que registrarse también en ese contexto de WP-CLI. El control de
+registro se complementa con las pruebas del aplicativo sobre lo que muestra.
 
 ## CI de un aplicativo
 
@@ -100,8 +117,8 @@ jobs:
 | `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
 | `wp-env-checks` | `boolean` | `false` | Con `true`, ejecuta `make check-wp-env` en el job `test`, después de `make up` y antes de `make coverage`. |
 
-Para aprovechar el WordPress que ya se ha provisionado, añade
-`wp-env-checks: true` a `with` y define un objetivo `.PHONY: check-wp-env`
+Para aprovechar el WordPress que ya se ha provisionado, añada
+`wp-env-checks: true` a `with` y defina un objetivo `.PHONY: check-wp-env`
 en el Makefile del aplicativo. Si el objetivo falta o devuelve un error,
 falla el job. El workflow solo recibe un booleano. Las órdenes y el orden
 entre las comprobaciones son del aplicativo. Las que usen `cli` comparten
@@ -110,11 +127,11 @@ La cobertura puede volver a llamar a `wp-env start` para activar Xdebug,
 sin repetir la provisión.
 
 En un PR desde otro repositorio se usa `ubuntu-latest` aunque se haya indicado otro
-runner. Reserva los runners propios para código de confianza y serializa
+runner. Reserve los runners propios para código de confianza y serialice
 en el llamador los jobs que compartan entorno o puertos. El workflow intenta
 `make down` al final si llegó a arrancar el entorno, también si falló el
 arranque. Avisa si no puede pararlo. Una cancelación forzada puede impedir
-ese paso. Antes de reusar un runner persistente comprueba qué contenedores
+ese paso. Antes de reutilizar un runner persistente compruebe qué contenedores
 le pertenecen y su estado.
 
 ## Skills de agentes

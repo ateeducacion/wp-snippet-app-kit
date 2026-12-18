@@ -17,6 +17,11 @@ conviene saber antes de actualizar.
 - Con `wp-env-checks: true`, `app-ci.yml` ejecuta `make check-wp-env`
   después de provisionar y antes de medir la cobertura. La opción viene
   desactivada (#74, R-10.6).
+- La lista opcional `check.shortcodes` del manifiesto exige que WordPress
+  haya registrado esos nombres al cargar los snippets (#77, R-3.5 y R-6.9).
+- `snippet-app bundle --only=RUTA` genera solo la salida indicada. Se puede
+  repetir y combinar con `--check`. Así se prepara el aplicativo aunque
+  falten capturas de la ayuda (#72, R-4.5.5).
 
 ### Cambiado
 
@@ -24,6 +29,12 @@ conviene saber antes de actualizar.
   La limpieza se intenta solo cuando se ha intentado arrancar wp-env
   y avisa si falla (#74).
 - El job `test` falla también si el fichero de cobertura está vacío (R-10.2).
+
+### Corregido
+
+- El empaquetador detecta si una salida usaría como directorio un fichero
+  declarado, ocuparía un directorio necesario para otra entrada o
+  sobrescribiría un script de provisión, incluso con `--only` (#72).
 
 ## [1.0.0] - 2026-12-15
 

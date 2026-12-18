@@ -126,14 +126,19 @@ final class CodeSnippets implements Plugin {
 	}
 
 	/**
-	 * Whether WordPress has a post type or a taxonomy registered.
+	 * Whether WordPress has a post type, taxonomy or shortcode registered.
 	 *
-	 * @param string $kind `post_types` or `taxonomies`.
+	 * @param string $kind `post_types`, `taxonomies` or `shortcodes`.
 	 * @param string $name Its name.
 	 * @return bool Whether it has.
 	 */
 	public function registered( string $kind, string $name ): bool {
-		return 'post_types' === $kind ? \post_type_exists( $name ) : \taxonomy_exists( $name );
+		return match ( $kind ) {
+			'post_types' => \post_type_exists( $name ),
+			'taxonomies' => \taxonomy_exists( $name ),
+			'shortcodes' => \shortcode_exists( $name ),
+			default => false,
+		};
 	}
 
 	/**

@@ -13,7 +13,7 @@ use SnippetAppKit\Manifest\Diagnostic;
 use SnippetAppKit\Manifest\Field;
 
 /**
- * Builds every bundle of a manifest in memory (§4).
+ * Builds the requested bundles of a manifest in memory (§4).
  *
  * The steps follow ADR-0004: read and check each unit, rewrite the kit's
  * namespace (§5, ADR-0003), guard each declaration, join the units, guard
@@ -31,23 +31,32 @@ final class Packer {
 	 *
 	 * @param string       $root     Absolute path of the project.
 	 * @param array<mixed> $manifest `snippet-app.json`, decoded to arrays and already valid.
+	 * @param list<string> $only     Exact outputs to build, or none for all (R-4.5.5).
 	 * @return array{array<string, string>, list<Diagnostic>} Each bundle by its
 	 *                                                        `output`, and the
 	 *                                                        problems, sorted.
 	 * @throws \RuntimeException If a bundle breaks a postcondition (R-4.5.4).
 	 */
-	public static function pack( string $root, array $manifest ): array {
+	public static function pack( string $root, array $manifest, array $only = array() ): array {
 		$changelog              = Field::text( $manifest, 'changelog' );
 		[ $version, $problems ] = self::version( $root, $changelog );
 		$objects                = Field::objects( $manifest, 'bundles' );
-		$bundles                = array_map( static fn ( int $i, array $bundle ): array => self::bundle( $root, $manifest, $bundle, $version, $i ), array_keys( $objects ), $objects );
-		$outputs                = array_column( $bundles, 'output' );
-		$codes                  = array_column( $bundles, 'code' );
-		$bundle_problems        = array_column( $bundles, 'problems' );
-		return array(
-			array_combine( $outputs, $codes ),
-			self::unique( array_merge( $problems, self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' ), self::outputs( $root, $outputs, self::inputs( $manifest, $objects ) ), ...$bundle_problems ) ),
-		);
+		$outputs                = array_map( static fn ( array $bundle ): string => Field::text( $bundle, 'output' ), $objects );
+		$codes                  = array();
+		foreach ( array_diff( $only, $outputs ) as $unknown ) {
+			$problems[] = new Diagnostic( 'snippet-app.json', '/bundles', 'no hay un bundle con salida «' . $unknown . '»' );
+		}
+		foreach ( $outputs as $i => $output ) {
+			if ( array() !== $only && ! in_array( $output, $only, true ) ) {
+				$problems = array_merge( $problems, self::development( $objects[ $i ], $i, Field::text( $manifest, 'namespace' ) ), BundleInputs::unselected( $root, $manifest, $objects[ $i ], $i ) );
+				continue;
+			}
+			[ $codes[ $output ], $found ] = self::bundle( $root, $manifest, $objects[ $i ], $version, $i );
+			$problems                     = array_merge( $problems, $found );
+		}
+		$guards = self::sources( array_column( $objects, 'type' ), strtoupper( Field::text( $manifest, 'prefix' ) ) . '_BUNDLE_LOADED' );
+		$paths  = self::outputs( $root, $outputs, BundleInputs::protected_paths( $manifest, $objects ) );
+		return array( $codes, self::unique( array_merge( $problems, $guards, $paths ) ) );
 	}
 
 	/**
@@ -56,9 +65,9 @@ final class Packer {
 	 * once the file system resolves it, or that is inside another output:
 	 * only one of the two would come back, and be written.
 	 *
-	 * @param string                            $root    Absolute path of the project.
-	 * @param list<string>                      $outputs `output` of each bundle, in order.
-	 * @param array{list<string>, list<string>} $inputs  The directories and files the manifest declares.
+	 * @param string                                    $root    Absolute path of the project.
+	 * @param list<string>                              $outputs `output` of each bundle, in order.
+	 * @param array{list<string>, list<string>, string} $inputs  The directories and files the manifest declares.
 	 * @return list<Diagnostic> The problems.
 	 */
 	private static function outputs( string $root, array $outputs, array $inputs ): array {
@@ -66,15 +75,16 @@ final class Packer {
 		$firsts   = array();
 		// What the manifest declares does not change from one output to the
 		// next, so it is confined once.
-		$base  = Files::confined( $root, '.' );
-		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
-		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
-		$count = count( $outputs );
+		$base     = Files::confined( $root, '.' );
+		$dirs     = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
+		$files    = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
+		$declared = array_merge( $dirs, $files, array( Files::confined( $root, $inputs[2] ) ) );
+		$count    = count( $outputs );
 		for ( $i = 0; $i < $count; $i++ ) {
 			$output   = $outputs[ $i ];
 			$path     = Files::confined( $root, $output );
 			$pointer  = Diagnostic::pointer( '', 'bundles', $i, 'output' );
-			$problems = array_merge( $problems, self::output( $path, $output, $pointer, $dirs, $files ) );
+			$problems = array_merge( $problems, self::output( $path, $output, $pointer, $dirs, $files, $declared ) );
 			if ( '' !== $path && '' !== Files::normal( $output ) ) {
 				if ( isset( $firsts[ $path ] ) ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
@@ -91,28 +101,6 @@ final class Packer {
 			}
 		}
 		return $problems;
-	}
-
-	/**
-	 * The directories and files a manifest declares, which no output may
-	 * touch.
-	 *
-	 * @param array<mixed>       $manifest The manifest.
-	 * @param list<array<mixed>> $bundles  Its bundles.
-	 * @return array{list<string>, list<string>} The directories and the files.
-	 */
-	private static function inputs( array $manifest, array $bundles ): array {
-		$dirs  = array( Field::text( $manifest, 'source' ), 'assets' );
-		$files = array( Field::text( $manifest, 'changelog' ), 'snippet-app.json', '.wp-env.json' );
-		$count = count( $bundles );
-		for ( $i = 0; $i < $count; $i++ ) {
-			if ( 'html' !== Field::text( $bundles[ $i ], 'type' ) ) {
-				continue;
-			}
-			$files[] = Field::text( $bundles[ $i ], 'html' );
-			$dirs[]  = Field::text( $bundles[ $i ], 'images' );
-		}
-		return array( $dirs, $files );
 	}
 
 	/**
@@ -148,15 +136,18 @@ final class Packer {
 	 * @param string       $pointer Where it is in the manifest.
 	 * @param list<string> $dirs    The confined directories the manifest declares, source first.
 	 * @param list<string> $files   The confined files it declares.
+	 * @param list<string> $declared All inputs, including the directory for snippets.
 	 * @return list<Diagnostic> Its problems.
 	 */
-	private static function output( string $path, string $output, string $pointer, array $dirs, array $files ): array {
+	private static function output( string $path, string $output, string $pointer, array $dirs, array $files, array $declared ): array {
 		return match ( true ) {
 			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
 			'' === Files::normal( $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
 			self::under( $path, $dirs[0] ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de source, y sobrescribiría una fuente' ) ),
 			array() !== array_filter( $dirs, static fn ( string $dir ): bool => self::under( $path, $dir ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de un directorio del proyecto que no es el de los bundles' ) ),
 			in_array( $path, $files, true ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sobrescribe un fichero del proyecto que no es un bundle' ) ),
+			array() !== array_filter( $files, static fn ( string $file ): bool => self::under( $path, $file ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'usa como directorio un fichero de entrada del proyecto' ) ),
+			array() !== array_filter( $declared, static fn ( string $input ): bool => self::under( $input, $path ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'ocupa un directorio que necesita el proyecto' ) ),
 			default => array(),
 		};
 	}
@@ -169,7 +160,7 @@ final class Packer {
 	 * @param array<mixed> $bundle   One of its `bundles`.
 	 * @param string       $version  Version from the CHANGELOG.
 	 * @param int          $i        Its index in `bundles`.
-	 * @return array{output: string, code: string, problems: list<Diagnostic>} Its `output`, the bundle and its problems.
+	 * @return array{string, list<Diagnostic>} The bundle and its problems.
 	 * @throws \RuntimeException If it has no problems and still breaks a
 	 *                           postcondition: only a bundle without problems
 	 *                           gets written.
@@ -191,9 +182,8 @@ final class Packer {
 			: self::html( $root, $bundle, $text, $space, $i );
 		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
 		return array(
-			'output'   => $output,
-			'code'     => array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code,
-			'problems' => $problems,
+			array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code,
+			$problems,
 		);
 	}
 

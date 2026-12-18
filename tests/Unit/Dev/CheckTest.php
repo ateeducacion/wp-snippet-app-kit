@@ -23,7 +23,7 @@ final class CheckTest extends TestCase {
 	 */
 	public function test_failures(): void {
 		$plugin = new FakePlugin(
-			registered: array( 'post_types:evt_event' ),
+			registered: array( 'post_types:evt_event', 'shortcodes:evt_page' ),
 			verdicts: array(
 				array( 'EVT A', '' ),
 				array( 'EVT B', '{"message":"Cannot redeclare class Evt\\\\App","line":3}' ),
@@ -41,10 +41,12 @@ final class CheckTest extends TestCase {
 					'✓ Primera pasada: clase ArrayObject',
 					'✓ Primera pasada: clase Countable',
 					'✗ Primera pasada: clase Evt\\Missing',
+					'✓ Primera pasada: shortcode evt_page',
+					'✗ Primera pasada: shortcode evt_missing',
 					'✓ EVT A',
 					'✗ EVT B: {"message":"Cannot redeclare class Evt\\\\App","line":3}',
 					'✓ EVT B',
-					'Fallan 4 comprobación(es) de las de arriba.',
+					'Fallan 5 comprobación(es) de las de arriba.',
 				),
 				true,
 			),
@@ -56,11 +58,12 @@ final class CheckTest extends TestCase {
 					'functions'  => array( 'strlen', 'evt_missing' ),
 					'taxonomies' => array( 'evt_area' ),
 					'post_types' => array( 'evt_event' ),
+					'shortcodes' => array( 'evt_page', 'evt_missing' ),
 				),
 				'evt'
 			)
 		);
-		$this->assertSame( array( 'registered(post_types:evt_event)', 'registered(taxonomies:evt_area)', 'verdicts(EVT)' ), $plugin->calls );
+		$this->assertSame( array( 'registered(post_types:evt_event)', 'registered(taxonomies:evt_area)', 'registered(shortcodes:evt_page)', 'registered(shortcodes:evt_missing)', 'verdicts(EVT)' ), $plugin->calls );
 	}
 
 	/**

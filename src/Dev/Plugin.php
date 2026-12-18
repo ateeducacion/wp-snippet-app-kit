@@ -72,9 +72,9 @@ interface Plugin {
 	public function rejected( string $error ): bool;
 
 	/**
-	 * Whether WordPress has a post type or a taxonomy registered.
+	 * Whether WordPress has a post type, taxonomy or shortcode registered.
 	 *
-	 * @param string $kind `post_types` or `taxonomies`, as in `check`.
+	 * @param string $kind `post_types`, `taxonomies` or `shortcodes`, as in `check`.
 	 * @param string $name Its name.
 	 * @return bool Whether it has.
 	 */
