@@ -15,7 +15,7 @@ jobs:
   consumer:
     permissions:
       contents: read
-    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@d0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed
     with:
       path: tests/fixtures/apps/ci
       wp-env-checks: true
@@ -38,7 +38,7 @@ jobs:
         working-directory: tests/fixtures/apps/ci
         env:
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
-          REVISION: 'd31c1deb4ebed52a5e88c09f1b371421ce058470e798dbf37f274d201887682b'
+          REVISION: 'd0bbc6b0cb1f532fc01c765050e65ad9932d7e0e1d57664a3ac95cd19c4dc5ed'
         run: |
           composer validate --no-check-publish --check-lock
           composer install --prefer-dist --no-progress --no-interaction
