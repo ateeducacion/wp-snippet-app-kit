@@ -193,7 +193,7 @@ jobs:
           make check-wp-env
       # CI is set, so coverage does not restart wp-env without Xdebug.
       - name: make coverage
-        run: make coverage
+        run: make coverage && test -s coverage.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage

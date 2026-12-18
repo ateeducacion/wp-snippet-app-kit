@@ -72,7 +72,7 @@ comprobaciones obligatorias, y cambiarlos sería una versión mayor.
   código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
   que pide el manifiesto.
 - `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
-  deja `coverage.xml` como artefacto `coverage`.
+  comprueba que `coverage.xml` tiene contenido y lo guarda como artefacto `coverage`.
 
 Los dos empiezan comprobando que el kit que instaló Composer es al menos la
 versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los

@@ -23,6 +23,7 @@ conviene saber antes de actualizar.
 - En PR de forks, ambos jobs del workflow común se ejecutan en GitHub.
   La limpieza se intenta solo cuando se ha intentado arrancar wp-env
   y avisa si falla (#74).
+- El job `test` falla también si el fichero de cobertura está vacío (R-10.2).
 
 ## [1.0.0] - 2026-12-15
 

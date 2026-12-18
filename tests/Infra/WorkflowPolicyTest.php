@@ -263,7 +263,7 @@ final class WorkflowPolicyTest extends TestCase {
 		foreach ( array( 'composer validate --no-check-publish', 'make lint', 'make phpmd', "-name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l", 'vendor/bin/snippet-app bundle --check', 'php-version: ${{ steps.manifest.outputs.php }}', '"bundles"], "output"', 'php -d display_errors=stderr -l "$bundle"' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['lint'], "lint: {$step}" );
 		}
-		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage', 'path: ${{ inputs.path }}/coverage.xml', 'if-no-files-found: error' ) as $step ) {
+		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage && test -s coverage.xml', 'path: ${{ inputs.path }}/coverage.xml', 'if-no-files-found: error' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['test'], "test: {$step}" );
 		}
 		$this->assertDoesNotMatchRegularExpression( '/- if: .*\n        uses: actions\/setup-node@/', $jobs['test'], 'Node 22 también en un runner propio (ADR-0008)' );
@@ -278,7 +278,7 @@ final class WorkflowPolicyTest extends TestCase {
 		$this->assertStringContainsString( '| `wp-env-checks` | `boolean` | `false` |', $readme );
 		$this->assertSame( 1, substr_count( $test, 'run: make up' ) );
 		$this->assertSame( 1, substr_count( $test, '          make check-wp-env' ) );
-		$this->assertMatchesRegularExpression( '/id: up\n        run: make up\n      - name: make check-wp-env\n        if: inputs.wp-env-checks\n        run: \|\n          test ! -e check-wp-env [^\n]+\n          make check-wp-env\n.*run: make coverage\n.*- name: make down\n/s', $test );
+		$this->assertMatchesRegularExpression( '/id: up\n        run: make up\n      - name: make check-wp-env\n        if: inputs.wp-env-checks\n        run: \|\n          test ! -e check-wp-env [^\n]+\n          make check-wp-env\n.*run: make coverage && test -s coverage\.xml\n.*- name: make down\n/s', $test );
 		$this->assertStringContainsString( "if: always() && (steps.up.outcome == 'success' || steps.up.outcome == 'failure' || steps.up.outcome == 'cancelled')\n        run: make down", $test );
 		$this->assertStringNotContainsString( 'continue-on-error', $test );
 		$this->assertStringContainsString( "path: tests/fixtures/apps/ci\n      wp-env-checks: true\n", self::workflows()['ci.yml'] );
