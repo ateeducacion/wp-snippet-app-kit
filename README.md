@@ -73,8 +73,9 @@ Revisa el diff, incluidos los paquetes resueltos, las licencias y los bundles.
 `make check-kit` solo comprueba. Ejecuta `snippet-app check` para el
 manifiesto, las skills y los bundles, y `composer validate` para la restricción
 y el lock. Compara el lock con el registro de instalación de Composer, la
-llamada literal al workflow y el ZIP. No consulta GitHub ni comprueba si el
-commit se ha integrado. La excepción temporal para borradores y sus pruebas
+llamada literal al workflow y el ZIP. Busca la línea `uses:` del job a
+cuatro espacios, como en la plantilla, para excluir ejemplos de los pasos
+`run:`. No consulta GitHub ni comprueba si el commit se ha integrado. La excepción temporal para borradores y sus pruebas
 están en [R-10.4](REQUIREMENTS.md) y [ADR-0021](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0021-comprobaciones-de-los-aplicativos.md).
 
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del

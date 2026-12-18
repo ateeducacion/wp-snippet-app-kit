@@ -60,14 +60,15 @@ function package( string $file, string $field ): array {
 }
 
 /**
- * The consumer template uses one literal job-level workflow call.
+ * Count literal job-level calls in the two-space consumer template.
+ * Lines in steps (including shell scripts) are nested more deeply.
  *
  * @return string The tag or full commit.
  */
 function workflow(): string {
 	$path = preg_quote( KIT . '/.github/workflows/app-ci.yml@', '~' );
 	$yaml = is_readable( WORKFLOW ) ? (string) file_get_contents( WORKFLOW ) : '';
-	if ( 1 !== preg_match_all( '~^[ \t]+uses:[ \t]+(["\']?)' . $path . '([a-zA-Z0-9.-]+)\1(?:[ \t]+#.*)?[ \t]*\r?$~m', $yaml, $matches ) ) {
+	if ( 1 !== preg_match_all( '~^    uses:[ \t]+(["\']?)' . $path . '([^"\'\s]+)\1(?:[ \t]+#.*)?[ \t]*\r?$~m', $yaml, $matches ) ) {
 		fail( WORKFLOW, 'Se espera una llamada a app-ci.yml con una referencia literal.' );
 	}
 	return $matches[2][0];

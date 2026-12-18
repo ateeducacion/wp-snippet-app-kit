@@ -67,7 +67,11 @@ final class KitReferencesTest extends TestCase {
 			yield $ref => array( array( self::WORKFLOW => str_replace( 'v1.2.0', $ref, $project[ self::WORKFLOW ] ) ) + $project, $error );
 		}
 		yield 'missing call' => array( array( self::WORKFLOW => str_replace( 'uses:', '# uses:', $project[ self::WORKFLOW ] ) ) + $project, self::WORKFLOW );
-		yield 'duplicate calls' => array( array( self::WORKFLOW => str_repeat( $project[ self::WORKFLOW ], 2 ) ) + $project, self::WORKFLOW );
+		$branch = "  probe:\n    uses: " . self::KIT . "/.github/workflows/app-ci.yml@feature/check\n";
+		yield 'second call on a branch' => array( array( self::WORKFLOW => $project[ self::WORKFLOW ] . $branch ) + $project, self::WORKFLOW );
+		$example = "jobs:\n  sample:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          cat <<EOF\n          uses: " . self::KIT . "/.github/workflows/app-ci.yml@v1.2.0\n          EOF\n";
+		yield 'example in a shell script' => array( array( self::WORKFLOW => $example ) + $project, self::WORKFLOW );
+		yield 'example with a real call' => array( array( self::WORKFLOW => $example . substr( $project[ self::WORKFLOW ], 6 ) ) + $project, '' );
 		yield 'duplicate archives' => array( array( 'blueprint.json' => str_replace( ']}', ',{"step":"unzip","zipFile":{"resource":"url","url":"https://github.com/' . self::KIT . '/archive/main.zip"}}]}', $project['blueprint.json'] ) ) + $project, 'blueprint.json' );
 		yield 'stale archive' => array( array( 'blueprint.json' => str_replace( 'v1.2.0', 'v1.1.9', $project['blueprint.json'] ) ) + $project, 'blueprint.json' );
 		yield 'invalid JSON' => array( array( 'blueprint.json' => '{' ) + $project, 'blueprint.json' );
