@@ -65,9 +65,9 @@ final class Packer {
 	 * once the file system resolves it, or that is inside another output:
 	 * only one of the two would come back, and be written.
 	 *
-	 * @param string                            $root    Absolute path of the project.
-	 * @param list<string>                      $outputs `output` of each bundle, in order.
-	 * @param array{list<string>, list<string>} $inputs  The directories and files the manifest declares.
+	 * @param string                                    $root    Absolute path of the project.
+	 * @param list<string>                              $outputs `output` of each bundle, in order.
+	 * @param array{list<string>, list<string>, string} $inputs  The directories and files the manifest declares.
 	 * @return list<Diagnostic> The problems.
 	 */
 	private static function outputs( string $root, array $outputs, array $inputs ): array {
@@ -75,15 +75,16 @@ final class Packer {
 		$firsts   = array();
 		// What the manifest declares does not change from one output to the
 		// next, so it is confined once.
-		$base  = Files::confined( $root, '.' );
-		$dirs  = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
-		$files = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
-		$count = count( $outputs );
+		$base     = Files::confined( $root, '.' );
+		$dirs     = array_map( static fn ( string $dir ): string => self::protected_dir( $root, $dir, $base ), $inputs[0] );
+		$files    = array_map( static fn ( string $file ): string => Files::confined( $root, $file ), $inputs[1] );
+		$declared = array_merge( $dirs, $files, array( Files::confined( $root, $inputs[2] ) ) );
+		$count    = count( $outputs );
 		for ( $i = 0; $i < $count; $i++ ) {
 			$output   = $outputs[ $i ];
 			$path     = Files::confined( $root, $output );
 			$pointer  = Diagnostic::pointer( '', 'bundles', $i, 'output' );
-			$problems = array_merge( $problems, self::output( $path, $output, $pointer, $dirs, $files ) );
+			$problems = array_merge( $problems, self::output( $path, $output, $pointer, $dirs, $files, $declared ) );
 			if ( '' !== $path && '' !== Files::normal( $output ) ) {
 				if ( isset( $firsts[ $path ] ) ) {
 					$problems[] = new Diagnostic( 'snippet-app.json', $pointer, 'repite la salida de ' . Diagnostic::pointer( '', 'bundles', $firsts[ $path ], 'output' ) . ', y un bundle taparía al otro' );
@@ -135,15 +136,18 @@ final class Packer {
 	 * @param string       $pointer Where it is in the manifest.
 	 * @param list<string> $dirs    The confined directories the manifest declares, source first.
 	 * @param list<string> $files   The confined files it declares.
+	 * @param list<string> $declared All inputs, including the directory for snippets.
 	 * @return list<Diagnostic> Its problems.
 	 */
-	private static function output( string $path, string $output, string $pointer, array $dirs, array $files ): array {
+	private static function output( string $path, string $output, string $pointer, array $dirs, array $files, array $declared ): array {
 		return match ( true ) {
 			'' === $path => array( new Diagnostic( 'snippet-app.json', $pointer, 'sale del proyecto, o no es una ruta relativa' ) ),
 			'' === Files::normal( $output ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'no es un fichero, sino el directorio del proyecto' ) ),
 			self::under( $path, $dirs[0] ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de source, y sobrescribiría una fuente' ) ),
 			array() !== array_filter( $dirs, static fn ( string $dir ): bool => self::under( $path, $dir ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'está dentro de un directorio del proyecto que no es el de los bundles' ) ),
 			in_array( $path, $files, true ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'sobrescribe un fichero del proyecto que no es un bundle' ) ),
+			array() !== array_filter( $files, static fn ( string $file ): bool => self::under( $path, $file ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'usa como directorio un fichero de entrada del proyecto' ) ),
+			array() !== array_filter( $declared, static fn ( string $input ): bool => self::under( $input, $path ) ) => array( new Diagnostic( 'snippet-app.json', $pointer, 'ocupa un directorio que necesita el proyecto' ) ),
 			default => array(),
 		};
 	}

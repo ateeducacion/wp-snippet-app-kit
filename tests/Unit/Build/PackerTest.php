@@ -102,6 +102,32 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-4.5.5: an output cannot take the place of a directory needed
+	 * later, even when the input does not exist yet.
+	 */
+	public function test_conflicts_with_declared_inputs(): void {
+		$root = (string) realpath( self::EJE );
+		$json = (string) file_get_contents( $root . '/snippet-app.json' );
+		$app  = 'snippets/eje-app.php';
+		$help = 'snippets/eje-ayuda.php';
+		foreach ( array(
+			array( 'assets/help/index.html', $app . '/missing.html', $app ),
+			array( 'assets/help/img', $app . '/screens', $app ),
+			array( 'assets/help/index.html', 'snippets', $app ),
+			array( 'src/Eje', $help . '/src', $help ),
+			array( 'scripts/provision.php', $app, $app ),
+			array( 'scripts/provision.php', $app . '/script.php', $app ),
+			array( 'scripts/provision.php', 'snippets', $app ),
+			array( '"dir": "snippets"', '"dir": "' . $app . '/snippets"', $app ),
+		) as [ $input, $replacement, $selected ] ) {
+			$manifest = json_decode( str_replace( $input, $replacement, $json ), true, flags: JSON_THROW_ON_ERROR );
+			$this->assertIsArray( $manifest );
+			[ , $problems ] = Packer::pack( $root, $manifest, array( $selected ) );
+			$this->assertContains( $app === $selected ? '/bundles/0/output' : '/bundles/1/output', array_column( $problems, 'location' ), $input );
+		}
+	}
+
+	/**
 	 * R-4.5.3: with diagnostics the bundle still comes back whole, and the
 	 * diagnostics of every step come together, sorted.
 	 */

@@ -23,11 +23,11 @@ final class BundleInputs {
 	 *
 	 * @param array<mixed>       $manifest The manifest.
 	 * @param list<array<mixed>> $bundles  Its bundles.
-	 * @return array{list<string>, list<string>} The directories and the files.
+	 * @return array{list<string>, list<string>, string} Protected directories, files and the writable snippets directory.
 	 */
 	public static function protected_paths( array $manifest, array $bundles ): array {
 		$dirs  = array( Field::text( $manifest, 'source' ), 'assets' );
-		$files = array( Field::text( $manifest, 'changelog' ), 'snippet-app.json', '.wp-env.json' );
+		$files = array( Field::text( $manifest, 'changelog' ), 'snippet-app.json', '.wp-env.json', ...Field::texts( $manifest, 'provision', array() ) );
 		$count = count( $bundles );
 		for ( $i = 0; $i < $count; $i++ ) {
 			if ( 'html' !== Field::text( $bundles[ $i ], 'type' ) ) {
@@ -36,7 +36,8 @@ final class BundleInputs {
 			$files[] = Field::text( $bundles[ $i ], 'html' );
 			$dirs[]  = Field::text( $bundles[ $i ], 'images' );
 		}
-		return array( $dirs, $files );
+		$snippets = Field::optional( $manifest, 'snippets' );
+		return array( $dirs, $files, null === $snippets ? '.' : Field::text( $snippets, 'dir' ) );
 	}
 
 	/**
