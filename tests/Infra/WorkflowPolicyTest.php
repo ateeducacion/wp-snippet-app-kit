@@ -207,8 +207,8 @@ final class WorkflowPolicyTest extends TestCase {
 	public function test_consumers(): void {
 		$ci  = self::workflows()['ci.yml'] ?? '';
 		$job = self::jobs( $ci )['consumers'] ?? '';
-		$this->assertStringContainsString( 'app: [eventos, formacion, procedimientos, psicologia-educativa, privado]', $job );
-		foreach ( array( 'eventos', 'formacion', 'procedimientos', 'psicologia-educativa' ) as $app ) {
+		$this->assertStringContainsString( 'app: [dotaciones, eventos, formacion, procedimientos, psicologia-educativa, privado]', $job );
+		foreach ( array( 'dotaciones', 'eventos', 'formacion', 'procedimientos', 'psicologia-educativa' ) as $app ) {
 			$this->assertFileExists( __DIR__ . "/../fixtures/consumers/{$app}/snippet-app.json", "consumers: {$app} sin manifiesto de reserva" );
 		}
 		foreach ( array( "format('ateeducacion/wp-{0}', matrix.app)", 'ref: main', 'composer config platform.php 8.3.0', '\'{"type": "path", "url": "../kit"', 'cmp -s', '[ "$migrated" = no ] || [ "$code" = 0 ]', 'GITHUB_STEP_SUMMARY' ) as $step ) {

@@ -183,8 +183,12 @@ Un diff de espacios no demuestra por sí solo el comportamiento.
 Los `expected.diff` de `tests/fixtures/consumers/` corresponden a revisiones
 concretas. En el piloto la descripción pasó a indicar `make bundle` y hubo
 dos cambios de espacios. En [Formación](https://github.com/ateeducacion/wp-formacion/pull/136)
-la ayuda HTML con sus imágenes coincidió byte a byte. En ambos casos hay
-que probar también la activación, el guardado y una segunda sincronización.
+la ayuda HTML con sus imágenes coincidió byte a byte. La [comparación de
+Dotaciones](../tests/fixtures/consumers/dotaciones/expected.diff) conserva
+la descripción del commit de origen y declara siete espacios finales y una
+línea en blanco eliminados. Si cambia la descripción para explicar el nuevo
+proceso de generación, compruebe esa diferencia aparte. Pruebe también la
+activación, el guardado y una segunda sincronización.
 
 Genere dos veces, compare las sumas de cada salida y ejecute
 `vendor/bin/snippet-app bundle --check`. Si el aplicativo prepara sus propias
