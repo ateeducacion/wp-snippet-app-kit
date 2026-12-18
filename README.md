@@ -65,10 +65,6 @@ Una salida desconocida, una ruta fuera del proyecto o un conflicto con otro
 bundle impiden escribir. Sin `--only`, tanto `bundle` como `bundle --check`
 procesan todas las salidas. `snippet-app check` siempre comprueba el conjunto.
 
-Dependabot revisa a diario Composer y las acciones. Una versión de parche del
-kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
-demás se revisa a mano.
-
 Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 `init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
 
@@ -78,6 +74,36 @@ sin corchetes. `make sync-snippets` ejecuta `check-snippets` en una petición
 nueva tras sincronizar y antes de los scripts de `provision`. El shortcode
 tiene que registrarse también en ese contexto de WP-CLI. El control de
 registro se complementa con las pruebas del aplicativo sobre lo que muestra.
+
+## Actualizar el kit
+
+Actualice el kit en un solo PR. Ajuste `require-dev` si la nueva versión
+queda fuera del intervalo y ejecute
+`composer update ateeducacion/wp-snippet-app-kit`. Versione `composer.lock`.
+En `.github/workflows/ci.yml`, la línea `uses:` que llama a `app-ci.yml`
+admite la etiqueta del lock o una anterior de la misma versión mayor.
+Si necesita una entrada nueva del workflow, actualice también esa etiqueta.
+
+Si hay `blueprint.json`, el paso `unzip` del kit usa el ZIP de la etiqueta
+del lock, por ejemplo
+`https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip`.
+Después ejecute `make skills-sync`, `make bundle` y `make check-kit`.
+Revise el diff, incluidos los paquetes resueltos, las licencias y los bundles.
+
+Con las dependencias instaladas, `make check-kit` comprueba los ficheros sin
+regenerarlos. Ejecuta `snippet-app check` para el
+manifiesto, las skills y los bundles, y `composer validate` para la restricción
+y el lock. Compara el lock con el registro de instalación de Composer, la
+llamada literal al workflow y el ZIP. Busca la línea `uses:` del job a
+cuatro espacios, como en la plantilla, para excluir ejemplos de los pasos
+`run:`. No consulta GitHub ni comprueba si el commit se ha integrado.
+La excepción temporal para borradores y sus pruebas están en [R-10.4](REQUIREMENTS.md) y [ADR-0021](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0021-comprobaciones-de-los-aplicativos.md).
+
+La plantilla configura a Dependabot para revisar a diario Composer y las
+acciones. El workflow solicita la fusión automática de los parches del kit.
+Dependabot no actualiza la URL del ZIP ni los ficheros generados. Incluya
+`make check-kit` entre las comprobaciones obligatorias para detectar una
+actualización parcial.
 
 ## CI de un aplicativo
 

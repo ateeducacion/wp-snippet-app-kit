@@ -14,6 +14,9 @@ conviene saber antes de actualizar.
 
 ### Añadido
 
+- `make check-kit` comprueba la dependencia de Composer, el lock, la
+  instalación, la llamada a `app-ci.yml`, el ZIP del blueprint, las skills
+  y los bundles antes de aceptar una actualización (#75, R-8.6).
 - Con `PLUGIN_CHECK_SLUG` antes del `include`, `make check-plugin` instala
   Plugin Check en wp-env, analiza los PHP de los snippets y retira el
   envoltorio temporal. Un error de ejecución, un informe desconocido o

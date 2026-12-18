@@ -217,6 +217,12 @@ check-bundles: ## Comprueba el manifiesto, que los bundles están al día y .wp-
 	$(SNIPPET_APP) check
 endif
 
+ifeq ($(filter check-kit,$(SNIPPET_APP_OVERRIDES)),)
+check-kit: check-bundles ## Comprueba las referencias al kit, las skills y los bundles
+	composer validate --no-check-publish --check-lock
+	php vendor/ateeducacion/wp-snippet-app-kit/scripts/check-kit.php
+endif
+
 ifeq ($(filter check,$(SNIPPET_APP_OVERRIDES)),)
 check: lint phpmd check-bundles $(SNIPPET_APP_CHECK) test ## Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests
 endif
@@ -251,4 +257,4 @@ check-skills: ## Comprueba que las copias de las skills son las canónicas
 	@$(SNIPPET_APP) skills:check
 endif
 
-.PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check playground skills-sync check-skills
+.PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check-kit check playground skills-sync check-skills

@@ -747,7 +747,7 @@ de desarrollo de Composer, su lock y la instalación, la referencia a
 anterior de la misma versión mayor sigue siendo válido (R-10.5). El
 blueprint **DEBE** cargar el kit del lock. La comprobación **DEBE** incluir
 las skills y los bundles sin regenerarlos.
-*Prueba:* `tests/Make/CommonMkTest.php`.
+*Prueba:* `tests/Make/CommonMkTest.php` y `tests/Make/KitReferencesTest.php`.
 
 ---
 

@@ -99,6 +99,7 @@ final class CommonMkTest extends TestCase {
 		'fix'                  => 'Corrige automáticamente el estilo del código con PHPCBF',
 		'phpmd'                => 'Ejecuta PHP Mess Detector con las reglas de phpmd.xml',
 		'check-bundles'        => 'Comprueba el manifiesto, que los bundles están al día y .wp-env.json',
+		'check-kit'            => 'Comprueba las referencias al kit, las skills y los bundles',
 		'check'                => 'Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests',
 		'playground'           => 'Arranca WordPress Playground local (sin Docker) con el repo montado',
 		'skills-sync'          => 'Sincroniza las skills del kit y las canónicas del aplicativo',
@@ -180,6 +181,10 @@ final class CommonMkTest extends TestCase {
 			array( array( 'lint' ), self::lines( './vendor/bin/phpcs' ) ),
 			array( array( 'fix' ), self::lines( './vendor/bin/phpcbf || [ $? -eq 1 ]' ) ),
 			array( array( 'check-bundles' ), self::lines( 'vendor/bin/snippet-app check' ) ),
+			array(
+				array( 'check-kit' ),
+				self::lines( 'vendor/bin/snippet-app check', 'composer validate --no-check-publish --check-lock', 'php vendor/ateeducacion/wp-snippet-app-kit/scripts/check-kit.php' ),
+			),
 			array(
 				array( 'sync-snippets' ),
 				self::lines( 'echo "Sincronizando snippets..."', $wp . ' eval-file vendor/bin/snippet-app sync-snippets', $wp . ' eval-file vendor/bin/snippet-app check-snippets' ),
