@@ -94,8 +94,9 @@ que las tres fuentes permiten fijar el **mismo commit ya integrado** en
 
 Si ha copiado el workflow de `init`, sustituya la etiqueta que escribe por
 el SHA verificado. Compruebe la descarga del ZIP y el SHA del workflow que
-registró la ejecución. Un `dev-main` sin commit, una rama de trabajo y un repositorio
-Composer de tipo `path` dejan la prueba sin una referencia reproducible.
+registró la ejecución. Un `dev-main` sin commit, una rama de trabajo y un
+repositorio Composer de tipo `path` dejan la prueba sin una referencia
+reproducible.
 Si falla alguna de las tres vías, conserve el código local y detalle qué
 versión hace falta. Al publicarse la versión, vuelva a las etiquetas
 siguiendo el paso 8.
@@ -155,12 +156,12 @@ petición de WordPress. Así se comprueba lo que se acaba de activar, después
 de `init`, antes de ejecutar los scripts de `provision`. Un registro ausente
 debe detener la cadena.
 
-El repositorio del kit guarda un manifiesto de cada aplicativo público en
+Los manifiestos de prueba de los aplicativos públicos están en
 `tests/fixtures/consumers/<aplicativo>/snippet-app.json` (el del piloto, en
 `psicologia-educativa/`). No están en `vendor/`, porque el zip de una versión
-no lleva `tests/`. Sirven de punto de partida, pero se hicieron solo para
-generar el bundle: llevan `provision`
-vacío y la descripción antigua del bundle. En el piloto, `provision` quedó con
+no lleva `tests/`. Sirven de punto de partida para generar los bundles.
+Tienen `provision` vacío y conservan la descripción de la revisión original.
+En el piloto, `provision` quedó con
 `scripts/provision-roles.php` y `scripts/seed-demo.php`, los dos pasos que su
 `make provision` hacía después de los snippets. La descripción dejó de pedir
 `php build/pack-snippet.php` y pasó a decir `make bundle`.
@@ -530,3 +531,18 @@ el estado sin confirmar.
 
 Anote en el PR el ajuste propuesto y quién puede aplicarlo. Una plantilla
 de CI no cambia la protección del repositorio.
+
+### Qué comprueba después el kit
+
+En el repositorio del kit, revise el job `consumers` de
+[`ci.yml`](../.github/workflows/ci.yml) y su resumen (R-14.3). El job lee
+el `main` de cada aplicativo. Mientras el manifiesto solo exista en el PR,
+la prueba del kit usa el de reserva si lo hay y el resultado es informativo.
+Cuando `snippet-app.json` llegue a `main`, el job detectará la migración y
+exigirá que se puedan generar los bundles con el kit del checkout. Una
+diferencia de bytes se informa por separado. El PR del aplicativo debe seguir
+comprobando sus propios bundles con la versión instalada.
+
+Si un consumidor requiere acceso privado, la falta del token de lectura se
+refleja en el resumen. Una ejecución sin ese acceso no demuestra que se haya
+probado el aplicativo. Mantenga el código y los datos en su repositorio.

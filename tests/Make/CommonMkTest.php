@@ -92,12 +92,14 @@ final class CommonMkTest extends TestCase {
 		'provision'            => 'Provisiona: idioma, bundles, snippets y los scripts de provision',
 		'sync-snippets'        => 'Sincroniza los snippets con Code Snippets y comprueba que sobreviven',
 		'check-snippets'       => 'Comprueba que los snippets cargan y sobreviven al guardado',
+		'check-plugin'         => '',
 		'test'                 => 'Ejecuta los tests de PHPUnit (admite FILE=... y FILTER=...)',
 		'coverage'             => 'Mide la cobertura del código del aplicativo (reinicia wp-env con Xdebug)',
 		'lint'                 => 'Comprueba el estilo del código con PHPCS',
 		'fix'                  => 'Corrige automáticamente el estilo del código con PHPCBF',
 		'phpmd'                => 'Ejecuta PHP Mess Detector con las reglas de phpmd.xml',
 		'check-bundles'        => 'Comprueba el manifiesto, que los bundles están al día y .wp-env.json',
+		'check-kit'            => 'Comprueba las referencias al kit, las skills y los bundles',
 		'check'                => 'Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests',
 		'playground'           => 'Arranca WordPress Playground local (sin Docker) con el repo montado',
 		'skills-sync'          => 'Sincroniza las skills del kit y las canónicas del aplicativo',
@@ -179,6 +181,10 @@ final class CommonMkTest extends TestCase {
 			array( array( 'lint' ), self::lines( './vendor/bin/phpcs' ) ),
 			array( array( 'fix' ), self::lines( './vendor/bin/phpcbf || [ $? -eq 1 ]' ) ),
 			array( array( 'check-bundles' ), self::lines( 'vendor/bin/snippet-app check' ) ),
+			array(
+				array( 'check-kit' ),
+				self::lines( 'vendor/bin/snippet-app check', 'composer validate --no-check-publish --check-lock', 'php vendor/ateeducacion/wp-snippet-app-kit/scripts/check-kit.php' ),
+			),
 			array(
 				array( 'sync-snippets' ),
 				self::lines( 'echo "Sincronizando snippets..."', $wp . ' eval-file vendor/bin/snippet-app sync-snippets', $wp . ' eval-file vendor/bin/snippet-app check-snippets' ),
@@ -292,6 +298,21 @@ final class CommonMkTest extends TestCase {
 		TempDir::write( $root . '/snippet-app.json', '{"wp_env": {"mount": "wp #content/$HOME eje dev", "port": 8798, "tests_port": 8799}, "source": "src/Eje#x$y"}' );
 		$this->assertStringContainsString( '--env-cwd="wp #content/$HOME eje dev"', self::make( $root, array(), '-n', 'test' )[1] );
 		$this->assertStringContainsString( '--coverage-filter "src/Eje#x$y"', self::make( $root, array(), '-n', 'coverage' )[1] );
+	}
+
+	/**
+	 * R-8.5: opt in before the include. A failed wp-env is fatal.
+	 */
+	public function test_plugin_check(): void {
+		$root = self::project( self::include_line() );
+		$this->assertNotSame( 0, self::make( $root, array(), '-n', 'check-plugin' )[0] );
+		$root           = self::project( "PLUGIN_CHECK_SLUG = eje\n" . self::include_line() );
+		$args           = array( 'check-plugin', 'WP_ENV=wp-env', 'SNIPPET_APP=snippet-app' );
+		[ $code, $out ] = self::make( $root, array(), ...$args );
+		$this->assertSame( 0, $code );
+		$this->assertStringContainsString( "[snippet-app] bundle\n[wp-env] run cli sh wp-content/eje-dev/vendor/ateeducacion/wp-snippet-app-kit/make/check-plugin.sh wp-content/eje-dev eje 0", $out );
+		$this->assertStringContainsString( 'eje 1 https://example.test/subsite', self::make( $root, array(), ...array_merge( $args, array( 'PLUGIN_CHECK_IGNORE_WARNINGS=1', 'APP_URL=https://example.test/subsite' ) ) )[1] );
+		$this->assertNotSame( 0, self::make( $root, array( 'FAIL' => 'check-plugin.sh' ), ...$args )[0] );
 	}
 
 	/**

@@ -144,6 +144,18 @@ check-snippets: start-if-not-running ## Comprueba que los snippets cargan y sobr
 	@$(snippet_app_wp) check-snippets
 endif
 
+# Opt in before the include. A consumer that already defines check-plugin
+# after the include keeps its own recipe (R-8.5).
+ifneq ($(strip $(PLUGIN_CHECK_SLUG)),)
+PLUGIN_CHECK_IGNORE_WARNINGS ?= 0
+snippet_app_quote = '$(subst ','"'"',$(1))'
+.PHONY: check-plugin
+ifeq ($(filter check-plugin,$(SNIPPET_APP_OVERRIDES)),)
+check-plugin: start-if-not-running bundle
+	@$(WP_ENV) run cli sh $(call snippet_app_quote,$(APP_MOUNT)/vendor/ateeducacion/wp-snippet-app-kit/make/check-plugin.sh) $(call snippet_app_quote,$(APP_MOUNT)) $(call snippet_app_quote,$(PLUGIN_CHECK_SLUG)) $(call snippet_app_quote,$(PLUGIN_CHECK_IGNORE_WARNINGS)) $(call snippet_app_quote,$(APP_URL))
+endif
+endif
+
 # ─── Tests ────────────────────────────────────────────────────────────────────
 
 # PHPUnit does not load a loose file whose name is not its class, so FILE=
@@ -205,6 +217,12 @@ check-bundles: ## Comprueba el manifiesto, que los bundles están al día y .wp-
 	$(SNIPPET_APP) check
 endif
 
+ifeq ($(filter check-kit,$(SNIPPET_APP_OVERRIDES)),)
+check-kit: check-bundles ## Comprueba las referencias al kit, las skills y los bundles
+	composer validate --no-check-publish --check-lock
+	php vendor/ateeducacion/wp-snippet-app-kit/scripts/check-kit.php
+endif
+
 ifeq ($(filter check,$(SNIPPET_APP_OVERRIDES)),)
 check: lint phpmd check-bundles $(SNIPPET_APP_CHECK) test ## Ejecuta lint, phpmd, check-bundles, las comprobaciones del aplicativo y los tests
 endif
@@ -239,4 +257,4 @@ check-skills: ## Comprueba que las copias de las skills son las canónicas
 	@$(SNIPPET_APP) skills:check
 endif
 
-.PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check playground skills-sync check-skills
+.PHONY: help install bundle check-docker start-if-not-running up-info up down provision sync-snippets check-snippets test coverage lint fix phpmd check-bundles check-kit check playground skills-sync check-skills
