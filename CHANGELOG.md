@@ -12,6 +12,15 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+### Añadido
+
+- La plantilla de CI que escribe `init` incorpora un job `summary` que exige
+  el éxito del workflow común. La guía de migración explica cómo incluir
+  los controles propios, comprobar los artefactos, actualizar el kit y
+  configurar la regla de la rama (#71, R-12.3).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía

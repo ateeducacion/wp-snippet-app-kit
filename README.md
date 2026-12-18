@@ -12,9 +12,9 @@ Base de desarrollo compartida para los aplicativos de WordPress que se
 despliegan solo con [Code Snippets](https://wordpress.org/plugins/code-snippets/).
 
 > La [versión 1.0.0](https://github.com/ateeducacion/wp-snippet-app-kit/releases/tag/v1.0.0) está publicada.
-> Consulte el [CHANGELOG](CHANGELOG.md) y elija una versión que incluya las
-> funciones que necesite. La [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) explica
-> cómo probar un commit integrado mientras se prepara una nueva etiqueta.
+> Para usar las [novedades de 1.1.0](CHANGELOG.md), compruebe primero si
+> ya existe la etiqueta. La [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md)
+> explica cómo probar un commit integrado mientras se prepara la publicación.
 
 Es un paquete de Composer de desarrollo (`require-dev`), no un plugin. Sustituye
 el andamiaje que hoy se copia de un aplicativo a otro:
@@ -46,10 +46,13 @@ vendor/bin/snippet-app init --name="Mi aplicativo" --slug=mi-aplicativo --prefix
 Escribe `snippet-app.json`, el `Makefile`, `.github/dependabot.yml`,
 `.github/zizmor.yml` y los workflows `ci.yml` y `dependabot-auto-merge.yml`. No
 sobrescribe nada: si alguno existe, no escribe ninguno y los nombra. `ci.yml`
-llama al workflow común por la etiqueta de esta versión del kit. Falta escribir
-`.wp-env.json`, que monte el
-repositorio donde dice `wp_env.mount` con los dos puertos del manifiesto, y
-copiar las skills con `vendor/bin/snippet-app skills:sync`. Falta también el
+llama al workflow común por la etiqueta de esta versión del kit. Si está
+probando un commit anterior a la publicación, sustituya esa etiqueta en el
+borrador por el SHA verificado según la [guía de migración](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md#2-instalar-el-kit).
+
+Falta escribir `.wp-env.json`, que monte el repositorio donde dice
+`wp_env.mount` con los dos puertos del manifiesto, y copiar las skills con
+`vendor/bin/snippet-app skills:sync`. Falta también el
 código del aplicativo en `source`, con un `load-order.php` que sea la lista
 literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),

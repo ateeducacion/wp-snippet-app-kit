@@ -14,9 +14,9 @@ lo aprendido en los otros cinco consumidores.
 > **Elija la referencia antes de empezar.** La etiqueta `v1.0.0` permite
 > migrar el empaquetado y la sincronización. La selección de salidas, los
 > shortcodes del manifiesto, `wp-env-checks`, `check-plugin` y `check-kit`
-> pertenecen a la revisión posterior. Compruebe que la versión elegida los
-> incluye antes de retirar los equivalentes locales. El paso 2 explica cómo
-> ensayar una revisión integrada mientras falta su etiqueta.
+> se incorporan en el código de `1.1.0`. Verifique que la etiqueta existe
+> antes de usarla. El paso 2 explica cómo ensayar una revisión integrada
+> mientras falta su etiqueta.
 
 ## 0. Registrar el punto de partida
 
@@ -92,8 +92,9 @@ que las tres fuentes permiten fijar el **mismo commit ya integrado** en
 | `app-ci.yml` | `@vX.Y.Z` compatible | `@<SHA>` literal |
 | ZIP de Playground, si existe | `/archive/refs/tags/vX.Y.Z.zip` del lock | `/archive/<SHA>.zip` |
 
-Verifique la descarga del ZIP y el SHA del workflow que registró la
-ejecución. Un `dev-main` sin commit, una rama de trabajo y un repositorio
+Si ha copiado el workflow de `init`, sustituya la etiqueta que escribe por
+el SHA verificado. Compruebe la descarga del ZIP y el SHA del workflow que
+registró la ejecución. Un `dev-main` sin commit, una rama de trabajo y un repositorio
 Composer de tipo `path` dejan la prueba sin una referencia reproducible.
 Si falla alguna de las tres vías, conserve el código local y detalle qué
 versión hace falta. Al publicarse la versión, vuelva a las etiquetas
