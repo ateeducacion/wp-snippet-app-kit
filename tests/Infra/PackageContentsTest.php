@@ -46,6 +46,8 @@ final class PackageContentsTest extends TestCase {
 		$this->assertSame( array(), array_intersect( array( 'tests', 'docs', '.github', 'AGENTS.md', 'CLAUDE.md', '.claude' ), $top ) );
 		$this->assertContains( 'templates/consumer/.github/workflows/ci.yml', $paths );
 		$this->assertContains( 'bin/snippet-app', $paths );
+		$this->assertContains( 'make/check-plugin.sh', $paths );
+		$this->assertContains( 'scripts/check-plugin-report.php', $paths );
 	}
 
 	/**
