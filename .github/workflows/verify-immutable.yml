@@ -1,0 +1,50 @@
+# Temporary consumer validation, never called by the release workflow.
+name: Immutable kit reference
+
+on:
+  push:
+    branches: [feature/verify-immutable-kit]
+
+permissions: {}
+
+concurrency:
+  group: verify-immutable-kit
+  cancel-in-progress: false
+
+jobs:
+  consumer:
+    permissions:
+      contents: read
+    uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@5bbc9d61d7a3da99d76ba7b36a1da5de1c6a2015f5cb1e3c6e70211d3746d0de
+    with:
+      path: tests/fixtures/apps/ci
+
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - name: Comparar la instalación limpia de Composer y el ZIP del blueprint
+        working-directory: tests/fixtures/apps/ci
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+          REVISION: '5bbc9d61d7a3da99d76ba7b36a1da5de1c6a2015f5cb1e3c6e70211d3746d0de'
+        run: |
+          composer validate --no-check-publish --check-lock
+          composer install --prefer-dist --no-progress --no-interaction
+          php -r 'require "vendor/autoload.php"; exit( getenv("REVISION") === Composer\InstalledVersions::getReference("ateeducacion/wp-snippet-app-kit") ? 0 : 1 );'
+          curl -fsSL "https://github.com/ateeducacion/wp-snippet-app-kit/archive/$REVISION.zip" -o "$RUNNER_TEMP/kit.zip"
+          unzip -q "$RUNNER_TEMP/kit.zip" -d "$RUNNER_TEMP/kit"
+          for file in make/common.mk src/Dev/load.php src/Build/Packer.php; do
+            cmp "vendor/ateeducacion/wp-snippet-app-kit/$file" "$RUNNER_TEMP/kit/wp-snippet-app-kit-$REVISION/$file"
+          done
+          vendor/bin/snippet-app bundle --check
