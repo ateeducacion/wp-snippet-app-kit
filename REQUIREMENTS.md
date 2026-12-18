@@ -10,11 +10,8 @@ no lleva uno de ellos es contexto o definición. Cada
 requisito tiene un identificador estable `R-x.y.z` y cita, tras *Prueba*, el
 test que falla si se incumple.
 
-Ningún test existe todavía: este fichero llega antes que el código. Las rutas
-citadas son las que creará el hito de la §17 que corresponda, y
-`tests/pending-requirements.list` lista los requisitos cuyo test aún no existe
-(R-16.4). Ese fichero solo puede encoger y tiene que estar vacío para publicar
-`v1.0.0`.
+Las pruebas citadas se comprueban en CI (R-16.4). Los hitos de la §17
+terminaron con `tests/pending-requirements.list` vacío en `v1.0.0`.
 
 El razonamiento de las decisiones está en las ADR de [`docs/adr/`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/registro.md),
 y los hechos de partida, en el [inventario de los empaquetadores](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/inventario-empaquetadores.md).
@@ -210,7 +207,7 @@ dan el mismo veredicto sobre el corpus `tests/fixtures/manifests/`.
 | `bundles[]` | Cada bundle: `type` (`src` o `html`), `output`, cabecera (`name`, `description`, `scope`, `priority`) y los campos de su tipo (R-4.6). Los textos de la cabecera no admiten `*/` ni saltos de línea. |
 | `wp_env.mount`, `wp_env.port`, `wp_env.tests_port` | Montaje del repositorio en wp-env y puertos. |
 | `provision[]` | Scripts que se ejecutan con `wp eval-file` al aprovisionar, en orden. |
-| `check` | Qué debe existir tras cargar los snippets: `post_types`, `taxonomies`, `functions`, `constants`, `classes`. |
+| `check` | Qué debe existir tras cargar los snippets: `post_types`, `taxonomies`, `functions`, `constants`, `classes` y `shortcodes`. Esta última lista opcional contiene nombres válidos para `add_shortcode()`. |
 
 *Prueba:* `tests/Unit/Manifest/ManifestValidatorTest.php` y el corpus de
 `tests/fixtures/manifests/`.
@@ -423,6 +420,17 @@ que no hay código de `src/Build/`, `src/Dev/`, `src/Manifest/` ni `src/Cli/`
 (R-2.3.2). Si una postcondición falla, **DEBE** salir con `3`.
 *Prueba:* `tests/Unit/Build/PostconditionTest.php`.
 
+**R-4.5.5** Cada `--only=RUTA` de `bundle` selecciona un `output` literal
+del manifiesto. Sin selección se procesan todos. Con selección **DEBE**
+generar o, con `--check`, comparar solo los elegidos, una vez cada uno en
+orden de manifiesto. **DEBE** validar el manifiesto entero, incluidas las
+guardas, el confinamiento y los conflictos entre todas las salidas y entradas
+declaradas. Una ruta desconocida **DEBE** dar un diagnóstico sin escribir.
+**NO DEBE** necesitar los recursos exclusivos de otro bundle ni modificar su
+salida. Se conservan el bloqueo, los temporales, `php -l` y la vuelta atrás
+(R-2.5.4, R-4.5.1).
+*Prueba:* `tests/Unit/Build/PackerTest.php` y `tests/Cli/CliProcessTest.php`.
+
 ### 4.6 Tipos de bundle
 
 **R-4.6.1** `bundles[].type` **DEBE** ser `src` (unidades de `source`, R-4.1 a
@@ -623,7 +631,8 @@ por separado: un error en uno no deshace los que ya se guardaron.
 
 **R-6.9** Tras sincronizar **DEBE** comprobarse que los snippets sobreviven al
 guardado: primero lo que exige `check` del manifiesto (tipos de contenido,
-taxonomías, funciones, constantes y clases) y después `test_snippet_code()`
+taxonomías, funciones, constantes, clases y shortcodes registrados según
+`shortcode_exists()`) y después `test_snippet_code()`
 sobre cada snippet cuyo nombre empieza por el prefijo en mayúsculas. Es lo que
 hoy hace `scripts/snippet-check.php`. Lo hace `check-snippets`, que **DEBE**
 correr en una petición distinta de la que sincronizó: la primera pasada mira lo
@@ -659,7 +668,7 @@ prueban los tests en proceso.
 
 | Subcomando | Dónde corre | Qué hace |
 |---|---|---|
-| `bundle [--check]` | anfitrión | Genera todos los bundles del manifiesto; con `--check`, compara sin escribir (R-4.5.2). |
+| `bundle [--check] [--only=RUTA]…` | anfitrión | Genera los bundles seleccionados o todos por defecto. Con `--check`, compara sin escribir (R-4.5.2 y R-4.5.5). |
 | `check` | anfitrión | Manifiesto válido, bundles al día, `.wp-env.json` coherente (R-3.7) y `skills:check`. |
 | `sync-snippets` | WordPress | Sincroniza (§6). |
 | `check-snippets` | WordPress | Comprueba que los snippets cargan y sobreviven al guardado (R-6.9). |
@@ -720,6 +729,25 @@ regla que rehace `common.mk` con `composer install`.
 pasarse con `APP_URL=`, que se convierte en `--url=` para WP-CLI.
 *Prueba:* `tests/Make/CommonMkTest.php`.
 
+**R-8.5** Un aplicativo **PUEDE** optar por `make check-plugin`. El kit
+**DEBE** preparar Plugin Check y un envoltorio temporal para los snippets en
+wp-env, ejecutar una sola comprobación y limpiar lo que creó aunque falle.
+Solo cuenta la salida estándar del comando. Con estado cero se admite una
+línea de éxito de WP-CLI o un informe CTRF de Plugin Check con contadores
+coherentes y hallazgos de severidad conocida. Los errores y avisos bloquean
+por defecto. Un aplicativo que ya excluye avisos **PUEDE** conservar esa
+política al invocar Plugin Check. Un fallo de ejecución o un informe ausente,
+ilegible, vacío o no reconocido **DEBE** hacer fallar el objetivo.
+*Prueba:* `tests/Make/CommonMkTest.php` y el job `app-ci` de `ci.yml`.
+
+**R-8.6** `make check-kit` **DEBE** comprobar la coherencia de la dependencia
+de desarrollo de Composer, su lock y la instalación, la referencia a
+`app-ci.yml` y el archivo del kit que use el blueprint remoto. Un workflow
+anterior de la misma versión mayor sigue siendo válido (R-10.5). El
+blueprint **DEBE** cargar el kit del lock. La comprobación **DEBE** incluir
+las skills y los bundles sin regenerarlos.
+*Prueba:* `tests/Make/CommonMkTest.php`.
+
 ---
 
 ## 9. Presets de configuración
@@ -749,8 +777,8 @@ aplicativos y poder usarse por referencia.
 **R-10.1** `.github/workflows/app-ci.yml` **DEBE** dispararse con
 `workflow_call`, y sus entradas (`php-version`, por defecto `"8.3"`; `runner`,
 por defecto `ubuntu-latest`; `path`, el directorio del aplicativo dentro del
-repositorio, por defecto `"."`) **DEBEN** estar documentadas con tipo y valor
-por defecto en el README.
+repositorio, por defecto `"."`, y `wp-env-checks`, booleano por defecto
+`false`) **DEBEN** estar documentadas con tipo y valor por defecto en el README.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
 
 **R-10.2** **DEBE** ejecutar `composer validate`, PHPCS, PHPMD, `php -l` sobre
@@ -768,9 +796,11 @@ Cambiarlos **DEBE** tratarse como versión mayor (R-15.3).
 
 **R-10.4** **DEBE** cumplir R-14.1 y **NO DEBE** necesitar secretos. Un
 aplicativo **DEBE** referenciarlo por la etiqueta de una versión del kit,
-`@vX.Y.Z`, y no por SHA: el repositorio del kit usa SHA-256, y ni zizmor ni
-Dependabot reconocen todavía un commit de 64 caracteres. Las acciones de
-terceros siguen fijadas por SHA.
+`@vX.Y.Z` (ADR-0014). Solo para probar una migración en borrador antes de
+publicar, se **PUEDE** ensayar el SHA-256 completo de un commit integrado en
+`main` si la instalación limpia y la CI verifican ese mismo commit en
+Composer, el workflow y el blueprint que lo descargue. Al publicar se vuelve
+a las etiquetas. Las acciones de terceros siguen fijadas por SHA.
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php` y
 `tests/Templates/ConsumerTemplatesTest.php`.
 
@@ -778,6 +808,13 @@ terceros siguen fijadas por SHA.
 que instaló Composer es al menos la del propio workflow y, si no, fallar con un
 mensaje que diga qué actualizar (ADR-0002).
 *Prueba:* `tests/Infra/WorkflowPolicyTest.php`.
+
+**R-10.6** Con `wp-env-checks: true`, el job `test` **DEBE** ejecutar
+`make check-wp-env` en el entorno que acaba de provisionar, antes de
+desmontarlo. El aplicativo define ese objetivo. Si falta o falla, el job
+**DEBE** fallar. Ninguna entrada del workflow admite órdenes. Sin la opción
+se conserva el comportamiento anterior.
+*Prueba:* `tests/Infra/WorkflowPolicyTest.php` y el job `app-ci` de `ci.yml`.
 
 ---
 
@@ -828,8 +865,15 @@ esperando la revisión y las comprobaciones que exija la regla de la rama.
 local del piloto sin empujarla. Uno de los pasos **DEBE** ser alinear en 8.3
 cinco valores del aplicativo: `require.php`, `config.platform.php` (con
 `8.1.0`, Composer no instala el kit), `testVersion`, el `php` del manifiesto y
-el `preferredVersions.php` de sus blueprints (ADR-0006).
-*Prueba:* revisión del PR del hito 11, con la salida de la prueba en seco.
+el `preferredVersions.php` de sus blueprints (ADR-0006). La guía **DEBE**
+explicar cómo comparar cada bundle, conservar comprobaciones propias, aislar
+entornos, mantener las licencias y actualizar las referencias del kit. La
+plantilla **DEBE** incluir un `summary` que falle si una comprobación
+obligatoria falla, se cancela o se omite. La guía **DEBE** distinguir la
+generación de cobertura de su publicación y explicar qué exigir en la regla
+de rama, incluidos los controles externos.
+*Prueba:* revisión del PR del hito 11 con la salida de la prueba en seco,
+revisión de la guía y `tests/Templates/ConsumerTemplatesTest.php`.
 
 ---
 
@@ -1001,7 +1045,8 @@ reciben los PR desde forks, y su salida cumple R-4.7.3.
 ## 15. Distribución y versiones
 
 **R-15.1** El kit **DEBE** instalarse desde este repositorio de GitHub como
-repositorio Composer de tipo `vcs`, en `require-dev` con `^1.0`. **NO DEBE**
+repositorio Composer de tipo `vcs`, en `require-dev` con `^1.0` salvo el
+ensayo temporal de R-10.4 con `dev-main#<SHA completo>`. **NO DEBE**
 publicarse en Packagist ni en GitHub Packages
 ([ADR-0002](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0002-se-distribuye-por-repositorio-vcs-y-etiquetas.md)).
 *Prueba:* `tests/Templates/ConsumerTemplatesTest.php` (el fragmento de
