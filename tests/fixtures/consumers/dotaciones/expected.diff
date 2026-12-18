@@ -1,0 +1,25 @@
+--- snippets/dot-dotaciones-app.bundle.php
++++ snippets/dot-dotaciones-app.bundle.php
+@@ -32 +31,0 @@ D-04
+-
+@@ -1019 +1018 @@ D-03
+-        while ( false !== ( $row = fgetcsv( $handle, 0, $delimiter, '"', '' ) ) ) { 
++        while ( false !== ( $row = fgetcsv( $handle, 0, $delimiter, '"', '' ) ) ) {
+@@ -1448 +1447 @@ D-03
+-        return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' ); 
++        return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' );
+@@ -2855 +2854 @@ D-03
+-        wp_register_style( self::HANDLE, false, array(), null ); 
++        wp_register_style( self::HANDLE, false, array(), null );
+@@ -2859 +2858 @@ D-03
+-        wp_register_script( self::HANDLE, false, array(), null, true ); 
++        wp_register_script( self::HANDLE, false, array(), null, true );
+@@ -4883 +4882 @@ D-03
+-        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false ); 
++        echo SyncViews::panel( SyncPanel::model( $user_id, $back ), false );
+@@ -4885 +4884 @@ D-03
+-            echo self::settings_form( $back ); 
++            echo self::settings_form( $back );
+@@ -4888 +4887 @@ D-03
+-            echo self::roster_form( $back ); 
++            echo self::roster_form( $back );
