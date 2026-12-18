@@ -236,7 +236,7 @@ final class WorkflowPolicyTest extends TestCase {
 	}
 
 	/**
-	 * R-10.1 to R-10.4: app-ci.yml is called with three inputs documented in
+	 * R-10.1 to R-10.4 and R-10.6: app-ci.yml is called with typed inputs documented in
 	 * the README, has the jobs lint and test, runs every gate of an app with
 	 * the make targets and needs no secrets.
 	 */
@@ -263,13 +263,26 @@ final class WorkflowPolicyTest extends TestCase {
 		foreach ( array( 'composer validate --no-check-publish', 'make lint', 'make phpmd', "-name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l", 'vendor/bin/snippet-app bundle --check', 'php-version: ${{ steps.manifest.outputs.php }}', '"bundles"], "output"', 'php -d display_errors=stderr -l "$bundle"' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['lint'], "lint: {$step}" );
 		}
-		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage', 'path: ${{ inputs.path }}/coverage.xml', "if: always()\n        run: make down || true" ) as $step ) {
+		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage && test -s coverage.xml', 'path: ${{ inputs.path }}/coverage.xml', 'if-no-files-found: error' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['test'], "test: {$step}" );
 		}
 		$this->assertDoesNotMatchRegularExpression( '/- if: .*\n        uses: actions\/setup-node@/', $jobs['test'], 'Node 22 también en un runner propio (ADR-0008)' );
 		$this->assertStringNotContainsString( 'secrets.', $yaml, 'app-ci.yml no necesita secretos (R-10.4)' );
-		$this->assertFileEquals( __DIR__ . '/../../templates/consumer/Makefile', __DIR__ . '/../fixtures/apps/ci/Makefile', 'el aplicativo de app-ci usa el Makefile de la plantilla' );
+		$this->assertSame( 2, substr_count( $yaml, "runs-on: \${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || inputs.runner }}" ), 'Los dos jobs usan runners de GitHub en forks.' );
 		$this->assertSame( 2, substr_count( $yaml, "COMPOSER_AUTH: '{\"github-oauth\": {\"github.com\": \"\${{ github.token }}\"}}'" ), 'Composer lee el kit de la API de GitHub con el token del job (ADR-0002)' );
+
+		// R-10.6: one opt-in target in the provisioned environment.
+		$test     = $jobs['test'];
+		$template = (string) file_get_contents( __DIR__ . '/../../templates/consumer/Makefile' );
+		$this->assertMatchesRegularExpression( '/^      wp-env-checks:\n        description: .+\n        type: boolean\n        default: false$/m', $yaml );
+		$this->assertStringContainsString( '| `wp-env-checks` | `boolean` | `false` |', $readme );
+		$this->assertSame( 1, substr_count( $test, 'run: make up' ) );
+		$this->assertSame( 1, substr_count( $test, '          make check-wp-env' ) );
+		$this->assertMatchesRegularExpression( '/id: up\n        run: make up\n      - name: make check-wp-env\n        if: inputs.wp-env-checks\n        run: \|\n          test ! -e check-wp-env [^\n]+\n          make check-wp-env\n.*run: make coverage && test -s coverage\.xml\n.*- name: make down\n/s', $test );
+		$this->assertStringContainsString( "if: always() && (steps.up.outcome == 'success' || steps.up.outcome == 'failure' || steps.up.outcome == 'cancelled')\n        run: make down", $test );
+		$this->assertStringNotContainsString( 'continue-on-error', $test );
+		$this->assertStringContainsString( "path: tests/fixtures/apps/ci\n      wp-env-checks: true\n", self::workflows()['ci.yml'] );
+		$this->assertSame( $template . "\n.PHONY: check-wp-env\ncheck-wp-env: check-snippets\n", file_get_contents( __DIR__ . '/../fixtures/apps/ci/Makefile' ) );
 	}
 
 	/**

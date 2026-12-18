@@ -55,12 +55,29 @@ literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
 y su `CHANGELOG.md`: `bundle` falla si faltan.
 
+Para generar la aplicación antes de capturar las imágenes de la ayuda, usa
+el valor literal de `bundles[].output` del manifiesto. Por ejemplo, en el
+aplicativo de prueba se puede ejecutar
+`vendor/bin/snippet-app bundle --only=snippets/eje-app.php`.
+Con `--check` solo compara esas salidas, sin escribir. Puedes repetir
+`--only=RUTA` y cada salida se procesa una vez en el orden del manifiesto.
+Una salida desconocida, una ruta fuera del proyecto o un conflicto con otro
+bundle impiden escribir. Sin `--only`, tanto `bundle` como `bundle --check`
+procesan todas las salidas. `snippet-app check` siempre comprueba el conjunto.
+
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
 
 Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 `init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
+
+En `snippet-app.json`, `"check": { "shortcodes": ["eje_page"] }` exige que
+WordPress reconozca ese nombre con `shortcode_exists()`. Escribe el nombre
+sin corchetes. `make sync-snippets` ejecuta `check-snippets` en una petición
+nueva tras sincronizar y antes de los scripts de `provision`. El shortcode
+tiene que registrarse también en ese contexto de WP-CLI. El control de
+registro se complementa con las pruebas del aplicativo sobre lo que muestra.
 
 ## CI de un aplicativo
 
@@ -72,7 +89,7 @@ comprobaciones obligatorias, y cambiarlos sería una versión mayor.
   código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
   que pide el manifiesto.
 - `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
-  deja `coverage.xml` como artefacto `coverage`.
+  comprueba que `coverage.xml` tiene contenido y lo guarda como artefacto `coverage`.
 
 Los dos empiezan comprobando que el kit que instaló Composer es al menos la
 versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los
@@ -98,10 +115,28 @@ jobs:
 | `php-version` | `string` | `8.3` | PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y `php -l`. Los tests corren en wp-env con el PHP de `.wp-env.json`. |
 | `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` se usa su PHP, y Composer solo se instala si falta. Node 22 se instala en todos. |
 | `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
+| `wp-env-checks` | `boolean` | `false` | Con `true`, ejecuta `make check-wp-env` en el job `test`, después de `make up` y antes de `make coverage`. |
+
+Para aprovechar el WordPress que ya se ha provisionado, añada
+`wp-env-checks: true` a `with` y defina un objetivo `.PHONY: check-wp-env`
+en el Makefile del aplicativo. Si el objetivo falta o devuelve un error,
+falla el job. El workflow solo recibe un booleano. Las órdenes y el orden
+entre las comprobaciones son del aplicativo. Las que usen `cli` comparten
+los datos de la provisión. PHPUnit usa la base de pruebas de `tests-cli`.
+La cobertura puede volver a llamar a `wp-env start` para activar Xdebug,
+sin repetir la provisión.
+
+En un PR desde otro repositorio se usa `ubuntu-latest` aunque se haya indicado otro
+runner. Reserve los runners propios para código de confianza y serialice
+en el llamador los jobs que compartan entorno o puertos. El workflow intenta
+`make down` al final si llegó a arrancar el entorno, también si falló el
+arranque. Avisa si no puede pararlo. Una cancelación forzada puede impedir
+ese paso. Antes de reutilizar un runner persistente compruebe qué contenedores
+le pertenecen y su estado.
 
 ### Plugin Check en wp-env
 
-Si el aplicativo quiere analizar los snippets como un plugin, reserva un
+Para analizar los snippets como un plugin, reserve un
 nombre libre en el `Makefile` **antes** del `include` de `common.mk`.
 
 ```make
@@ -113,7 +148,7 @@ check-wp-env: check-plugin
 ```
 
 Con `wp-env-checks: true`, la CI usa ese objetivo en el entorno de las
-pruebas. También puedes ejecutar `make check-plugin` directamente.
+pruebas. También puede ejecutar `make check-plugin` directamente.
 Genera los bundles e instala o activa Plugin Check si hace falta. Dentro de
 wp-env copia los PHP del directorio de snippets a un plugin temporal que
 no se activa. Si el nombre ya está ocupado, falla sin borrar lo que había.
@@ -121,7 +156,7 @@ Al terminar retira el envoltorio y el informe. Plugin Check queda instalado.
 
 Se excluyen `plugin_readme` y `offloading_files`. El analizador dispone de
 1024 MiB durante esa ejecución. Tanto errores como avisos hacen fallar el
-objetivo. Solo si la política del aplicativo ya excluía los avisos, conserva
+objetivo. Solo si la política del aplicativo ya excluía los avisos, conserve
 esa configuración con `PLUGIN_CHECK_IGNORE_WARNINGS = 1`.
 
 La comprobación se ha probado con Plugin Check 2.2.0. Exige estado cero y

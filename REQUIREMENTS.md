@@ -638,7 +638,7 @@ hoy hace `scripts/snippet-check.php`. Lo hace `check-snippets`, que **DEBE**
 correr en una petición distinta de la que sincronizó: la primera pasada mira lo
 que los snippets dejaron al cargar WordPress, y en la petición de la
 sincronización todavía corre el código de antes (pregunta abierta 6).
-*Prueba:* `tests/WordPress/SnippetSyncTest.php`.
+*Prueba:* `tests/WordPress/SnippetSyncTest.php` y `tests/WordPress/CliTest.php`.
 
 **R-6.10** Contra WordPress y Code Snippets reales: una segunda sincronización
 sin cambios **NO DEBE** tocar `modified` ni `revision`, y un cambio real

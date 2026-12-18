@@ -337,6 +337,7 @@ final class SnippetSyncTest extends TestCase {
 		// requires are require_once, so nothing is declared twice.
 		$adapter = require __DIR__ . '/../../src/Dev/load.php';
 		$this->assertInstanceOf( CodeSnippets::class, $adapter );
+		$this->assertFalse( $adapter->registered( 'unknown', 'category' ) );
 		$this->assertTrue( class_exists( Sync::class, false ) );
 	}
 

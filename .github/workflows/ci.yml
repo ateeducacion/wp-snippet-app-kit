@@ -140,10 +140,9 @@ jobs:
   verify:
     needs: [wordpress]
     runs-on: ubuntu-24.04
-    # Xdebug path coverage makes each call slower as the process accumulates
-    # work, so the unit run takes 4 to 20 minutes depending on the random test
-    # order. This is a time limit, not a quality gate (ADR-0017).
-    timeout-minutes: 40
+    # Xdebug took 33 minutes in run 50242729799. Leave room for Infection
+    # and variations in the random test order (ADR-0020).
+    timeout-minutes: 65
     permissions:
       contents: read
     env:
@@ -361,6 +360,7 @@ jobs:
     uses: ./.github/workflows/app-ci.yml # zizmor: ignore[self-repository]
     with:
       path: tests/fixtures/apps/ci
+      wp-env-checks: true
 
   workflows:
     runs-on: ubuntu-24.04

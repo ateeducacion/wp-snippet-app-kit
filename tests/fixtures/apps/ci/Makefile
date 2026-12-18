@@ -15,3 +15,6 @@ include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 # include y vuelve a empezar.
 vendor/ateeducacion/wp-snippet-app-kit/make/common.mk:
 	composer install
+
+.PHONY: check-wp-env
+check-wp-env: check-snippets
