@@ -12,6 +12,12 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Añadido
+
+- `make check-kit` comprueba la dependencia de Composer, el lock, la
+  instalación, la llamada a `app-ci.yml`, el ZIP del blueprint, las skills
+  y los bundles antes de aceptar una actualización (#75, R-8.6).
+
 ## [1.0.0] - 2026-12-15
 
 Primera versión. Sustituye el andamiaje que cada aplicativo copiaba y mantenía

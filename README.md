@@ -55,6 +55,28 @@ literal de los ficheros en orden
 ([ADR-0018](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0018-el-orden-de-carga-se-lee-sin-ejecutarlo.md)),
 y su `CHANGELOG.md`: `bundle` falla si faltan.
 
+## Actualizar el kit
+
+Haz la actualización en un solo PR. Ajusta `require-dev` si la nueva versión
+queda fuera del intervalo y ejecuta
+`composer update ateeducacion/wp-snippet-app-kit`. Conserva `composer.lock`.
+En `.github/workflows/ci.yml`, la línea `uses:` que llama a `app-ci.yml`
+admite la etiqueta del lock o una anterior de la misma versión mayor.
+Si necesitas una entrada nueva del workflow, actualiza también esa etiqueta.
+
+Si hay `blueprint.json`, el paso `unzip` del kit usa el ZIP de la etiqueta
+del lock, por ejemplo
+`https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip`.
+Después ejecuta `make skills-sync`, `make bundle` y `make check-kit`.
+Revisa el diff, incluidos los paquetes resueltos, las licencias y los bundles.
+
+`make check-kit` solo comprueba. Ejecuta `snippet-app check` para el
+manifiesto, las skills y los bundles, y `composer validate` para la restricción
+y el lock. Compara el lock con el registro de instalación de Composer, la
+llamada literal al workflow y el ZIP. No consulta GitHub ni comprueba si el
+commit se ha integrado. La excepción temporal para borradores y sus pruebas
+están en [R-10.4](REQUIREMENTS.md) y [ADR-0021](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/adr/ADR-0021-comprobaciones-de-los-aplicativos.md).
+
 Dependabot revisa a diario Composer y las acciones. Una versión de parche del
 kit se mezcla sola en cuanto pasa lo que pide la regla de la rama, y todo lo
 demás se revisa a mano.
