@@ -192,6 +192,22 @@ const MUTANTS = array(
 		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Build\\LoadOrderTest::test_bad_entries' ),
 	),
 	array(
+		'name'   => 'la selección ignora las imágenes protegidas de las demás salidas',
+		'breaks' => 'R-4.5.5',
+		'file'   => 'src/Build/BundleInputs.php',
+		'from'   => "\$dirs[]  = Field::text( \$bundles[ \$i ], 'images' );",
+		'to'     => '// Do not protect the images.',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_images_protect_their_directory' ),
+	),
+	array(
+		'name'   => 'la CLI descarta la selección de salidas',
+		'breaks' => 'R-4.5.5',
+		'file'   => 'src/Cli/BundleOptions.php',
+		'from'   => 'return array( $check, $only );',
+		'to'     => 'return array( $check, array() );',
+		'tests'  => array( 'SnippetAppKit\\Tests\\Unit\\Cli\\CliTest::test_only' ),
+	),
+	array(
 		'name'   => 'los assets salen en el orden de assets.dirs y no por bytes',
 		'breaks' => 'R-4.2.6',
 		'file'   => 'src/Build/Packer.php',
