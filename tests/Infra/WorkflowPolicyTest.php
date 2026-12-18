@@ -282,7 +282,7 @@ final class WorkflowPolicyTest extends TestCase {
 		$this->assertStringContainsString( "if: always() && (steps.up.outcome == 'success' || steps.up.outcome == 'failure' || steps.up.outcome == 'cancelled')\n        run: make down", $test );
 		$this->assertStringNotContainsString( 'continue-on-error', $test );
 		$this->assertStringContainsString( "path: tests/fixtures/apps/ci\n      wp-env-checks: true\n", self::workflows()['ci.yml'] );
-		$this->assertSame( $template . "\n.PHONY: check-wp-env\ncheck-wp-env: check-snippets\n", file_get_contents( __DIR__ . '/../fixtures/apps/ci/Makefile' ) );
+		$this->assertSame( "PLUGIN_CHECK_SLUG = aci-test\n\n" . $template . "\n.PHONY: check-wp-env\ncheck-wp-env: check-plugin check-snippets\n", file_get_contents( __DIR__ . '/../fixtures/apps/ci/Makefile' ) );
 	}
 
 	/**

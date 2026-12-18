@@ -1,3 +1,5 @@
+PLUGIN_CHECK_SLUG = aci-test
+
 # Makefile del aplicativo. Los objetivos comunes vienen del kit, en
 # vendor/ateeducacion/wp-snippet-app-kit/make/common.mk, y `make help` los
 # lista. El montaje y los puertos de wp-env salen de snippet-app.json.
@@ -17,4 +19,4 @@ vendor/ateeducacion/wp-snippet-app-kit/make/common.mk:
 	composer install
 
 .PHONY: check-wp-env
-check-wp-env: check-snippets
+check-wp-env: check-plugin check-snippets
