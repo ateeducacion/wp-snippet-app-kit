@@ -14,6 +14,10 @@ conviene saber antes de actualizar.
 
 ### Añadido
 
+- Con `PLUGIN_CHECK_SLUG` antes del `include`, `make check-plugin` instala
+  Plugin Check en wp-env, analiza los PHP de los snippets y retira el
+  envoltorio temporal. Un error de ejecución, un informe desconocido o
+  un hallazgo hacen fallar el objetivo (#76, R-8.5).
 - Con `wp-env-checks: true`, `app-ci.yml` ejecuta `make check-wp-env`
   después de provisionar y antes de medir la cobertura. La opción viene
   desactivada (#74, R-10.6).

@@ -134,6 +134,36 @@ arranque. Avisa si no puede pararlo. Una cancelación forzada puede impedir
 ese paso. Antes de reutilizar un runner persistente compruebe qué contenedores
 le pertenecen y su estado.
 
+### Plugin Check en wp-env
+
+Para analizar los snippets como un plugin, reserve un
+nombre libre en el `Makefile` **antes** del `include` de `common.mk`.
+
+```make
+PLUGIN_CHECK_SLUG = mia-snippets
+include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
+
+.PHONY: check-wp-env
+check-wp-env: check-plugin
+```
+
+Con `wp-env-checks: true`, la CI usa ese objetivo en el entorno de las
+pruebas. También puede ejecutar `make check-plugin` directamente.
+Genera los bundles e instala o activa Plugin Check si hace falta. Dentro de
+wp-env copia los PHP del directorio de snippets a un plugin temporal que
+no se activa. Si el nombre ya está ocupado, falla sin borrar lo que había.
+Al terminar retira el envoltorio y el informe. Plugin Check queda instalado.
+
+Se excluyen `plugin_readme` y `offloading_files`. El analizador dispone de
+1024 MiB durante esa ejecución. Tanto errores como avisos hacen fallar el
+objetivo. Solo si la política del aplicativo ya excluía los avisos, conserve
+esa configuración con `PLUGIN_CHECK_IGNORE_WARNINGS = 1`.
+
+La comprobación se ha probado con Plugin Check 2.2.0. Exige estado cero y
+una única línea de éxito de WP-CLI en la salida estándar. Si recibe un CTRF,
+comprueba los contadores y muestra los hallazgos. Una salida vacía, ilegible
+o desconocida falla. Los diagnósticos de stderr se muestran por separado.
+
 ## Skills de agentes
 
 `skills/` lleva las skills de terceros que comparten los aplicativos, con su

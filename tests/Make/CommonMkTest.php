@@ -92,6 +92,7 @@ final class CommonMkTest extends TestCase {
 		'provision'            => 'Provisiona: idioma, bundles, snippets y los scripts de provision',
 		'sync-snippets'        => 'Sincroniza los snippets con Code Snippets y comprueba que sobreviven',
 		'check-snippets'       => 'Comprueba que los snippets cargan y sobreviven al guardado',
+		'check-plugin'         => '',
 		'test'                 => 'Ejecuta los tests de PHPUnit (admite FILE=... y FILTER=...)',
 		'coverage'             => 'Mide la cobertura del código del aplicativo (reinicia wp-env con Xdebug)',
 		'lint'                 => 'Comprueba el estilo del código con PHPCS',
@@ -292,6 +293,21 @@ final class CommonMkTest extends TestCase {
 		TempDir::write( $root . '/snippet-app.json', '{"wp_env": {"mount": "wp #content/$HOME eje dev", "port": 8798, "tests_port": 8799}, "source": "src/Eje#x$y"}' );
 		$this->assertStringContainsString( '--env-cwd="wp #content/$HOME eje dev"', self::make( $root, array(), '-n', 'test' )[1] );
 		$this->assertStringContainsString( '--coverage-filter "src/Eje#x$y"', self::make( $root, array(), '-n', 'coverage' )[1] );
+	}
+
+	/**
+	 * R-8.5: opt in before the include. A failed wp-env is fatal.
+	 */
+	public function test_plugin_check(): void {
+		$root = self::project( self::include_line() );
+		$this->assertNotSame( 0, self::make( $root, array(), '-n', 'check-plugin' )[0] );
+		$root           = self::project( "PLUGIN_CHECK_SLUG = eje\n" . self::include_line() );
+		$args           = array( 'check-plugin', 'WP_ENV=wp-env', 'SNIPPET_APP=snippet-app' );
+		[ $code, $out ] = self::make( $root, array(), ...$args );
+		$this->assertSame( 0, $code );
+		$this->assertStringContainsString( "[snippet-app] bundle\n[wp-env] run cli sh wp-content/eje-dev/vendor/ateeducacion/wp-snippet-app-kit/make/check-plugin.sh wp-content/eje-dev eje 0", $out );
+		$this->assertStringContainsString( 'eje 1 https://example.test/subsite', self::make( $root, array(), ...array_merge( $args, array( 'PLUGIN_CHECK_IGNORE_WARNINGS=1', 'APP_URL=https://example.test/subsite' ) ) )[1] );
+		$this->assertNotSame( 0, self::make( $root, array( 'FAIL' => 'check-plugin.sh' ), ...$args )[0] );
 	}
 
 	/**

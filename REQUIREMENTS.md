@@ -738,7 +738,8 @@ coherentes y hallazgos de severidad conocida. Los errores y avisos bloquean
 por defecto. Un aplicativo que ya excluye avisos **PUEDE** conservar esa
 política al invocar Plugin Check. Un fallo de ejecución o un informe ausente,
 ilegible, vacío o no reconocido **DEBE** hacer fallar el objetivo.
-*Prueba:* `tests/Make/CommonMkTest.php` y el job `app-ci` de `ci.yml`.
+*Prueba:* `tests/Make/CommonMkTest.php`, `tests/Make/PluginCheckTest.php`,
+`tests/Make/PluginReportTest.php` y el job `app-ci` de `ci.yml`.
 
 **R-8.6** `make check-kit` **DEBE** comprobar la coherencia de la dependencia
 de desarrollo de Composer, su lock y la instalación, la referencia a
