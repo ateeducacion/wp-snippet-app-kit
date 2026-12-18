@@ -360,6 +360,7 @@ jobs:
     uses: ./.github/workflows/app-ci.yml # zizmor: ignore[self-repository]
     with:
       path: tests/fixtures/apps/ci
+      wp-env-checks: true
 
   workflows:
     runs-on: ubuntu-24.04

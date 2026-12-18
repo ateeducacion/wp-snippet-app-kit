@@ -89,7 +89,7 @@ comprobaciones obligatorias, y cambiarlos sería una versión mayor.
   código, `snippet-app bundle --check` y `php -l` sobre cada bundle con el PHP
   que pide el manifiesto.
 - `test`: `make up`, que arranca wp-env y aprovisiona, y `make coverage`, que
-  deja `coverage.xml` como artefacto `coverage`.
+  comprueba que `coverage.xml` tiene contenido y lo guarda como artefacto `coverage`.
 
 Los dos empiezan comprobando que el kit que instaló Composer es al menos la
 versión del workflow, y si no lo es fallan diciendo qué actualizar. Usan los
@@ -115,6 +115,24 @@ jobs:
 | `php-version` | `string` | `8.3` | PHP del runner, con el que se instala el aplicativo y se pasan PHPCS, PHPMD y `php -l`. Los tests corren en wp-env con el PHP de `.wp-env.json`. |
 | `runner` | `string` | `ubuntu-latest` | Runner de los dos jobs. En uno `self-hosted` se usa su PHP, y Composer solo se instala si falta. Node 22 se instala en todos. |
 | `path` | `string` | `.` | Directorio del aplicativo dentro del repositorio. |
+| `wp-env-checks` | `boolean` | `false` | Con `true`, ejecuta `make check-wp-env` en el job `test`, después de `make up` y antes de `make coverage`. |
+
+Para aprovechar el WordPress que ya se ha provisionado, añada
+`wp-env-checks: true` a `with` y defina un objetivo `.PHONY: check-wp-env`
+en el Makefile del aplicativo. Si el objetivo falta o devuelve un error,
+falla el job. El workflow solo recibe un booleano. Las órdenes y el orden
+entre las comprobaciones son del aplicativo. Las que usen `cli` comparten
+los datos de la provisión. PHPUnit usa la base de pruebas de `tests-cli`.
+La cobertura puede volver a llamar a `wp-env start` para activar Xdebug,
+sin repetir la provisión.
+
+En un PR desde otro repositorio se usa `ubuntu-latest` aunque se haya indicado otro
+runner. Reserve los runners propios para código de confianza y serialice
+en el llamador los jobs que compartan entorno o puertos. El workflow intenta
+`make down` al final si llegó a arrancar el entorno, también si falló el
+arranque. Avisa si no puede pararlo. Una cancelación forzada puede impedir
+ese paso. Antes de reutilizar un runner persistente compruebe qué contenedores
+le pertenecen y su estado.
 
 ## Skills de agentes
 
