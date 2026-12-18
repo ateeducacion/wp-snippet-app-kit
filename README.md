@@ -72,6 +72,13 @@ demás se revisa a mano.
 Un aplicativo que ya existe, con su empaquetador y su CI, no empieza con
 `init`: [`docs/MIGRATION.md`](https://github.com/ateeducacion/wp-snippet-app-kit/blob/main/docs/MIGRATION.md) lo lleva al kit paso a paso.
 
+En `snippet-app.json`, `"check": { "shortcodes": ["eje_page"] }` exige que
+WordPress reconozca ese nombre con `shortcode_exists()`. Escribe el nombre
+sin corchetes. `make sync-snippets` ejecuta `check-snippets` en una petición
+nueva tras sincronizar y antes de los scripts de `provision`. El shortcode
+tiene que registrarse también en ese contexto de WP-CLI. El control de
+registro se complementa con las pruebas del aplicativo sobre lo que muestra.
+
 ## CI de un aplicativo
 
 `.github/workflows/app-ci.yml` es el CI que llama cada aplicativo. Tiene dos

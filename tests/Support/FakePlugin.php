@@ -145,7 +145,7 @@ final class FakePlugin implements Plugin {
 	/**
 	 * Whether something is registered.
 	 *
-	 * @param string $kind `post_types` or `taxonomies`.
+	 * @param string $kind `post_types`, `taxonomies` or `shortcodes`.
 	 * @param string $name Its name.
 	 * @return bool Whether it was told so.
 	 */

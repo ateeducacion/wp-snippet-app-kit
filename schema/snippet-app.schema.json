@@ -127,6 +127,15 @@
 				},
 				"classes": {
 					"$ref": "#/$defs/names"
+				},
+				"shortcodes": {
+					"description": "Nombres registrados con add_shortcode(), sin los corchetes.",
+					"type": "array",
+					"uniqueItems": true,
+					"items": {
+						"type": "string",
+						"pattern": "^[^<>&/\\[\\]\\x00-\\x20=]+$"
+					}
 				}
 			}
 		}

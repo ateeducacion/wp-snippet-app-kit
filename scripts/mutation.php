@@ -468,6 +468,15 @@ const MUTANTS = array(
 		'suite'  => 'wordpress',
 	),
 	array(
+		'name'   => 'la primera pasada acepta un shortcode que aún no está registrado',
+		'breaks' => 'R-6.9',
+		'file'   => 'src/Dev/CodeSnippets.php',
+		'from'   => '\\shortcode_exists( $name )',
+		'to'     => 'true',
+		'tests'  => array( 'SnippetAppKit\\Tests\\WordPress\\CliTest::test_same_request' ),
+		'suite'  => 'wordpress',
+	),
+	array(
 		'name'   => 'la segunda pasada no lee el veredicto de Code Snippets',
 		'breaks' => 'R-6.9',
 		'file'   => 'src/Dev/CodeSnippets.php',

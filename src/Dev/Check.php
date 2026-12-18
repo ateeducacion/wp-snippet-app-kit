@@ -25,6 +25,7 @@ final class Check {
 		'functions'  => 'función',
 		'constants'  => 'constante',
 		'classes'    => 'clase',
+		'shortcodes' => 'shortcode',
 	);
 
 	/**
