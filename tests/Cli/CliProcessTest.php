@@ -143,6 +143,23 @@ final class CliProcessTest extends TestCase {
 	}
 
 	/**
+	 * R-4.5.5: build the app before the help screenshots exist.
+	 */
+	public function test_only(): void {
+		$root = TempDir::copy( (string) realpath( self::EJE ) );
+		$only = '--only=snippets/eje-app.php';
+		unlink( $root . '/assets/help/img/portada.png' );
+		file_put_contents( $root . '/snippets/eje-ayuda.php', 'old help' );
+		$expected = self::files( $root );
+		unlink( $root . '/snippets/eje-app.php' );
+		$this->assertSame( 1, self::cli( $root, 'bundle' )[0] );
+		$this->assertFileDoesNotExist( $root . '/snippets/eje-app.php' );
+		$this->assertSame( array( 0, "Bundle generado: snippets/eje-app.php\n", '' ), self::cli( $root, 'bundle', $only ) );
+		$this->assertSame( array( 0, "Los bundles están al día.\n", '' ), self::cli( $root, 'bundle', '--check', $only ) );
+		$this->assertSame( $expected, self::files( $root ) );
+	}
+
+	/**
 	 * R-4.5.1, R-2.5.4: a bundle that does not pass `php -l` exits with 1,
 	 * names its line, and nothing is written.
 	 */
@@ -154,6 +171,7 @@ final class CliProcessTest extends TestCase {
 		[ $code, $out, $err ] = self::cli( $root, 'bundle' );
 		$this->assertSame( array( 1, '' ), array( $code, $out ) );
 		$this->assertMatchesRegularExpression( "#^snippets/eje-app\\.php:\\d+: no pasa php -l: 'break' not in the 'loop' or 'switch' context\n$#", $err );
+		$this->assertSame( array( $code, $out, $err ), self::cli( $root, 'bundle', '--only=snippets/eje-app.php' ) );
 		$this->assertSame( $before, self::files( $root ) );
 	}
 

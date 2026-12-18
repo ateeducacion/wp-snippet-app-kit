@@ -54,8 +54,8 @@ final class CliTest extends TestCase {
 	}
 
 	/**
-	 * An app with one snippet, which defines a function, and a manifest that
-	 * asks for it.
+	 * An app whose snippet defines a function and registers a shortcode.
+	 * The manifest asks for both in a separate request.
 	 *
 	 * @return string Its root.
 	 */
@@ -71,10 +71,13 @@ final class CliTest extends TestCase {
 					array(
 						'prefix'   => 'kit',
 						'snippets' => $snippets,
-						'check'    => array( 'functions' => array( 'kit_cli_loaded' ) ),
+						'check'    => array(
+							'functions'  => array( 'kit_cli_loaded' ),
+							'shortcodes' => array( 'kit_cli_page' ),
+						),
 					) + $manifest
 				),
-				'snippets/kit-cli.php' => "<?php\n/**\n * Snippet Name: KIT CLI\n * Description: Una función.\n * Scope: global\n * Priority: 10\n */\n\nif ( ! function_exists( 'kit_cli_loaded' ) ) {\n\tfunction kit_cli_loaded(): bool {\n\t\treturn true;\n\t}\n}\n",
+				'snippets/kit-cli.php' => "<?php\n/**\n * Snippet Name: KIT CLI\n * Description: Una función.\n * Scope: global\n * Priority: 10\n */\n\nif ( ! function_exists( 'kit_cli_loaded' ) ) {\n\tfunction kit_cli_loaded(): bool {\n\t\treturn true;\n\t}\n}\nadd_shortcode( 'kit_cli_page', 'kit_cli_loaded' );\n",
 			)
 		);
 	}
@@ -101,7 +104,7 @@ final class CliTest extends TestCase {
 		[ $code, $out ] = self::eval_file( $root, 'sync-snippets' );
 		$this->assertSame( 0, $code, $out );
 		$this->assertMatchesRegularExpression( '/^- kit-cli\.php → «KIT CLI» \(ID \d+\): creado, activo\nResumen: 1 creado\(s\), 0 actualizado\(s\), 0 sin cambios, 0 error\(es\)\.\n$/', $out );
-		$this->assertSame( array( 0, "✓ Primera pasada: función kit_cli_loaded\n✓ KIT CLI\n", '' ), self::eval_file( $root, 'check-snippets' ) );
+		$this->assertSame( array( 0, "✓ Primera pasada: función kit_cli_loaded\n✓ Primera pasada: shortcode kit_cli_page\n✓ KIT CLI\n", '' ), self::eval_file( $root, 'check-snippets' ) );
 	}
 
 	/**
@@ -113,7 +116,7 @@ final class CliTest extends TestCase {
 		$run  = static fn ( string $command ): array => Application::run( array( $command ), true, $root, Application::LOADER, Packer::pack( ... ), Skills::KIT );
 		$this->assertFalse( function_exists( 'kit_cli_loaded' ) );
 		$this->assertSame( 0, $run( 'sync-snippets' )[0] );
-		$this->assertSame( array( 1, "✗ Primera pasada: función kit_cli_loaded\n✓ KIT CLI\nFallan 1 comprobación(es) de las de arriba.\n", '' ), $run( 'check-snippets' ) );
+		$this->assertSame( array( 1, "✗ Primera pasada: función kit_cli_loaded\n✗ Primera pasada: shortcode kit_cli_page\n✓ KIT CLI\nFallan 2 comprobación(es) de las de arriba.\n", '' ), $run( 'check-snippets' ) );
 		$this->assertMatchesRegularExpression( '/^- kit-cli\.php → «KIT CLI» \(ID \d+\): sin cambios, activo\n/', $run( 'sync-snippets' )[1] );
 	}
 }

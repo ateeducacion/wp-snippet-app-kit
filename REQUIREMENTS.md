@@ -638,7 +638,7 @@ hoy hace `scripts/snippet-check.php`. Lo hace `check-snippets`, que **DEBE**
 correr en una petición distinta de la que sincronizó: la primera pasada mira lo
 que los snippets dejaron al cargar WordPress, y en la petición de la
 sincronización todavía corre el código de antes (pregunta abierta 6).
-*Prueba:* `tests/WordPress/SnippetSyncTest.php`.
+*Prueba:* `tests/WordPress/SnippetSyncTest.php` y `tests/WordPress/CliTest.php`.
 
 **R-6.10** Contra WordPress y Code Snippets reales: una segunda sincronización
 sin cambios **NO DEBE** tocar `modified` ni `revision`, y un cambio real
@@ -738,7 +738,8 @@ coherentes y hallazgos de severidad conocida. Los errores y avisos bloquean
 por defecto. Un aplicativo que ya excluye avisos **PUEDE** conservar esa
 política al invocar Plugin Check. Un fallo de ejecución o un informe ausente,
 ilegible, vacío o no reconocido **DEBE** hacer fallar el objetivo.
-*Prueba:* `tests/Make/CommonMkTest.php` y el job `app-ci` de `ci.yml`.
+*Prueba:* `tests/Make/CommonMkTest.php`, `tests/Make/PluginCheckTest.php`,
+`tests/Make/PluginReportTest.php` y el job `app-ci` de `ci.yml`.
 
 **R-8.6** `make check-kit` **DEBE** comprobar la coherencia de la dependencia
 de desarrollo de Composer, su lock y la instalación, la referencia a

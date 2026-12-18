@@ -47,6 +47,8 @@ final class PackageContentsTest extends TestCase {
 		$this->assertContains( 'templates/consumer/.github/workflows/ci.yml', $paths );
 		$this->assertContains( 'scripts/check-kit.php', $paths );
 		$this->assertContains( 'bin/snippet-app', $paths );
+		$this->assertContains( 'make/check-plugin.sh', $paths );
+		$this->assertContains( 'scripts/check-plugin-report.php', $paths );
 	}
 
 	/**

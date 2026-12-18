@@ -17,6 +17,31 @@ conviene saber antes de actualizar.
 - `make check-kit` comprueba la dependencia de Composer, el lock, la
   instalación, la llamada a `app-ci.yml`, el ZIP del blueprint, las skills
   y los bundles antes de aceptar una actualización (#75, R-8.6).
+- Con `PLUGIN_CHECK_SLUG` antes del `include`, `make check-plugin` instala
+  Plugin Check en wp-env, analiza los PHP de los snippets y retira el
+  envoltorio temporal. Un error de ejecución, un informe desconocido o
+  un hallazgo hacen fallar el objetivo (#76, R-8.5).
+- Con `wp-env-checks: true`, `app-ci.yml` ejecuta `make check-wp-env`
+  después de provisionar y antes de medir la cobertura. La opción viene
+  desactivada (#74, R-10.6).
+- La lista opcional `check.shortcodes` del manifiesto exige que WordPress
+  haya registrado esos nombres al cargar los snippets (#77, R-3.5 y R-6.9).
+- `snippet-app bundle --only=RUTA` genera solo la salida indicada. Se puede
+  repetir y combinar con `--check`. Así se prepara el aplicativo aunque
+  falten capturas de la ayuda (#72, R-4.5.5).
+
+### Cambiado
+
+- En PR de forks, ambos jobs del workflow común se ejecutan en GitHub.
+  La limpieza se intenta solo cuando se ha intentado arrancar wp-env
+  y avisa si falla (#74).
+- El job `test` falla también si el fichero de cobertura está vacío (R-10.2).
+
+### Corregido
+
+- El empaquetador detecta si una salida usaría como directorio un fichero
+  declarado, ocuparía un directorio necesario para otra entrada o
+  sobrescribiría un script de provisión, incluso con `--only` (#72).
 
 ## [1.0.0] - 2026-12-15
 

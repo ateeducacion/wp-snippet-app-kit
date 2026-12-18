@@ -74,6 +74,69 @@ final class PackerTest extends TestCase {
 	}
 
 	/**
+	 * R-4.5.5: the manifest, not the selection, determines output order.
+	 */
+	public function test_only(): void {
+		$root     = (string) realpath( self::EJE );
+		$manifest = json_decode( (string) file_get_contents( $root . '/snippet-app.json' ), true, flags: JSON_THROW_ON_ERROR );
+		$this->assertIsArray( $manifest );
+		$app  = 'snippets/eje-app.php';
+		$help = 'snippets/eje-ayuda.php';
+		$this->assertSame( Packer::pack( $root, $manifest ), Packer::pack( $root, $manifest, array( $help, $app, $help ) ) );
+		$this->assertSame( array( array( $help => file_get_contents( $root . '/' . $help ) ), array() ), Packer::pack( $root, $manifest, array( $help ) ) );
+		[ $bundles, $problems ] = Packer::pack( $root, $manifest, array( 'z.php', 'a.php', 'z.php' ) );
+		$this->assertSame( array(), $bundles );
+		$this->assertSame(
+			array(
+				'snippet-app.json:/bundles: no hay un bundle con salida «z.php»',
+				'snippet-app.json:/bundles: no hay un bundle con salida «a.php»',
+			),
+			array_map( static fn ( Diagnostic $problem ): string => $problem->format(), $problems )
+		);
+	}
+
+	/**
+	 * R-4.5.5: even an unselected output must be safe and distinct.
+	 */
+	public function test_unselected_outputs(): void {
+		$root = (string) realpath( self::EJE );
+		$json = (string) file_get_contents( $root . '/snippet-app.json' );
+		foreach ( array( 'snippets/./eje-app.php', 'snippets/eje-app.php/other', '../other.php', 'src/Eje/App.php' ) as $output ) {
+			$manifest = json_decode( str_replace( 'snippets/eje-ayuda.php', $output, $json ), true, flags: JSON_THROW_ON_ERROR );
+			$this->assertIsArray( $manifest );
+			[ , $problems ] = Packer::pack( $root, $manifest, array( 'snippets/eje-app.php' ) );
+			$this->assertCount( 1, $problems, $output );
+			$this->assertSame( '/bundles/1/output', $problems[0]->location );
+		}
+	}
+
+	/**
+	 * R-4.5.5: an output cannot take the place of a directory needed
+	 * later, even when the input does not exist yet.
+	 */
+	public function test_conflicts_with_declared_inputs(): void {
+		$root = (string) realpath( self::EJE );
+		$json = (string) file_get_contents( $root . '/snippet-app.json' );
+		$app  = 'snippets/eje-app.php';
+		$help = 'snippets/eje-ayuda.php';
+		foreach ( array(
+			array( 'assets/help/index.html', $app . '/missing.html', $app ),
+			array( 'assets/help/img', $app . '/screens', $app ),
+			array( 'assets/help/index.html', 'snippets', $app ),
+			array( 'src/Eje', $help . '/src', $help ),
+			array( 'scripts/provision.php', $app, $app ),
+			array( 'scripts/provision.php', $app . '/script.php', $app ),
+			array( 'scripts/provision.php', 'snippets', $app ),
+			array( '"dir": "snippets"', '"dir": "' . $app . '/snippets"', $app ),
+		) as [ $input, $replacement, $selected ] ) {
+			$manifest = json_decode( str_replace( $input, $replacement, $json ), true, flags: JSON_THROW_ON_ERROR );
+			$this->assertIsArray( $manifest );
+			[ , $problems ] = Packer::pack( $root, $manifest, array( $selected ) );
+			$this->assertContains( $app === $selected ? '/bundles/0/output' : '/bundles/1/output', array_column( $problems, 'location' ), $input );
+		}
+	}
+
+	/**
 	 * R-4.5.3: with diagnostics the bundle still comes back whole, and the
 	 * diagnostics of every step come together, sorted.
 	 */

@@ -71,6 +71,10 @@
 		],
 		"classes": [
 			"Eje\\App"
+		],
+		"shortcodes": [
+			"eje_page",
+			"eje-help:1"
 		]
 	}
 }

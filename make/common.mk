@@ -144,6 +144,18 @@ check-snippets: start-if-not-running ## Comprueba que los snippets cargan y sobr
 	@$(snippet_app_wp) check-snippets
 endif
 
+# Opt in before the include. A consumer that already defines check-plugin
+# after the include keeps its own recipe (R-8.5).
+ifneq ($(strip $(PLUGIN_CHECK_SLUG)),)
+PLUGIN_CHECK_IGNORE_WARNINGS ?= 0
+snippet_app_quote = '$(subst ','"'"',$(1))'
+.PHONY: check-plugin
+ifeq ($(filter check-plugin,$(SNIPPET_APP_OVERRIDES)),)
+check-plugin: start-if-not-running bundle
+	@$(WP_ENV) run cli sh $(call snippet_app_quote,$(APP_MOUNT)/vendor/ateeducacion/wp-snippet-app-kit/make/check-plugin.sh) $(call snippet_app_quote,$(APP_MOUNT)) $(call snippet_app_quote,$(PLUGIN_CHECK_SLUG)) $(call snippet_app_quote,$(PLUGIN_CHECK_IGNORE_WARNINGS)) $(call snippet_app_quote,$(APP_URL))
+endif
+endif
+
 # ─── Tests ────────────────────────────────────────────────────────────────────
 
 # PHPUnit does not load a loose file whose name is not its class, so FILE=
