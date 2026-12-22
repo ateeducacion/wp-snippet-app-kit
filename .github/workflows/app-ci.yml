@@ -103,7 +103,7 @@ jobs:
       - name: PHPMD
         run: make phpmd
       - name: php -l
-        run: find . \( -path ./vendor -o -path ./node_modules -o -path ./wp -o -path ./.local \) -prune -o -name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l > /dev/null
+        run: find . \( -path ./vendor -o -path ./node_modules -o -path ./wp -o -path ./.local \) -prune -o -name '*.php' -print0 | xargs -0 php -d display_errors=stderr -l > /dev/null
       - name: Bundles al día
         run: vendor/bin/snippet-app bundle --check
       - name: PHP del manifiesto
