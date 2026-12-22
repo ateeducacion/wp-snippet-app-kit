@@ -52,29 +52,18 @@ final class ShortNames {
 	private static function later( array $declared ): array {
 		$short_firsts = array();
 		$full_firsts  = array();
+		$short        = array();
+		$case         = array();
 		foreach ( $declared as $i => $declaration ) {
 			$short_firsts[ $declaration[1] ] ??= $i;
 			$full_firsts[ $declaration[4] ]  ??= $i;
-		}
-		$short = array();
-		$case  = array();
-		foreach ( $declared as $i => $declaration ) {
 			if ( $short_firsts[ $declaration[1] ] !== $i ) {
-				$short[] = $i;
+				$short[] = self::problem( $declaration, $declared[ $short_firsts[ $declaration[1] ] ], 'tiene el mismo nombre corto que la de %s, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos' );
 			} elseif ( $full_firsts[ $declaration[4] ] !== $i ) {
-				$case[] = $i;
+				$case[] = self::problem( $declaration, $declared[ $full_firsts[ $declaration[4] ] ], 'se llama como la de %s salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos' );
 			}
 		}
-		return array_merge(
-			array_map(
-				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $short_firsts[ $declared[ $i ][1] ] ], 'tiene el mismo nombre corto que la de %s, y Code Snippets 3.9.6, que compara nombres cortos, no dejaría guardar el bundle; cambie uno de los dos' ),
-				$short
-			),
-			array_map(
-				static fn ( int $i ): Diagnostic => self::problem( $declared[ $i ], $declared[ $full_firsts[ $declared[ $i ][4] ] ], 'se llama como la de %s salvo por las mayúsculas, y como PHP no las distingue, la guarda del bundle se saltaría la segunda; cambie uno de los dos' ),
-				$case
-			)
-		);
+		return array_merge( $short, $case );
 	}
 
 	/**

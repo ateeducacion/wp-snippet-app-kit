@@ -125,21 +125,10 @@ final class NamespaceRewriter {
 	 * @return string|null Its new text, or null.
 	 */
 	private static function new_text( array $tokens, array $grouped, array $bare, string $target, int $i ): ?string {
-		return isset( $grouped[ $i ] ) ? null : self::change( $tokens[ $i ], isset( $bare[ $i ] ), $target );
-	}
-
-	/**
-	 * The new text of a token outside the braces of a group import.
-	 *
-	 * @param \PhpToken $token  The token.
-	 * @param bool      $bare   Whether a bare name there names a namespace.
-	 * @param string    $target What replaces `SnippetAppKit`.
-	 * @return string|null The new text, or null if it does not change.
-	 */
-	private static function change( \PhpToken $token, bool $bare, string $target ): ?string {
+		$token = $tokens[ $i ];
 		return match ( true ) {
-			$token->is( array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED ) ) => self::name( $token->text, $target ),
-			$bare => self::name( $token->text, $target ),
+			isset( $grouped[ $i ] ) => null,
+			isset( $bare[ $i ] ), $token->is( array( T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED ) ) => self::name( $token->text, $target ),
 			$token->is( T_CONSTANT_ENCAPSED_STRING ) => self::literal( $token->text, $target ),
 			default => null,
 		};

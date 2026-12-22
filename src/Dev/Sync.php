@@ -51,7 +51,7 @@ final class Sync {
 		$snippets = $plugin->snippets();
 		$files    = self::files( $dir );
 		$codes    = array_map( static fn ( string $file ): string|false => self::read( $dir, $file ), $files );
-		$headers  = array_map( static fn ( string|false $code ): array => self::header_of( $code ), $codes );
+		$headers  = array_map( static fn ( string|false $code ): array => SnippetHeader::parse( (string) $code ), $codes );
 		$clashes  = self::clashes( array_column( $snippets, 'name' ), array_column( $headers, 'name' ) );
 		$stored   = array_column( $snippets, null, 'name' );
 		return array_map(
@@ -60,16 +60,6 @@ final class Sync {
 			$codes,
 			$headers
 		);
-	}
-
-	/**
-	 * The header of a snippet file, or an empty one if it cannot be read.
-	 *
-	 * @param string|false $code Its contents, or false.
-	 * @return array{name: string, desc: string, scope: string, priority: int} The header.
-	 */
-	private static function header_of( string|false $code ): array {
-		return SnippetHeader::parse( false === $code ? '' : $code );
 	}
 
 	/**
@@ -84,10 +74,21 @@ final class Sync {
 	 * @return Result The result.
 	 */
 	private static function snippet( Plugin $plugin, array $stored, array $clashes, array $header, string|false $code, string $tag ): array {
+		$fields = array(
+			'name'     => $header['name'],
+			'desc'     => $header['desc'],
+			'code'     => ManagedState::code( (string) $code ),
+			'tags'     => array( $tag ),
+			'scope'    => $header['scope'],
+			'priority' => $header['priority'],
+		);
 		return match ( true ) {
 			false === $code => self::result( '', 0, self::ERROR, false, 'No se pudo leer el fichero, o sale de snippets.dir con un enlace.' ),
 			1 !== preg_match( '//u', $code ) => self::result( '', 0, self::ERROR, false, 'El fichero no está en UTF-8, y WordPress no lo guardaría en la base de datos.' ),
-			default => self::header( $plugin, $stored, $clashes, $header, ManagedState::code( $code ), $tag ),
+			'' === $header['name'] => self::result( '', 0, self::ERROR, false, 'Falta la cabecera "Snippet Name:" en el fichero.' ),
+			isset( $clashes[ $header['name'] ] ) => self::result( $header['name'], 0, self::ERROR, false, $clashes[ $header['name'] ] ),
+			isset( $stored[ $header['name'] ] ) => self::existing( $plugin, $stored[ $header['name'] ], $fields ),
+			default => self::saved( $plugin, $fields, null, self::CREATED ),
 		};
 	}
 
@@ -138,36 +139,7 @@ final class Sync {
 	 *                      not a file, such as a directory called `x.php`.
 	 */
 	private static function read( string $dir, string $file ): string|false {
-		$path = Files::confined( $dir, $file );
-		return '' === $path ? false : Files::contents( $path );
-	}
-
-	/**
-	 * What happens to a file that could be read.
-	 *
-	 * @param Plugin                                                          $plugin  Code Snippets.
-	 * @param array<string, Stored>                                           $stored  The stored snippets, by name.
-	 * @param array<int|string, string>                                       $clashes The names that two files or two stored snippets share.
-	 * @param array{name: string, desc: string, scope: string, priority: int} $header  Its header.
-	 * @param string                                                          $code   Its code, as stored.
-	 * @param string                                                          $tag    `snippets.tag`.
-	 * @return Result The result.
-	 */
-	private static function header( Plugin $plugin, array $stored, array $clashes, array $header, string $code, string $tag ): array {
-		$fields = array(
-			'name'     => $header['name'],
-			'desc'     => $header['desc'],
-			'code'     => $code,
-			'tags'     => array( $tag ),
-			'scope'    => $header['scope'],
-			'priority' => $header['priority'],
-		);
-		return match ( true ) {
-			'' === $header['name'] => self::result( '', 0, self::ERROR, false, 'Falta la cabecera "Snippet Name:" en el fichero.' ),
-			isset( $clashes[ $header['name'] ] ) => self::result( $header['name'], 0, self::ERROR, false, $clashes[ $header['name'] ] ),
-			isset( $stored[ $header['name'] ] ) => self::existing( $plugin, $stored[ $header['name'] ], $fields ),
-			default => self::saved( $plugin, $fields, null, self::CREATED ),
-		};
+		return Files::contents( Files::confined( $dir, $file ) );
 	}
 
 	/**

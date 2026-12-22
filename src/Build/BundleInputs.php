@@ -41,7 +41,8 @@ final class BundleInputs {
 	}
 
 	/**
-	 * Check declarations without opening the unselected bundle's files.
+	 * Whether the paths a bundle declares leave the project, without opening
+	 * its files.
 	 *
 	 * @param string       $root     Absolute path of the project.
 	 * @param array<mixed> $manifest The manifest.
@@ -49,7 +50,7 @@ final class BundleInputs {
 	 * @param int          $i        Its index in `bundles`.
 	 * @return list<Diagnostic> The problems.
 	 */
-	public static function unselected( string $root, array $manifest, array $bundle, int $i ): array {
+	public static function outside( string $root, array $manifest, array $bundle, int $i ): array {
 		$paths = array( Field::text( $manifest, 'source' ) );
 		if ( 'html' === Field::text( $bundle, 'type' ) ) {
 			$paths = array( Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ) );

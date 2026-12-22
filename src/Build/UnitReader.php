@@ -289,21 +289,9 @@ final class UnitReader {
 			$tokens[ $i ]->is( T_DECLARE ) => array( $line, 'usa `declare(...)`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( T_HALT_COMPILER ) => array( $line, 'usa `__halt_compiler()`, que no puede ir en medio de un fichero concatenado' ),
 			$tokens[ $i ]->is( array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ) ) => array( $line, 'interpolación con llaves («{$…}» o «${…}»): Code Snippets cuenta mal las llaves y no dejaría guardar el bundle; escríbala sin llaves o concatenando' ),
-			self::is_use_function( $tokens[ $i ], isset( $imports[ $i ] ) ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
+			isset( $imports[ $i ] ) && $tokens[ $i ]->is( T_FUNCTION ) => array( $line, 'usa `use function`, también dentro de un `use` agrupado, que el validador de Code Snippets toma por una declaración; llame a la función por su nombre completo' ),
 			default => null,
 		};
-	}
-
-	/**
-	 * Whether a token is the `function` of `use function` or of a group
-	 * `use X\{function y}`.
-	 *
-	 * @param \PhpToken $token  The token.
-	 * @param bool      $import Whether it is inside a `use`.
-	 * @return bool True if it is.
-	 */
-	private static function is_use_function( \PhpToken $token, bool $import ): bool {
-		return $token->is( T_FUNCTION ) && $import;
 	}
 
 	/**
