@@ -129,24 +129,15 @@ final class Postconditions {
 	}
 
 	/**
-	 * Whether a token is a comment of the body, after the header.
+	 * Whether a token is a comment of the body, after the header and other
+	 * than the footer's.
 	 *
 	 * @param \PhpToken $token  A token of the bundle.
 	 * @param string    $header The header it must come after.
 	 * @return bool True if it is.
 	 */
 	private static function after_header( \PhpToken $token, string $header ): bool {
-		return $token->pos >= strlen( $header ) && self::is_comment( $token );
-	}
-
-	/**
-	 * Whether a token of the body is a comment other than the footer's.
-	 *
-	 * @param \PhpToken $token A token after the header.
-	 * @return bool True if it is.
-	 */
-	private static function is_comment( \PhpToken $token ): bool {
-		return $token->is( array( T_COMMENT, T_DOC_COMMENT ) ) && self::FOOTER_COMMENT !== $token->text;
+		return $token->pos >= strlen( $header ) && $token->is( array( T_COMMENT, T_DOC_COMMENT ) ) && self::FOOTER_COMMENT !== $token->text;
 	}
 
 	/**

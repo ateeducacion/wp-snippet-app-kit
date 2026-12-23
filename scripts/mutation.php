@@ -561,14 +561,10 @@ function filter_for( array $tests ): string {
 /**
  * Reads the totals of a JUnit report.
  *
- * @param string $junit Path of the report.
+ * @param \SimpleXMLElement|false $xml The report, or false if it cannot be read.
  * @return array{tests: int, failed: int} Tests run and tests failed; zeros when the report is missing or empty.
  */
-function junit_totals( string $junit ): array {
-	$previous = libxml_use_internal_errors( true );
-	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
-	libxml_clear_errors();
-	libxml_use_internal_errors( $previous );
+function junit_totals( \SimpleXMLElement|false $xml ): array {
 	if ( false === $xml || ! isset( $xml->testsuite ) ) {
 		return array(
 			'tests'  => 0,
@@ -638,8 +634,9 @@ function run_tests( array $phpunit, string $root, array $tests, int $timeout ): 
 		$command = array_merge( $command, array( '--filter', filter_for( $tests ) ) );
 	}
 	$code     = run_with_timeout( $command, $root, $timeout );
-	$totals   = junit_totals( $junit );
-	$failures = junit_failures( $junit );
+	$xml      = simplexml_load_string( (string) file_get_contents( $junit ), options: LIBXML_NOERROR | LIBXML_NOWARNING );
+	$totals   = junit_totals( $xml );
+	$failures = junit_failures( $xml );
 	unlink( $junit );
 	if ( null === $code ) {
 		return array( 'timeout', $failures );
@@ -653,14 +650,10 @@ function run_tests( array $phpunit, string $root, array $tests, int $timeout ): 
 /**
  * The tests of a JUnit report that failed or errored.
  *
- * @param string $junit Its path.
+ * @param \SimpleXMLElement|false $xml The report, or false if it cannot be read.
  * @return list<string> `Class::method` of each, or none if it cannot be read.
  */
-function junit_failures( string $junit ): array {
-	$previous = libxml_use_internal_errors( true );
-	$xml      = simplexml_load_string( (string) file_get_contents( $junit ) );
-	libxml_clear_errors();
-	libxml_use_internal_errors( $previous );
+function junit_failures( \SimpleXMLElement|false $xml ): array {
 	if ( false === $xml ) {
 		return array();
 	}
@@ -785,21 +778,26 @@ function src_files( string $root ): array {
  */
 function preflight_problems( array $mutants, array $chosen, array $exempt, string $root, array $phpunit ): array {
 	$problems = definition_problems( $mutants, $root, src_files( $root ), $exempt );
-	$names    = array() === $problems ? test_names( $phpunit, $root ) : array();
-	foreach ( array() === $problems ? $chosen : array() as $mutant ) {
+	if ( array() !== $problems ) {
+		return $problems;
+	}
+	$names = test_names( $phpunit, $root );
+	foreach ( $chosen as $mutant ) {
 		foreach ( array_diff( $mutant['tests'], $names ) as $test ) {
 			$problems[] = "mutante «{$mutant['name']}»: el test {$test} no existe";
 		}
 	}
-	[ $result, $failures ] = array() === $problems ? run_tests( $phpunit, $root, array(), TIMEOUT ) : array( 'passed', array() );
+	if ( array() !== $problems ) {
+		return $problems;
+	}
+	[ $result, $failures ] = run_tests( $phpunit, $root, array(), TIMEOUT );
 	$failing               = array() === $failures ? '' : ' Fallan: ' . implode( ', ', $failures ) . '.';
-	$why                   = array(
-		'timeout' => 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.',
-		'failed'  => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
-		'crashed' => 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing,
-		'empty'   => 'Las suites no tienen ningún test.',
-	);
-	return isset( $why[ $result ] ) ? array( ...$problems, $why[ $result ] ) : $problems;
+	return match ( $result ) {
+		'timeout' => array( 'Las suites tardan más de ' . TIMEOUT . ' s sin mutantes.' ),
+		'failed', 'crashed' => array( 'Las suites no pasan sin mutantes: arréglalas antes de medir nada.' . $failing ),
+		'empty' => array( 'Las suites no tienen ningún test.' ),
+		default => array(),
+	};
 }
 
 /**

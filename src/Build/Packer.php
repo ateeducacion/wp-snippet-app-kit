@@ -48,7 +48,7 @@ final class Packer {
 		}
 		foreach ( $outputs as $i => $output ) {
 			if ( array() !== $only && ! in_array( $output, $only, true ) ) {
-				$problems = array_merge( $problems, self::development( $objects[ $i ], $i, Field::text( $manifest, 'namespace' ) ), BundleInputs::unselected( $root, $manifest, $objects[ $i ], $i ) );
+				$problems = array_merge( $problems, self::development( $objects[ $i ], $i, Field::text( $manifest, 'namespace' ) ), BundleInputs::outside( $root, $manifest, $objects[ $i ], $i ) );
 				continue;
 			}
 			[ $codes[ $output ], $found ] = self::bundle( $root, $manifest, $objects[ $i ], $version, $i );
@@ -179,7 +179,7 @@ final class Packer {
 		$space                        = Field::text( $manifest, 'namespace' );
 		[ $code, $problems, $prefix ] = 'src' === Field::text( $bundle, 'type' )
 			? self::src( $root, $manifest, $bundle, $text )
-			: self::html( $root, $bundle, $text, $space, $i );
+			: self::html( $root, $manifest, $bundle, $text, $space, $i );
 		$problems                     = array_merge( self::development( $bundle, $i, $space ), $problems );
 		return array(
 			array() === $problems ? Postconditions::enforce( $output, $code, $text, $prefix, $space ) : $code,
@@ -190,18 +190,19 @@ final class Packer {
 	/**
 	 * Builds an `html` bundle, if its page and its images are in the project.
 	 *
-	 * @param string       $root   Absolute path of the project.
-	 * @param array<mixed> $bundle The bundle.
-	 * @param string       $header Its header.
-	 * @param string       $space  `namespace` of the manifest.
-	 * @param int          $i      Its index in `bundles`.
+	 * @param string       $root     Absolute path of the project.
+	 * @param array<mixed> $manifest The manifest.
+	 * @param array<mixed> $bundle   The bundle.
+	 * @param string       $header   Its header.
+	 * @param string       $space    `namespace` of the manifest.
+	 * @param int          $i        Its index in `bundles`.
 	 * @return array{string, list<Diagnostic>, null} The bundle, its problems and no guard prefix.
 	 */
-	private static function html( string $root, array $bundle, string $header, string $space, int $i ): array {
-		$paths = array( Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ) );
-		return array() === array_filter( $paths, static fn ( string $path ): bool => '' === Files::confined( $root, $path ) )
-			? array( ...HtmlBundle::build( $root, $header, $paths[0], $paths[1], Field::text( $bundle, 'function' ), $space ), null )
-			: array( '', array( new Diagnostic( 'snippet-app.json', Diagnostic::pointer( '', 'bundles', $i ), 'nombra un fichero que sale del proyecto' ) ), null );
+	private static function html( string $root, array $manifest, array $bundle, string $header, string $space, int $i ): array {
+		$outside = BundleInputs::outside( $root, $manifest, $bundle, $i );
+		return array() === $outside
+			? array( ...HtmlBundle::build( $root, $header, Field::text( $bundle, 'html' ), Field::text( $bundle, 'images' ), Field::text( $bundle, 'function' ), $space ), null )
+			: array( '', $outside, null );
 	}
 
 	/**

@@ -44,12 +44,11 @@ final class HtmlBundle {
 	 * @return array{string, list<Diagnostic>} The bundle, and the problems.
 	 */
 	public static function build( string $root, string $header, string $html, string $images, string $getter, string $space ): array {
-		$declared = $images;
-		$folder   = Files::confined( $root, $images );
-		$images   = Files::normal( $images );
-		$page     = Files::read( Files::confined( $root, $html ) );
+		$folder = Files::confined( $root, $images );
+		$images = Files::normal( $images );
+		$page   = Files::read( Files::confined( $root, $html ) );
 		// Only its images: the directory may be the page's own, or the root.
-		$files = array_filter( '' === $folder ? array() : Files::names( $folder ), static fn ( string $file ): bool => '' !== self::type( $file ) );
+		$files = array_filter( Files::names( $folder ), static fn ( string $file ): bool => '' !== self::type( $file ) );
 		preg_match_all( self::SOURCE, $page, $sources, PREG_OFFSET_CAPTURE | PREG_SET_ORDER );
 		$used     = array_map( static fn ( array $source ): string => self::resolve( $html, $source[1][0] ), $sources );
 		$inlined  = preg_replace_callback(
@@ -58,13 +57,6 @@ final class HtmlBundle {
 			$page
 		);
 		$problems = array_merge(
-			self::outside(
-				$root,
-				array(
-					'html'   => $html,
-					'images' => $declared,
-				)
-			),
 			self::emptiness( $html, $page ),
 			array_map( static fn ( int $line ): Diagnostic => new Diagnostic( $html, $line, Files::LINE_ENDS ), Files::line_ends( $page ) ),
 			self::braces( $html, $page ),
@@ -171,20 +163,6 @@ final class HtmlBundle {
 		return '' === $path || false === $text
 			? $source[0]
 			: 'src="data:' . self::type( $source[1] ) . ';base64,' . base64_encode( $text ) . '"'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data: URI of an image, not code.
-	}
-
-	/**
-	 * The problem of each path of the bundle that leaves the project.
-	 *
-	 * @param string                $root  Absolute path of the project.
-	 * @param array<string, string> $paths Its paths, by their manifest key.
-	 * @return list<Diagnostic> One for each.
-	 */
-	private static function outside( string $root, array $paths ): array {
-		return array_map(
-			static fn ( string $key ): Diagnostic => new Diagnostic( $paths[ $key ], 1, 'sale del proyecto, o no es una ruta relativa' ),
-			array_keys( array_filter( $paths, static fn ( string $path ): bool => '' === Files::confined( $root, $path ) ) )
-		);
 	}
 
 	/**

@@ -260,7 +260,7 @@ final class WorkflowPolicyTest extends TestCase {
 			$this->assertStringContainsString( "if: runner.environment != 'github-hosted'", $block, "{$job}: Composer en un runner propio" );
 			$this->assertStringContainsString( '= "$(curl -fsS https://composer.github.io/installer.sig)" ] || {', $block, "{$job}: el instalador de Composer se comprueba con su firma" );
 		}
-		foreach ( array( 'composer validate --no-check-publish', 'make lint', 'make phpmd', "-name '*.php' -print0 | xargs -0 -n1 php -d display_errors=stderr -l", 'vendor/bin/snippet-app bundle --check', 'php-version: ${{ steps.manifest.outputs.php }}', '"bundles"], "output"', 'php -d display_errors=stderr -l "$bundle"' ) as $step ) {
+		foreach ( array( 'composer validate --no-check-publish', 'make lint', 'make phpmd', "-name '*.php' -print0 | xargs -0 php -d display_errors=stderr -l", 'vendor/bin/snippet-app bundle --check', 'php-version: ${{ steps.manifest.outputs.php }}', '"bundles"], "output"', 'php -d display_errors=stderr -l "$bundle"' ) as $step ) {
 			$this->assertStringContainsString( $step, $jobs['lint'], "lint: {$step}" );
 		}
 		foreach ( array( "node-version: '22'", 'run: make up', 'run: make coverage && test -s coverage.xml', 'path: ${{ inputs.path }}/coverage.xml', 'if-no-files-found: error' ) as $step ) {

@@ -20,17 +20,6 @@ use SnippetAppKit\Build\Files;
 final class Disk {
 
 	/**
-	 * The entries of a directory.
-	 *
-	 * @param string $dir The directory.
-	 * @return list<string> Their paths, none if it is not there.
-	 */
-	public static function entries( string $dir ): array {
-		$base = '/' === $dir ? '' : rtrim( $dir, '/' );
-		return array_map( static fn ( string $name ): string => $base . '/' . $name, Files::entries( $dir ) );
-	}
-
-	/**
 	 * Makes a directory, and its parents, if it is not there.
 	 *
 	 * @param string $dir The directory.
@@ -220,15 +209,15 @@ final class Disk {
 	 */
 	private static function rmdir( string $dir ): bool {
 		try {
-			$entries = self::entries( $dir );
+			$entries = Files::entries( $dir );
 		} catch ( \UnexpectedValueException ) {
 			// A directory that cannot be read cannot be emptied: it stays, and
 			// the caller names it.
 			return false;
 		}
 		$removed = true;
-		foreach ( $entries as $path ) {
-			$removed = self::remove( $path ) && $removed;
+		foreach ( $entries as $name ) {
+			$removed = self::remove( "{$dir}/{$name}" ) && $removed;
 		}
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A directory that cannot be removed is a diagnostic.
 		return $removed && @rmdir( $dir );

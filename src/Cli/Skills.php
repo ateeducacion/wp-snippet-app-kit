@@ -262,23 +262,12 @@ final class Skills {
 	 */
 	private static function skills( string $dir ): array {
 		$skills = array();
-		foreach ( Disk::entries( $dir ) as $path ) {
-			if ( self::is_skill( $path ) ) {
-				$skills[] = basename( $path );
+		foreach ( Files::entries( $dir ) as $name ) {
+			if ( ! str_starts_with( $name, '.' ) && is_dir( "{$dir}/{$name}" ) ) {
+				$skills[] = $name;
 			}
 		}
-		sort( $skills, SORT_STRING );
 		return $skills;
-	}
-
-	/**
-	 * Whether an entry of a folder is a skill: a directory, not hidden.
-	 *
-	 * @param string $path The entry.
-	 * @return bool Whether it is.
-	 */
-	private static function is_skill( string $path ): bool {
-		return ! str_starts_with( basename( $path ), '.' ) && is_dir( $path );
 	}
 
 	/**
