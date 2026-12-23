@@ -77,6 +77,25 @@ En los jobs que instalan las dependencias, limite `COMPOSER_AUTH` al paso que
 lo necesita, con el token de lectura del job. Así se evitan los límites de
 la API anónima. No guarde credenciales en el repositorio.
 
+En su equipo puede ver este error aunque la versión exista:
+
+```text
+Root composer.json requires ateeducacion/wp-snippet-app-kit ^1.0, found
+ateeducacion/wp-snippet-app-kit[dev-main] but it does not match the constraint.
+```
+
+Aparece cuando se agota el límite de la API de GitHub para peticiones sin
+identificar, 60 por hora y dirección IP. Composer pasa a leer el repositorio
+con git y por esa vía no encuentra las etiquetas del kit. Espere a que se
+renueve el límite o dé un token a Composer, una sola vez por equipo:
+
+```sh
+composer config --global github-oauth.github.com "$(gh auth token)"
+```
+
+El token queda en texto plano en el `auth.json` global de Composer. Como el
+kit es público, basta uno propio sin permisos en lugar del de `gh`.
+
 ### Mientras se prepara una versión
 
 La política normal es usar etiquetas. La excepción de
