@@ -31,7 +31,7 @@ jobs:
         with:
           persist-credentials: false
       - id: update
-        uses: erseco/update-agent-skills@24bd512c25095f666c73b9e81b9eef9151dae6b2 # v1.2.0
+        uses: erseco/update-agent-skills@e007de6e6164e90d771e80cef109c8d2eef2eef2 # v1.3.0
         with:
           dir: skills
       # The updater re-downloads each skill's tree, so a LICENSE that upstream
