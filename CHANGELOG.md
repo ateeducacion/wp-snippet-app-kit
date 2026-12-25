@@ -12,6 +12,23 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
+### Cambiado
+
+- La skill `wp-code-snippets` pasa a la versión 0.3.1 de
+  `@erseco/code-snippets-client` y explica cómo copiar los datos del
+  aplicativo antes de desplegar con la orden `backup`, que necesita el
+  cliente 0.3.0 o posterior. Después de actualizar el kit hay que ejecutar
+  `skills:sync` (#86, #94).
+
+### Seguridad
+
+- La skill `wp-code-snippets` ya no propone `npx wp-code-snippets`. Ese
+  nombre no es el del paquete del cliente: si no estaba instalado, npx podía
+  descargar y ejecutar lo que hubiera publicado con él. Ahora usa el cliente
+  instalado en el proyecto y se detiene si falta (#94).
+
 ## [1.1.0] - 2026-12-18
 
 ### Añadido
