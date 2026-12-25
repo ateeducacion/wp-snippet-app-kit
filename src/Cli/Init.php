@@ -26,7 +26,7 @@ final class Init {
 	 * The version of the kit. app-ci.yml repeats it as KIT_WORKFLOW_VERSION,
 	 * and a test keeps the two equal.
 	 */
-	public const VERSION = '1.1.0';
+	public const VERSION = '1.1.1';
 
 	/**
 	 * The templates.
