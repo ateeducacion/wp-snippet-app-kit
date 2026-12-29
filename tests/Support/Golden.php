@@ -39,6 +39,10 @@ final class Golden {
 	/**
 	 * Packs the fixture and lists how it differs from what it declares.
 	 *
+	 * Impure: it reads the fixture, which the tests change between two calls.
+	 *
+	 * @phpstan-impure
+	 *
 	 * @param string $dir Fixture directory.
 	 * @return list<string> Problems; empty when the kit gives what is declared.
 	 */
