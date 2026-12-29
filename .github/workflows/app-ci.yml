@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
       - if: runner.environment == 'github-hosted'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           tools: composer:v2
@@ -110,7 +110,7 @@ jobs:
         id: manifest
         run: echo "php=$(php -r 'echo json_decode((string) file_get_contents("snippet-app.json"), true)["php"];')" >> "$GITHUB_OUTPUT"
       - if: runner.environment == 'github-hosted'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ steps.manifest.outputs.php }}
           tools: none
@@ -140,7 +140,7 @@ jobs:
         with:
           persist-credentials: false
       - if: runner.environment == 'github-hosted'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version }}
           tools: composer:v2
