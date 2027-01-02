@@ -12,6 +12,12 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Cambiado
+
+- La guía de migración explica cómo resolver el conflicto que aparece si la
+  rama principal cambia el workflow de skills del aplicativo mientras el PR de
+  migración sigue abierto (R-12.3).
+
 ## [1.1.1] - 2026-12-25
 
 ### Cambiado
