@@ -12,6 +12,13 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+### Cambiado
+
+- La guía de migración explica cuándo retirar el workflow de skills del
+  aplicativo, cuándo dejarlo limitado a las que no trae el kit y cómo resolver
+  el conflicto si la rama principal lo cambia mientras el PR de migración
+  sigue abierto (R-12.3).
+
 ## [1.1.1] - 2026-12-25
 
 ### Cambiado

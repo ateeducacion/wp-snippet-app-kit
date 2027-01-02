@@ -491,6 +491,14 @@ activos.
    revise su uso antes de retirarla. Mantenga cada licencia, el origen y la
    autoría de las locales. Actualice las de terceros ajenas al kit una a una.
    Evite `gh skill update --all` sobre las copias gestionadas.
+   Si el aplicativo tiene un workflow propio que actualiza las skills,
+   retírelo cuando todas las que actualiza vengan con el kit. Si hay otras de
+   terceros, déjelo limitado a ellas ([ADR-0013](adr/ADR-0013-el-kit-lleva-las-skills-de-terceros-que-comparten-los-aplicativos.md))
+   o retírelo y actualícelas a mano. Mientras el PR de migración siga
+   abierto, la rama principal puede cambiar ese workflow y al incorporarla
+   habrá un conflicto. Si lo ha retirado, déjelo borrado con `git rm`. Si lo
+   conserva, tome los cambios de la rama principal sin volver a añadir las
+   skills del kit. Después ejecute `make skills-sync`.
 5. Ejecute `make bundle` y `make check-kit`, revise el diff y confirme juntos
    los cambios. `check-kit` valida Composer, la instalación, las referencias,
    el manifiesto, los bundles, wp-env y las skills sin regenerarlos. No
