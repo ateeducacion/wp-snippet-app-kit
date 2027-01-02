@@ -12,8 +12,15 @@ conviene saber antes de actualizar.
 
 ## [Unreleased]
 
+## [1.1.2] - 2027-01-02
+
 ### Cambiado
 
+- La skill `wp-code-snippets` pasa a la versión 0.3.2 de
+  `@erseco/code-snippets-client`. Antes de publicar compara el snippet del
+  sitio con la última versión desplegada, para no pisar lo que alguien haya
+  editado allí, y después comprueba que sigue activo y sin errores. Después de
+  actualizar el kit hay que ejecutar `skills:sync`.
 - La guía de migración explica cuándo retirar el workflow de skills del
   aplicativo, cuándo dejarlo limitado a las que no trae el kit y cómo resolver
   el conflicto si la rama principal lo cambia mientras el PR de migración
